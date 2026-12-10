@@ -1031,3 +1031,52 @@ input, textarea, select,
 .puzzle-status { color: #77766f; }
 .puzzle-status.success { color: #527a4c; }
 .puzzle-status.failure { color: #a6503d; }
+
+/* ---------- Puzzle trainer (board + side panel, chess.com style) ---------- */
+.puzzle-profile { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
+.puzzle-mode-grid { margin-top: 16px; }
+.pz-layout { display: grid; grid-template-columns: minmax(0, 560px) minmax(260px, 320px); justify-content: center; align-items: stretch; gap: 18px; margin-top: 18px; }
+.pz-layout.hidden { display: none; }
+.pz-board-column { min-width: 0; }
+.pz-panel { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 16px; border: 1px solid #d2cec4; border-radius: 10px; background: #fffefa; box-shadow: 0 3px 0 #e2ddd2; }
+.pz-panel-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.pz-rating { color: #765b83; font: 800 11px "DM Mono", monospace; }
+.pz-feedback { display: flex; align-items: flex-start; gap: 12px; padding: 14px; border-radius: 8px; background: #f3f0e8; }
+.pz-feedback-icon { display: grid; flex: none; width: 34px; height: 34px; place-items: center; border-radius: 50%; color: #fff; background: #3b3c3a; font-size: 17px; font-weight: 900; }
+.pz-feedback-icon:empty { background: #fffefa; border: 2px solid #3b3c3a; }
+.pz-feedback[data-state="correct"] .pz-feedback-icon,
+.pz-feedback[data-state="solved"] .pz-feedback-icon { background: #81b64c; border: 0; }
+.pz-feedback[data-state="wrong"] .pz-feedback-icon { background: #ca5240; border: 0; }
+.pz-feedback[data-state="info"] .pz-feedback-icon { background: #f3d36b; border: 0; font-size: 15px; }
+.pz-feedback[data-state="correct"], .pz-feedback[data-state="solved"] { background: #eef5e6; }
+.pz-feedback[data-state="wrong"] { background: #fbebe7; }
+.pz-feedback-title { display: block; color: #292a2c; font-size: 17px; }
+.pz-feedback-text { margin: 4px 0 0; color: #5f605b; font-size: 13px; line-height: 1.45; }
+.pz-result { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pz-result.hidden { display: none; }
+.pz-delta { color: #527a4c; font: 800 22px "DM Mono", monospace; }
+.pz-delta[data-sign="down"] { color: #ca5240; }
+.pz-delta:empty { display: none; }
+.pz-theme { color: #77766f; font-size: 12px; text-transform: capitalize; }
+.pz-rush { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.pz-rush.hidden { display: none; }
+.pz-rush > div { display: grid; gap: 3px; padding: 8px 10px; border-radius: 8px; background: #f3f0e8; }
+.pz-rush strong { font: 800 18px "DM Mono", monospace; }
+.pz-strikes { color: #ca5240; letter-spacing: .08em; }
+.pz-actions { display: grid; gap: 10px; margin-top: auto; }
+.pz-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.pz-tool { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 6px; border: 1px solid #d2cec4; border-radius: 8px; color: #3b3c3a; background: #fffefa; box-shadow: 0 3px 0 #d8d3c8; font-size: 13px; font-weight: 800; white-space: nowrap; }
+.pz-tool:hover:not(:disabled) { border-color: #a6503d; background: #fff8f5; }
+.pz-tool:disabled { opacity: .45; cursor: not-allowed; }
+.pz-actions .pz-next { width: 100%; min-height: 50px; border-color: #81b64c; color: #182014; background: #81b64c; box-shadow: 0 4px 0 #5d8a32; font-size: 16px; font-weight: 800; }
+.pz-actions .pz-next:hover { background: #8fc35a; border-color: #8fc35a; }
+.pz-next.hidden { display: none; }
+.pz-back { width: 100%; min-height: 40px; }
+@media (max-width: 860px) {
+  .pz-layout { grid-template-columns: minmax(0, 560px); }
+  .pz-panel { width: 100%; }
+}
+@media (max-width: 520px) {
+  .puzzle-profile { gap: 6px; }
+  .pz-tool { font-size: 12px; }
+}

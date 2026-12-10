@@ -46,11 +46,6 @@ BOT_PROFILES = {
     1600: ("Karti", "Character bot"),
     1800: ("Coach Magnus", "Coach bot"),
 }
-PUZZLE_PATH = (
-    {"id": "fundamentals", "title": "Foundations", "theme": "Checkmates & forks", "puzzles": 3},
-    {"id": "pins", "title": "Pins & Skewers", "theme": "Line tactics", "puzzles": 4},
-    {"id": "endgames", "title": "Endgame Patterns", "theme": "Mates & Zugzwang", "puzzles": 5},
-)
 PUZZLES = (
     {
         "id": "back-rank-f1",
@@ -73,6 +68,17 @@ PUZZLES = (
         "hint": "The queen can attack down the h4-e1 diagonal.",
     },
 )
+
+def load_offline_puzzles() -> tuple[dict[str, Any], ...]:
+    """Verified mate puzzles used when the Lichess library can't be downloaded."""
+    path = Path(__file__).resolve().parent / "puzzles_offline.json"
+    try:
+        return tuple(json.loads(path.read_text(encoding="utf-8")))
+    except (OSError, ValueError):
+        return ()
+
+
+PUZZLES = PUZZLES + load_offline_puzzles()
 PUZZLE_LIBRARY_CACHE: list[dict[str, Any]] = []
 PUZZLE_DAILY_CACHE: dict[str, dict[str, Any]] = {}
 
@@ -184,6 +190,7 @@ def load_lichess_puzzle_library(limit: int = 500) -> list[dict[str, Any]]:
                         theme_text = themes.replace(" ", ", ")
                         normalized_fen = fen
                         normalized_moves = solution_moves
+                        setup_move = None
                         if solution_moves:
                             try:
                                 puzzle_board = chess.Board(fen)
@@ -192,6 +199,7 @@ def load_lichess_puzzle_library(limit: int = 500) -> list[dict[str, Any]]:
                                     puzzle_board.push(opponent_move)
                                     normalized_fen = puzzle_board.fen()
                                     normalized_moves = solution_moves[1:]
+                                    setup_move = solution_moves[0]
                             except (ValueError, IndexError):
                                 pass
                         PUZZLE_LIBRARY_CACHE.append({
@@ -204,6 +212,8 @@ def load_lichess_puzzle_library(limit: int = 500) -> list[dict[str, Any]]:
                             "solutionMoves": normalized_moves,
                             "solution": " ".join(normalized_moves),
                             "hint": "Find the forcing move and calculate every reply.",
+                            "setupFen": fen if setup_move else None,
+                            "setupMove": setup_move,
                         })
                         count += 1
                         if count >= limit:
@@ -237,8 +247,7 @@ SHOP_SKINS = {
         {"id": "nebula", "name": "Celestial Atlas", "price": 500},
     ),
     "piece": (
-        {"id": "neo", "name": "Chess.com Neo", "price": 0},
-        {"id": "classic", "name": "Classic Ivory", "price": 0},
+        {"id": "neo", "name": "Neo", "price": 0},
         {"id": "ivory", "name": "Gilded Ivory", "price": 100},
         {"id": "onyx", "name": "Onyx & Pearl", "price": 100},
         {"id": "jade", "name": "Jade", "price": 100},
@@ -1140,7 +1149,8 @@ def puzzle_list():
             "fen": puzzle["fen"],
             "hint": puzzle["hint"],
             "solutionMoves": puzzle.get("solutionMoves", [puzzle["solution"]] if puzzle.get("solution") else []),
-            "legalMoves": puzzle_legal_moves(puzzle["fen"]),
+            "setupFen": puzzle.get("setupFen"),
+            "setupMove": puzzle.get("setupMove"),
         }
         for puzzle in featured
     ], daily={
@@ -1152,14 +1162,15 @@ def puzzle_list():
         "fen": daily["fen"],
         "hint": daily["hint"],
         "solutionMoves": daily.get("solutionMoves", [daily["solution"]] if daily.get("solution") else []),
-        "legalMoves": puzzle_legal_moves(daily["fen"]),
+        "setupFen": daily.get("setupFen"),
+        "setupMove": daily.get("setupMove"),
         "date": today_key,
     }, profile=profile or {
         "rating": 800,
         "solved": 0,
         "streak": 0,
         "streakDate": None,
-    }, path=PUZZLE_PATH)
+    })
 
 
 @bp.post("/api/puzzles/<puzzle_id>/solve")
@@ -1182,23 +1193,31 @@ def solve_puzzle(puzzle_id: str):
         for item in progress
     ):
         return error("The puzzle progress is invalid.")
+    practice = json_body().get("practice") is True
     board = chess.Board(puzzle["fen"])
     solution_moves = puzzle.get("solutionMoves", [puzzle["solution"]] if puzzle.get("solution") else [])
+    if not solution_moves:
+        return error("That puzzle has no solution recorded.", 409)
+    if len(progress) >= len(solution_moves) or progress != solution_moves[:len(progress)]:
+        return error("The puzzle progress does not match the solution.")
     for uci in progress:
         board.push_uci(uci)
     solution_index = len(progress)
-    if solution_index >= len(solution_moves):
-        solution_index = len(solution_moves) - 1
     candidate = chess.Move.from_uci(move.lower())
     if candidate not in board.legal_moves:
         return jsonify(correct=False, error="That move is not legal in this position.")
     correct = move.lower() == solution_moves[solution_index]
+    if not correct:
+        # Any other checkmate also solves the puzzle.
+        check_board = board.copy()
+        check_board.push(candidate)
+        correct = check_board.is_checkmate()
     if correct:
         san = board.san(candidate)
         board.push(candidate)
         reply_move = None
         reply_san = None
-        completed = solution_index == len(solution_moves) - 1
+        completed = solution_index == len(solution_moves) - 1 or board.is_checkmate()
         if not completed and solution_index + 1 < len(solution_moves):
             reply_uci = solution_moves[solution_index + 1]
             reply = chess.Move.from_uci(reply_uci)
@@ -1219,7 +1238,7 @@ def solve_puzzle(puzzle_id: str):
             )
         user = current_user()
         profile = None
-        if user is not None:
+        if user is not None and not practice:
             connection = database()
             row = connection.execute(
                 "SELECT puzzle_rating, puzzle_solved, puzzle_streak, puzzle_streak_date "
@@ -1263,7 +1282,7 @@ def solve_puzzle(puzzle_id: str):
         )
     user = current_user()
     profile = None
-    if user is not None:
+    if user is not None and not practice:
         connection = database()
         row = connection.execute(
             "SELECT puzzle_rating, puzzle_solved, puzzle_streak, puzzle_streak_date "
@@ -1332,6 +1351,8 @@ def migrate_replaced_piece_skins(connection: DatabaseConnection) -> None:
     for old_skin, new_skin in (
         ("fantasy", "spatial"),
         ("celtic", "chessnut"),
+        # Classic Ivory was retired so Neo is the default set everywhere.
+        ("classic", "neo"),
     ):
         connection.execute(
             "UPDATE users SET piece_skin = ? WHERE piece_skin = ?",
@@ -1387,7 +1408,6 @@ def shop_snapshot(user_id: int) -> dict[str, Any]:
     owned.update({
         ("board", "classic"),
         ("piece", "neo"),
-        ("piece", "classic"),
         ("piece", "spatial"),
     })
     is_owner = user["username"].casefold() == OWNER_USERNAME
@@ -1523,7 +1543,10 @@ def equip_shop_skin():
         skin["id"] == skin_id for skin in catalog or ()
     ):
         return error("Choose a skin from the shop.")
-    owned = owner_skin is not None or skin_id == "classic" or database().execute(
+    free_skin = any(
+        skin["id"] == skin_id and skin["price"] == 0 for skin in catalog or ()
+    )
+    owned = owner_skin is not None or free_skin or database().execute(
         "SELECT 1 FROM user_skins WHERE user_id = ? AND skin_type = ? AND skin_id = ?",
         (user["id"], skin_type, skin_id),
     ).fetchone() is not None

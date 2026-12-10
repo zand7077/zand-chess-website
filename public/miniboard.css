@@ -1,0 +1,36 @@
+/* Shared board for puzzles and lessons. Values mirror public/style.css so the
+ * board looks and behaves like the one in normal games. */
+.mb-frame { position: relative; width: 100%; aspect-ratio: 1; padding: 7px; border-radius: 6px; background: #34363a; box-shadow: 0 14px 30px #26231f33; }
+.mb-board { position: relative; display: grid; width: 100%; height: 100%; grid-template: repeat(8, 1fr) / repeat(8, 1fr); overflow: hidden; border-radius: 4px; touch-action: none; user-select: none; }
+.mb-square { position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; border: 0; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; container-type: inline-size; }
+.mb-square.light { background: #e9e2d5; }
+.mb-square.dark { background: #7d8998; }
+.mb-square:hover { filter: brightness(1.035); }
+.mb-locked .mb-square { cursor: default; }
+.mb-locked .mb-square:hover { filter: none; }
+.mb-square.last-move::after { content: ""; position: absolute; inset: 0; z-index: 0; background: rgba(210,151,75,.27); pointer-events: none; }
+.mb-square.selected { box-shadow: inset 0 0 0 3px #a6503d; z-index: 1; }
+.mb-square.drag-target { box-shadow: inset 0 0 0 3px #a6503d; }
+.mb-square.check { background: #b96258; }
+.mb-square.capture-target::before { content: ""; position: absolute; z-index: 3; inset: 4%; border: 3px solid rgba(42,39,36,.42); border-radius: 50%; pointer-events: none; }
+.mb-dot { position: absolute; z-index: 1; width: 25%; aspect-ratio: 1; border-radius: 50%; background: rgba(15,25,34,.28); box-shadow: 0 0 0 1px rgba(255,255,255,.13); pointer-events: none; }
+.mb-dot[hidden] { display: none; }
+.mb-coord { position: absolute; z-index: 2; top: 4px; left: 5px; color: rgba(25,31,52,.58); font: 700 clamp(8px, 1vw, 12px) "DM Mono", monospace; pointer-events: none; }
+.mb-coord.mb-file { top: auto; right: 5px; bottom: 3px; left: auto; }
+.mb-coord[hidden] { display: none; }
+.mb-square.dark .mb-coord { color: rgba(250,249,245,.76); }
+.mb-piece { position: relative; z-index: 2; display: block; width: 100%; height: 100%; background-position: center; background-repeat: no-repeat; background-size: contain; pointer-events: none; transition: transform .12s cubic-bezier(.2,.8,.2,1), filter .12s, opacity .12s; }
+.mb-board:not(.mb-locked) .mb-square:hover .mb-piece:not([data-piece=""]) { transform: translateY(-3px) scale(1.06); filter: drop-shadow(0 4px 3px #25272a55); }
+.mb-square.drag-origin .mb-piece { opacity: .22; transform: scale(.92); }
+.mb-drag-ghost { position: fixed; z-index: 100; pointer-events: none; background-position: center; background-repeat: no-repeat; background-size: contain; transform: translate(-50%, -55%) scale(1.08); filter: drop-shadow(0 8px 7px #17161466); }
+/* Puzzle and lesson feedback marks */
+.mb-square.mark-hint::after { content: ""; position: absolute; inset: 0; z-index: 0; background: rgba(129,182,76,.45); pointer-events: none; animation: mbPulse 1.1s ease-in-out infinite alternate; }
+.mb-square.mark-correct::after { content: ""; position: absolute; inset: 0; z-index: 0; background: rgba(129,182,76,.55); pointer-events: none; }
+.mb-square.mark-wrong::after { content: ""; position: absolute; inset: 0; z-index: 0; background: rgba(202,82,64,.55); pointer-events: none; }
+.mb-square.mark-target::after { content: ""; position: absolute; inset: 0; z-index: 0; background: rgba(118,91,131,.38); pointer-events: none; }
+.mb-square.mb-wrong { animation: mbShake .32s ease; }
+@keyframes mbPulse { from { opacity: .45; } to { opacity: 1; } }
+@keyframes mbShake { 0%, 100% { transform: none; } 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+@media (prefers-reduced-motion: reduce) {
+  .mb-square.mark-hint::after, .mb-square.mb-wrong { animation: none; }
+}

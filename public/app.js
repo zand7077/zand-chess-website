@@ -372,9 +372,9 @@ function pieceSkinClass(color) {
   const skin = color === "w" && state.trySkin?.type === "piece"
     ? state.trySkin.id
     : state.game?.[`${side}PieceSkin`] || "neo";
-  if (skin === "neo") return `skin-${side}-neo`;
-  if (skin === "classic") return "";
-  return skin === "classic" ? "" : `skin-${side}-${skin}`;
+  // Neo is the default set; the retired "classic" set also maps to it.
+  if (!skin || skin === "neo" || skin === "classic") return `skin-${side}-neo`;
+  return `skin-${side}-${skin}`;
 }
 
 function squareCoords(name) {

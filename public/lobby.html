@@ -5,8 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#e8e5de">
   <title>Chess | Play with friends</title>
-  <link rel="stylesheet" href="/lobby.css?v=warm-layout-2">
-  <script src="/lobby.js?v=warm-layout-2" defer></script>
+  <link rel="stylesheet" href="/lobby.css?v=neo-puzzles-1">
+  <link rel="stylesheet" href="/miniboard.css?v=1">
+  <script src="/vendor/chess.js?v=0.12.1" defer></script>
+  <script src="/miniboard.js?v=1" defer></script>
+  <script src="/lobby.js?v=neo-puzzles-1" defer></script>
 </head>
 <body>
   <main class="lobby-shell">
@@ -157,59 +160,64 @@
         <div><span class="eyebrow">TACTICS TRAINER</span><h1 id="puzzles-title">Puzzles</h1></div>
         <p class="muted">Find the strongest move and improve pattern recognition.</p>
       </header>
-      <section id="puzzle-mode-grid" class="puzzle-mode-grid">
-        <button type="button" class="puzzle-mode-card" data-puzzle-mode="rated">
-          <span class="puzzle-mode-icon">♞</span>
-          <span><b>Rated Puzzles</b><small>Solve puzzles near your rating</small></span>
-          <strong id="rated-puzzle-count">500+</strong>
-        </button>
-        <button type="button" class="puzzle-mode-card" data-puzzle-mode="daily">
-          <span class="puzzle-mode-icon">▣</span>
-          <span><b>Daily Puzzle</b><small>One new challenge every day</small></span>
-          <strong>Today</strong>
-        </button>
-        <button type="button" class="puzzle-mode-card" data-puzzle-mode="rush">
-          <span class="puzzle-mode-icon">⚡</span>
-          <span><b>Puzzle Rush</b><small>5 minutes, 3 strikes</small></span>
-          <strong>Rush</strong>
-        </button>
-        <button type="button" class="puzzle-mode-card" data-puzzle-mode="path">
-          <span class="puzzle-mode-icon">⌁</span>
-          <span><b>Learning Path</b><small>Progress through tactical themes</small></span>
-          <strong>Road</strong>
-        </button>
-      </section>
-      <section id="puzzle-rush-banner" class="puzzle-rush-banner hidden" aria-label="Puzzle Rush">
-        <div>
-          <span class="eyebrow">PUZZLE RUSH</span>
-          <strong id="puzzle-rush-score">0 solved</strong>
-        </div>
-        <div class="puzzle-rush-clock"><span id="puzzle-rush-time">5:00</span><small>5 minutes</small></div>
-        <div class="puzzle-rush-strikes"><span>STRIKES</span><b id="puzzle-rush-strikes">○ ○ ○</b></div>
-        <button id="puzzle-rush-start" class="button primary" type="button">Start rush</button>
-      </section>
-      <section id="puzzle-profile" class="puzzle-profile hidden">
+      <section id="puzzle-profile" class="puzzle-profile">
         <div><span class="eyebrow">PUZZLE RATING</span><strong id="puzzle-profile-rating">800</strong></div>
         <div><span class="eyebrow">SOLVED</span><strong id="puzzle-profile-solved">0</strong></div>
         <div><span class="eyebrow">DAILY STREAK</span><strong id="puzzle-profile-streak">0</strong></div>
       </section>
-      <section id="puzzle-path" class="puzzle-path hidden" aria-label="Puzzle progression path"></section>
-      <div id="puzzle-layout" class="puzzle-layout hidden">
-        <section id="puzzle-workspace" class="puzzle-workspace hidden" aria-live="polite">
-          <div class="puzzle-workspace-heading">
-            <div><span id="puzzle-theme" class="eyebrow"></span><h2 id="puzzle-name" class="puzzle-name"></h2><strong id="puzzle-side" class="puzzle-side"></strong><span id="puzzle-piece-set" class="puzzle-piece-set">Neo pieces</span></div>
-            <span id="puzzle-rating" class="puzzle-rating"></span>
+      <section id="puzzle-mode-grid" class="puzzle-mode-grid">
+        <button type="button" class="puzzle-mode-card" data-puzzle-mode="rated">
+          <span class="puzzle-mode-icon" aria-hidden="true">♞</span>
+          <span><b>Rated Puzzles</b><small>Puzzles picked near your rating</small></span>
+          <strong id="rated-puzzle-count">Play</strong>
+        </button>
+        <button type="button" class="puzzle-mode-card" data-puzzle-mode="daily">
+          <span class="puzzle-mode-icon" aria-hidden="true">▣</span>
+          <span><b>Daily Puzzle</b><small>One new challenge every day</small></span>
+          <strong>Today</strong>
+        </button>
+        <button type="button" class="puzzle-mode-card" data-puzzle-mode="rush">
+          <span class="puzzle-mode-icon" aria-hidden="true">⚡</span>
+          <span><b>Puzzle Rush</b><small>5 minutes, 3 strikes, rising difficulty</small></span>
+          <strong>Rush</strong>
+        </button>
+      </section>
+      <div id="puzzle-layout" class="pz-layout hidden">
+        <div class="pz-board-column">
+          <div class="mb-frame"><div id="puzzle-board" aria-label="Puzzle board"></div></div>
+        </div>
+        <aside class="pz-panel" aria-live="polite">
+          <div class="pz-panel-top">
+            <span id="puzzle-mode-label" class="eyebrow">RATED PUZZLE</span>
+            <span id="puzzle-rating" class="pz-rating"></span>
           </div>
-          <div id="puzzle-board" class="puzzle-board" aria-label="Puzzle board"></div>
-          <p id="puzzle-status" class="puzzle-status">Find the best move.</p>
-          <div class="puzzle-answer">
-            <button id="puzzle-hint" class="button puzzle-hint-button" type="button"><span aria-hidden="true">💡</span> Hint</button>
-            <button id="puzzle-retry" class="button puzzle-retry-button" type="button"><span aria-hidden="true">↺</span> Retry</button>
-            <button id="puzzle-next" class="button primary" type="button" disabled>Next puzzle</button>
-            <button id="puzzle-back" class="button quiet puzzle-modes-button" type="button">Modes</button>
-            <input id="puzzle-move" class="visually-hidden" maxlength="5" autocomplete="off" tabindex="-1">
+          <div id="puzzle-rush-banner" class="pz-rush hidden" aria-label="Puzzle Rush">
+            <div><span class="eyebrow">SOLVED</span><strong id="puzzle-rush-score">0</strong></div>
+            <div><span class="eyebrow">TIME</span><strong id="puzzle-rush-time">5:00</strong></div>
+            <div><span class="eyebrow">STRIKES</span><strong id="puzzle-rush-strikes" class="pz-strikes">○ ○ ○</strong></div>
           </div>
-        </section>
+          <div id="puzzle-feedback" class="pz-feedback" data-state="turn">
+            <span id="puzzle-feedback-icon" class="pz-feedback-icon" aria-hidden="true"></span>
+            <div>
+              <strong id="puzzle-side" class="pz-feedback-title">White to move</strong>
+              <p id="puzzle-status" class="pz-feedback-text">Find the best move for White.</p>
+            </div>
+          </div>
+          <div id="puzzle-result" class="pz-result hidden">
+            <span id="puzzle-rating-delta" class="pz-delta"></span>
+            <span id="puzzle-theme" class="pz-theme"></span>
+          </div>
+          <div class="pz-actions">
+            <div class="pz-tools">
+              <button id="puzzle-hint" class="button pz-tool" type="button"><span aria-hidden="true">💡</span> Hint</button>
+              <button id="puzzle-retry" class="button pz-tool" type="button"><span aria-hidden="true">↺</span> Retry</button>
+              <button id="puzzle-solution" class="button pz-tool" type="button"><span aria-hidden="true">👁</span> Solution</button>
+            </div>
+            <button id="puzzle-rush-start" class="button primary pz-next hidden" type="button">Start rush</button>
+            <button id="puzzle-next" class="button primary pz-next" type="button">Next puzzle</button>
+            <button id="puzzle-back" class="button quiet pz-back" type="button">← All puzzle modes</button>
+          </div>
+        </aside>
       </div>
     </section>
     <section id="lessons-panel" class="lessons-panel hidden" aria-labelledby="lessons-title">
