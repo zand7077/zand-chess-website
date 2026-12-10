@@ -512,17 +512,365 @@ function setAccountView(user) {
   if (!signedIn) void loadLeaderboard();
 }
 
+let activePuzzle = null;
+let puzzleSelectedSquare = null;
+let activePuzzleProgress = [];
+let puzzleProfile = null;
+let puzzlePath = null;
+let puzzleDaily = null;
+let puzzleLibrary = [];
+let puzzleRushTimer = null;
+let puzzleRushSeconds = 300;
+let puzzleRushStrikes = 0;
+let puzzleRushSolved = 0;
+let puzzleRushActive = false;
+const puzzleSymbols = {
+  P: "♙", N: "♘", B: "♗", R: "♖", Q: "♕", K: "♔",
+  p: "♟", n: "♞", b: "♝", r: "♜", q: "♛", k: "♚",
+};
+
+function renderPuzzleBoard(fen) {
+  const board = document.querySelector("#puzzle-board");
+  board.replaceChildren();
+  const rows = fen.split(" ")[0].split("/");
+  const pieces = [];
+  for (const row of rows) {
+    let expanded = "";
+    for (const character of row) {
+      expanded += /\d/.test(character) ? ".".repeat(Number(character)) : character;
+    }
+    pieces.push(expanded);
+  }
+  const turn = fen.split(" ")[1];
+  const rowOrder = turn === "b" ? [0,1,2,3,4,5,6,7] : [7,6,5,4,3,2,1,0];
+  for (const rowIndex of rowOrder) {
+    for (let colIndex = 0; colIndex < 8; colIndex += 1) {
+      const displayCol = turn === "b" ? 7 - colIndex : colIndex;
+      const square = document.createElement("span");
+      square.className = `puzzle-square ${(rowIndex + displayCol) % 2 ? "dark" : "light"}`;
+      const piece = pieces[rowIndex][displayCol];
+      square.textContent = piece === "." ? "" : puzzleSymbols[piece];
+      const squareName = `${"abcdefgh"[displayCol]}${8 - rowIndex}`;
+      square.dataset.square = squareName;
+      if (piece !== ".") {
+        square.dataset.piece = `${piece === piece.toUpperCase() ? "w" : "b"}${piece.toLowerCase()}`;
+        square.draggable = true;
+      }
+      square.setAttribute("role", "button");
+      square.setAttribute("tabindex", "0");
+      square.addEventListener("click", () => onPuzzleSquareClick(squareName, piece, turn));
+      square.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") onPuzzleSquareClick(squareName, piece, turn);
+      });
+      square.addEventListener("dragstart", (event) => {
+        if (piece === ".") {
+          event.preventDefault();
+          return;
+        }
+        puzzleSelectedSquare = squareName;
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData("text/plain", squareName);
+      });
+      square.addEventListener("dragover", (event) => event.preventDefault());
+      square.addEventListener("drop", (event) => {
+        event.preventDefault();
+        const from = event.dataTransfer.getData("text/plain") || puzzleSelectedSquare;
+        if (from) {
+          document.querySelector("#puzzle-move").value = `${from}${squareName}`;
+          puzzleSelectedSquare = null;
+          void submitPuzzleMove();
+        }
+      });
+      board.append(square);
+    }
+  }
+}
+
+async function loadPuzzles() {
+  try {
+    const data = await api("/api/puzzles");
+    puzzleProfile = data.profile;
+    puzzlePath = data.path;
+    puzzleLibrary = data.puzzles;
+    puzzleDaily = data.daily;
+    renderPuzzleProfile();
+    renderPuzzlePath();
+    document.querySelector("#rated-puzzle-count").textContent =
+      `${puzzleLibrary.length}+`;
+    document.querySelector("#puzzle-mode-grid").classList.remove("hidden");
+    document.querySelector("#puzzle-layout").classList.add("hidden");
+    document.querySelector("#puzzle-workspace").classList.add("hidden");
+    document.querySelector("#puzzle-path").classList.add("hidden");
+    document.querySelector("#puzzle-rush-banner").classList.add("hidden");
+  } catch (error) {
+    document.querySelector("#puzzle-status").textContent = error.message;
+  }
+}
+
+function highlightPuzzleMoves(squareName, piece) {
+  const squareMap = new Map();
+  document.querySelectorAll(".puzzle-square").forEach((square) => {
+    squareMap.set(square.dataset.square, square);
+  });
+  const from = squareMap.get(squareName);
+  if (from) from.classList.add("selected", "legal-from");
+  if (!activePuzzle?.fen) return;
+  const rows = activePuzzle.fen.split(" ")[0].split("/");
+  const board = [];
+  for (const row of rows) {
+    let expanded = "";
+    for (const character of row) expanded += /\d/.test(character) ? ".".repeat(Number(character)) : character;
+    board.push(expanded);
+  }
+  const file = squareName.charCodeAt(0) - 97;
+  const rank = 8 - Number(squareName[1]);
+  const kind = piece.toLowerCase();
+  const own = piece === piece.toUpperCase();
+  const targets = [];
+  const add = (col, row) => {
+    if (col < 0 || col > 7 || row < 0 || row > 7) return false;
+    const occupant = board[row][col];
+    if (occupant === ".") {
+      targets.push(`${"abcdefgh"[col]}${8 - row}`);
+      return true;
+    }
+    const occupantOwn = occupant === occupant.toUpperCase();
+    if (occupantOwn !== own) targets.push(`${"abcdefgh"[col]}${8 - row}`);
+    return false;
+  };
+  if (kind === "p") {
+    const step = own ? -1 : 1;
+    add(file, rank + step);
+    if ((own && rank === 6) || (!own && rank === 1)) add(file, rank + step * 2);
+    add(file - 1, rank + step);
+    add(file + 1, rank + step);
+  } else if (kind === "n") {
+    [[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]].forEach(([dc, dr]) => add(file + dc, rank + dr));
+  } else if (kind === "k") {
+    for (let dc = -1; dc <= 1; dc += 1) for (let dr = -1; dr <= 1; dr += 1) if (dc || dr) add(file + dc, rank + dr);
+  } else {
+    const directions = kind === "b" ? [[1,1],[1,-1],[-1,1],[-1,-1]]
+      : kind === "r" ? [[1,0],[-1,0],[0,1],[0,-1]]
+      : [[1,1],[1,-1],[-1,1],[-1,-1],[1,0],[-1,0],[0,1],[0,-1]];
+    for (const [dc, dr] of directions) {
+      let col = file + dc;
+      let row = rank + dr;
+      while (col >= 0 && col <= 7 && row >= 0 && row <= 7) {
+        if (!add(col, row)) break;
+        const occupant = board[row][col];
+        if (occupant !== ".") break;
+        col += dc;
+        row += dr;
+      }
+    }
+  }
+  for (const targetName of targets) {
+    const target = squareMap.get(targetName);
+    if (!target) continue;
+    const occupant = board[8 - Number(targetName[1])][targetName.charCodeAt(0) - 97];
+    target.classList.add(occupant === "." ? "legal-target" : "capture-target");
+  }
+}
+
+function onPuzzleSquareClick(squareName, piece, turn) {
+  const ownsPiece = turn === "w" ? piece !== "." && piece === piece.toUpperCase()
+    : piece !== "." && piece === piece.toLowerCase();
+  document.querySelectorAll(".puzzle-square").forEach((square) => {
+    square.classList.remove("legal-from", "legal-target", "capture-target");
+  });
+  if (!puzzleSelectedSquare) {
+    if (ownsPiece) {
+      puzzleSelectedSquare = squareName;
+      highlightPuzzleMoves(squareName, piece);
+    }
+    return;
+  }
+  if (ownsPiece) {
+    puzzleSelectedSquare = squareName;
+    highlightPuzzleMoves(squareName, piece);
+    return;
+  }
+  document.querySelector("#puzzle-move").value = `${puzzleSelectedSquare}${squareName}`;
+  puzzleSelectedSquare = null;
+  document.querySelectorAll(".puzzle-square").forEach((square) => square.classList.remove("selected"));
+  void submitPuzzleMove();
+}
+
+function startPuzzle(puzzle) {
+  activePuzzle = puzzle;
+  activePuzzleProgress = [];
+  document.querySelector("#puzzle-mode-grid").classList.add("hidden");
+  document.querySelector("#puzzle-layout").classList.remove("hidden");
+  document.querySelector("#puzzle-workspace").classList.remove("hidden");
+  document.querySelector("#puzzle-theme").textContent = puzzle.theme;
+  const puzzleTurn = String(puzzle.fen).split(" ")[1] === "b" ? "Black" : "White";
+  document.querySelector("#puzzle-side").textContent = `YOU PLAY ${puzzleTurn.toUpperCase()}`;
+  document.querySelector("#puzzle-rating").textContent = `${puzzle.rating} RATING`;
+  document.querySelector("#puzzle-status").textContent = "Find the best move.";
+  document.querySelector("#puzzle-move").value = "";
+  document.querySelector("#puzzle-next").disabled = true;
+  renderPuzzleBoard(puzzle.fen);
+}
+
+async function submitPuzzleMove() {
+  if (!activePuzzle) return;
+  const input = document.querySelector("#puzzle-move");
+  const status = document.querySelector("#puzzle-status");
+  try {
+    const result = await api(`/api/puzzles/${encodeURIComponent(activePuzzle.id)}/solve`, {
+      method: "POST",
+      body: JSON.stringify({
+        move: input.value.trim().toLowerCase(),
+        progressMoves: activePuzzleProgress,
+      }),
+    });
+    if (result.correct) {
+      status.textContent = `Correct — ${result.san}${result.checkmate ? " checkmate!" : "."}`;
+      status.className = "puzzle-status success";
+      activePuzzleProgress.push(input.value.trim().toLowerCase());
+      if (result.replyMove) {
+        activePuzzleProgress.push(result.replyMove);
+        if (result.fen) renderPuzzleBoard(result.fen);
+        status.textContent = `Good — ${result.san}. Opponent replies ${result.replySan}. Continue.`;
+      } else if (result.completed) {
+        activePuzzleProgress = [];
+        document.querySelector("#puzzle-next").disabled = false;
+      }
+      if (result.profile) {
+        puzzleProfile = result.profile;
+        renderPuzzleProfile();
+      }
+      if (puzzleRushActive) {
+        puzzleRushSolved += 1;
+        updateRushHud();
+        window.setTimeout(() => {
+          if (puzzleLibrary.length) {
+            startPuzzle(puzzleLibrary[puzzleRushSolved % puzzleLibrary.length]);
+          }
+        }, 500);
+      }
+    } else {
+      status.textContent = result.error || "Not quite. Try another move.";
+      status.className = "puzzle-status failure";
+      if (result.profile) {
+        puzzleProfile = result.profile;
+        renderPuzzleProfile();
+      }
+      if (puzzleRushActive) {
+        puzzleRushStrikes += 1;
+        updateRushHud();
+      }
+    }
+  } catch (error) {
+    status.textContent = error.message;
+    status.className = "puzzle-status failure";
+  }
+}
+
+function renderPuzzleProfile() {
+  if (!puzzleProfile) return;
+  document.querySelector("#puzzle-profile").classList.remove("hidden");
+  document.querySelector("#puzzle-profile-rating").textContent = puzzleProfile.rating;
+  document.querySelector("#puzzle-profile-solved").textContent = puzzleProfile.solved;
+  document.querySelector("#puzzle-profile-streak").textContent = puzzleProfile.streak;
+}
+
+function renderPuzzlePath() {
+  const container = document.querySelector("#puzzle-path");
+  container.replaceChildren();
+  if (!puzzlePath) return;
+  for (const [stageIndex, stage] of puzzlePath.entries()) {
+    const card = document.createElement("article");
+    card.className = "puzzle-path-stage";
+    card.tabIndex = 0;
+    card.setAttribute("role", "button");
+    card.innerHTML = `<span class="puzzle-path-step">STAGE</span>
+      <strong>${stage.title}</strong>
+      <span>${stage.theme}</span>
+      <div class="puzzle-path-progress"><i></i></div>
+      <small>${stage.puzzles} puzzles</small>`;
+    const activate = () => {
+      document.querySelector("#puzzle-path").classList.add("hidden");
+      document.querySelector("#puzzle-layout").classList.remove("hidden");
+      const index = stageIndex * stage.puzzles;
+      if (puzzleLibrary[index]) startPuzzle(puzzleLibrary[index]);
+    };
+    card.addEventListener("click", activate);
+    card.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") activate();
+    });
+    container.append(card);
+  }
+}
+
+function setPuzzleMode(mode) {
+  document.querySelector("#puzzle-rush-banner").classList.toggle("hidden", mode !== "rush");
+  document.querySelector("#puzzle-profile").classList.toggle("hidden", mode === "path");
+  document.querySelector("#puzzle-path").classList.toggle("hidden", mode !== "path");
+  document.querySelector("#puzzle-layout").classList.toggle("hidden", mode === "path");
+  if (mode === "daily" && puzzleDaily) {
+    document.querySelector("#puzzle-mode-grid").classList.add("hidden");
+    document.querySelector("#puzzle-layout").classList.remove("hidden");
+    startPuzzle(puzzleDaily);
+  } else if (mode === "rated" && puzzleLibrary.length) {
+    document.querySelector("#puzzle-mode-grid").classList.add("hidden");
+    document.querySelector("#puzzle-layout").classList.remove("hidden");
+    startPuzzle(puzzleLibrary[0]);
+  } else if (mode === "rush") {
+    document.querySelector("#puzzle-mode-grid").classList.add("hidden");
+    document.querySelector("#puzzle-layout").classList.remove("hidden");
+    document.querySelector("#puzzle-rush-banner").classList.remove("hidden");
+  } else if (mode === "path") {
+    document.querySelector("#puzzle-mode-grid").classList.add("hidden");
+    document.querySelector("#puzzle-path").classList.remove("hidden");
+  }
+}
+
+function updateRushHud() {
+  const minutes = Math.floor(puzzleRushSeconds / 60);
+  const seconds = String(puzzleRushSeconds % 60).padStart(2, "0");
+  document.querySelector("#puzzle-rush-time").textContent = `${minutes}:${seconds}`;
+  document.querySelector("#puzzle-rush-score").textContent = `${puzzleRushSolved} solved`;
+  document.querySelector("#puzzle-rush-strikes").textContent =
+    `${"● ".repeat(puzzleRushStrikes)}${"○ ".repeat(3 - puzzleRushStrikes)}`.trim();
+}
+
+function startPuzzleRush() {
+  if (!puzzleProfile) return;
+  puzzleRushSeconds = 300;
+  puzzleRushStrikes = 0;
+  puzzleRushSolved = 0;
+  puzzleRushActive = true;
+  if (puzzleLibrary.length) startPuzzle(puzzleLibrary[0]);
+  updateRushHud();
+  clearInterval(puzzleRushTimer);
+  puzzleRushTimer = setInterval(() => {
+    puzzleRushSeconds -= 1;
+    updateRushHud();
+    if (puzzleRushSeconds <= 0 || puzzleRushStrikes >= 3) {
+      clearInterval(puzzleRushTimer);
+      puzzleRushActive = false;
+      document.querySelector("#puzzle-status").textContent =
+        `Rush complete — ${puzzleRushSolved} puzzles solved.`;
+      document.querySelector("#puzzle-rush-start").textContent = "Play again";
+    }
+  }, 1000);
+}
+
 function setLobbyView(view) {
   activeView = view;
   document.querySelector("#home-content").classList.toggle("hidden", view !== "home");
   document.querySelector("#global-chat-panel").classList.toggle("hidden", view !== "chat");
   document.querySelector("#shop-panel").classList.toggle("hidden", view !== "shop");
+  document.querySelector("#puzzles-panel").classList.toggle("hidden", view !== "puzzles");
+  document.querySelector("#lessons-panel").classList.toggle("hidden", view !== "lessons");
+  document.querySelector("#bots-panel").classList.toggle("hidden", view !== "bots");
   const chatToggle = document.querySelector("#global-chat-toggle");
-  chatToggle.textContent = view === "chat" ? "Home" : "Global chat";
   chatToggle.setAttribute("aria-pressed", String(view === "chat"));
   const shopToggle = document.querySelector("#shop-toggle");
-  shopToggle.textContent = view === "shop" ? "Home" : "Shop";
   shopToggle.setAttribute("aria-pressed", String(view === "shop"));
+  const puzzleToggle = document.querySelector("#puzzles-toggle");
+  puzzleToggle.setAttribute("aria-pressed", String(view === "puzzles"));
   if (globalChatTimer) {
     clearInterval(globalChatTimer);
     globalChatTimer = null;
@@ -533,6 +881,8 @@ function setLobbyView(view) {
     document.querySelector("#global-chat-input").focus();
   } else if (view === "shop") {
     void loadShop();
+  } else if (view === "puzzles") {
+    void loadPuzzles();
   }
 }
 
@@ -912,6 +1262,68 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") closeProfile();
 });
 
+let matchmakingTimer = null;
+
+async function pollMatchmaking() {
+  try {
+    const result = await api("/api/matchmaking/status");
+    if (result.status === "matched") {
+      clearInterval(matchmakingTimer);
+      matchmakingTimer = null;
+      tell(result.matchedBy === "bot"
+        ? `Matched with ${result.opponentName}.`
+        : `Matched with ${result.opponentName}.`);
+      window.location.href = `/play?room=${encodeURIComponent(result.roomCode)}`;
+      return;
+    }
+    if (result.status === "idle") {
+      clearInterval(matchmakingTimer);
+      matchmakingTimer = null;
+      const button = document.querySelector("#quick-match");
+      button.textContent = "Quick match";
+      button.disabled = false;
+    } else {
+      const button = document.querySelector("#quick-match");
+      button.textContent = `Searching · ±${result.rangeWidth}`;
+    }
+  } catch (error) {
+    tell(error.message);
+  }
+}
+
+document.querySelector("#quick-match").addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  if (matchmakingTimer) {
+    clearInterval(matchmakingTimer);
+    matchmakingTimer = null;
+    await api("/api/matchmaking/cancel", { method: "POST", body: "{}" });
+    button.textContent = "Quick match";
+    button.disabled = false;
+    tell("Matchmaking cancelled.");
+    return;
+  }
+  button.disabled = true;
+  try {
+    const result = await api("/api/matchmaking/join", {
+      method: "POST",
+      body: JSON.stringify({
+        timeControl: document.querySelector("#time-control").value,
+        rangeWidth: Number(document.querySelector("#match-range").value),
+      }),
+    });
+    if (result.status === "matched") {
+      window.location.href = `/play?room=${encodeURIComponent(result.roomCode)}`;
+      return;
+    }
+    button.disabled = false;
+    button.textContent = `Searching · ±${document.querySelector("#match-range").value}`;
+    matchmakingTimer = window.setInterval(pollMatchmaking, 1500);
+  } catch (error) {
+    tell(error.message);
+    button.disabled = false;
+  }
+});
+
 document.querySelector("#create-room").addEventListener("click", async () => {
   try {
     const room = await api("/api/rooms", {
@@ -965,10 +1377,73 @@ document.querySelector("#invite-time-modal").addEventListener("click", (event) =
 });
 document.querySelector("#global-chat-toggle").addEventListener("click", () => {
   setLobbyView(activeView === "chat" ? "home" : "chat");
+  document.querySelector("#feature-menu").open = false;
 });
 document.querySelector("#shop-toggle").addEventListener("click", () => {
   setLobbyView(activeView === "shop" ? "home" : "shop");
+  document.querySelector("#feature-menu").open = false;
 });
+document.querySelector("#puzzles-toggle").addEventListener("click", () => {
+  setLobbyView(activeView === "puzzles" ? "home" : "puzzles");
+  document.querySelector("#feature-menu").open = false;
+});
+document.querySelector("#lessons-toggle").addEventListener("click", () => {
+  setLobbyView("lessons");
+  document.querySelector("#feature-menu").open = false;
+});
+document.querySelector("#bots-toggle").addEventListener("click", () => {
+  setLobbyView("bots");
+  document.querySelector("#feature-menu").open = false;
+});
+document.querySelector("#home-toggle").addEventListener("click", () => {
+  setLobbyView("home");
+  document.querySelector("#feature-menu").open = false;
+});
+document.querySelector("#puzzle-hint").addEventListener("click", () => {
+  if (!activePuzzle) return;
+  document.querySelector("#puzzle-status").textContent = activePuzzle.hint;
+  document.querySelector("#puzzle-status").className = "puzzle-status";
+});
+for (const card of document.querySelectorAll(".puzzle-mode-card")) {
+  card.addEventListener("click", () => setPuzzleMode(card.dataset.puzzleMode));
+}
+document.querySelector("#puzzle-back").addEventListener("click", () => {
+  document.querySelector("#puzzle-layout").classList.add("hidden");
+  document.querySelector("#puzzle-mode-grid").classList.remove("hidden");
+  document.querySelector("#puzzle-rush-banner").classList.add("hidden");
+});
+document.querySelector("#puzzle-next").addEventListener("click", () => {
+  if (!puzzleLibrary.length) return;
+  const currentIndex = puzzleLibrary.findIndex((puzzle) => puzzle.id === activePuzzle?.id);
+  startPuzzle(puzzleLibrary[(Math.max(0, currentIndex) + 1) % puzzleLibrary.length]);
+  document.querySelector("#puzzle-next").disabled = true;
+});
+document.querySelector("#puzzle-rush-start").addEventListener("click", startPuzzleRush);
+for (const lesson of document.querySelectorAll(".lesson-course-card")) {
+  lesson.addEventListener("click", () => {
+    const titles = {
+      openings: "Opening Principles",
+      tactics: "Pattern Tactics",
+      strategy: "Positional Play",
+      endgames: "Winning Endgames",
+    };
+    document.querySelector("#lesson-workspace").classList.remove("hidden");
+    document.querySelector("#lesson-course-label").textContent =
+      lesson.dataset.course.toUpperCase();
+    document.querySelector("#lesson-course-title").textContent =
+      titles[lesson.dataset.course];
+    const steps = document.querySelector("#lesson-steps");
+    steps.replaceChildren();
+    for (let index = 1; index <= 5; index += 1) {
+      const step = document.createElement("button");
+      step.type = "button";
+      step.className = "lesson-step";
+      step.innerHTML = `<span>${index}</span><b>Lesson ${index}</b><small>${index < 3 ? "Ready" : "Locked"}</small>`;
+      step.disabled = index > 3;
+      steps.append(step);
+    }
+  });
+}
 if (new URLSearchParams(window.location.search).get("view") === "shop") {
   setLobbyView("shop");
 }

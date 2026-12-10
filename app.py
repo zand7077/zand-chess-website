@@ -7,6 +7,12 @@ import re
 import secrets
 import sqlite3
 import time
+import bz2
+import io
+import zstandard
+import chess.pgn
+import urllib.request
+import urllib.error
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -31,12 +37,167 @@ TIME_CONTROLS = {
     "rapid_10_0": {"label": "Rapid · 10+0", "seconds": 600, "increment": 0},
     "rapid_15_10": {"label": "Rapid · 15+10", "seconds": 900, "increment": 10},
 }
-BOT_ELOS = {200, 1000, 1600}
-DAILY_COIN_REWARD = 200
+BOT_ELOS = {200, 400, 1000, 1200, 1600, 1800}
+BOT_PROFILES = {
+    200: ("Ben", "Beginner bot"),
+    400: ("Coach Rowan", "Coach bot"),
+    1000: ("Mia", "Intermediate bot"),
+    1200: ("Coach Ava", "Coach bot"),
+    1600: ("Karti", "Character bot"),
+    1800: ("Coach Magnus", "Coach bot"),
+}
+PUZZLE_PATH = (
+    {"id": "fundamentals", "title": "Foundations", "theme": "Checkmates & forks", "puzzles": 3},
+    {"id": "pins", "title": "Pins & Skewers", "theme": "Line tactics", "puzzles": 4},
+    {"id": "endgames", "title": "Endgame Patterns", "theme": "Mates & Zugzwang", "puzzles": 5},
+)
+PUZZLES = (
+    {
+        "id": "back-rank-f1",
+        "title": "Back-Rank Mate",
+        "theme": "Mate in 1",
+        "difficulty": "Easy",
+        "rating": 800,
+        "fen": "7k/6pp/8/8/8/8/6PP/5RK1 w - - 0 1",
+        "solution": "f1f8",
+        "hint": "Bring the rook to the eighth rank.",
+    },
+    {
+        "id": "fools-mate",
+        "title": "Classic Queen Mate",
+        "theme": "Mate in 1",
+        "difficulty": "Easy",
+        "rating": 850,
+        "fen": "rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq g3 0 2",
+        "solution": "d8h4",
+        "hint": "The queen can attack down the h4-e1 diagonal.",
+    },
+)
+PUZZLE_LIBRARY_CACHE: list[dict[str, Any]] = []
+PUZZLE_DAILY_CACHE: dict[str, dict[str, Any]] = {}
+
+
+def fetch_live_daily_puzzle() -> dict[str, Any] | None:
+    today = datetime.now(timezone.utc).date().isoformat()
+    if today in PUZZLE_DAILY_CACHE:
+        return PUZZLE_DAILY_CACHE[today]
+    sources = (
+        ("lichess", "https://lichess.org/api/puzzle/daily"),
+        ("chesscom", "https://api.chess.com/pub/puzzle"),
+    )
+    for source, url in sources:
+        try:
+            with urllib.request.urlopen(url, timeout=4) as response:
+                data = json.loads(response.read().decode("utf-8"))
+            if source == "lichess":
+                puzzle = data["puzzle"]
+                puzzle_id = f"live-{puzzle['id']}"
+                fen = puzzle["fen"]
+                solution = puzzle["solution"]
+                title = "Lichess Daily Puzzle"
+                rating = int(puzzle["rating"])
+                themes = ", ".join(puzzle["themes"][:3]) or "Tactics"
+            else:
+                puzzle_id = f"chesscom-{today}"
+                fen = data["fen"]
+                solution = []
+                pgn = data.get("pgn", "")
+                try:
+                    game = chess.pgn.read_game(io.StringIO(pgn))
+                    if game is not None:
+                        board = game.board()
+                        for move in game.mainline_moves():
+                            solution.append(move.uci())
+                            board.push(move)
+                except (ValueError, AttributeError):
+                    pass
+                title = data.get("title", "Chess.com Daily Puzzle")
+                rating = 1200
+                themes = "Daily tactic"
+            normalized = {
+                "id": puzzle_id,
+                "title": title,
+                "theme": themes,
+                "difficulty": "Daily",
+                "rating": rating,
+                "fen": fen,
+                "solutionMoves": solution,
+                "solution": " ".join(solution),
+                "hint": "Look for the forcing move: check, capture, or threat.",
+            }
+            PUZZLE_DAILY_CACHE[today] = normalized
+            return normalized
+        except (urllib.error.URLError, TimeoutError, KeyError, json.JSONDecodeError):
+            continue
+    return None
+
+
+def load_lichess_puzzle_library(limit: int = 500) -> list[dict[str, Any]]:
+    if PUZZLE_LIBRARY_CACHE:
+        return PUZZLE_LIBRARY_CACHE[:limit]
+    url = "https://database.lichess.org/lichess_db_puzzle.csv.zst"
+    try:
+        with urllib.request.urlopen(url, timeout=12) as response:
+            decompressor = zstandard.ZstdDecompressor()
+            text = ""
+            count = 0
+            with decompressor.stream_reader(response) as reader:
+                while count < limit:
+                    chunk = reader.read(64 * 1024)
+                    if not chunk:
+                        break
+                    text += chunk.decode("utf-8", "ignore")
+                    lines = text.split("\n")
+                    text = lines.pop()
+                    for line in lines:
+                        if not line or line.startswith("PuzzleId"):
+                            continue
+                        fields = line.split(",")
+                        if len(fields) < 8:
+                            continue
+                        puzzle_id, fen, moves, rating, _deviation, _popularity, _plays, themes = fields[:8]
+                        solution_moves = moves.strip().split()
+                        if not fen or not solution_moves:
+                            continue
+                        numeric_rating = int(rating) if rating.isdigit() else 800
+                        theme_text = themes.replace(" ", ", ")
+                        normalized_fen = fen
+                        normalized_moves = solution_moves
+                        if solution_moves:
+                            try:
+                                puzzle_board = chess.Board(fen)
+                                opponent_move = chess.Move.from_uci(solution_moves[0])
+                                if opponent_move in puzzle_board.legal_moves:
+                                    puzzle_board.push(opponent_move)
+                                    normalized_fen = puzzle_board.fen()
+                                    normalized_moves = solution_moves[1:]
+                            except (ValueError, IndexError):
+                                pass
+                        PUZZLE_LIBRARY_CACHE.append({
+                            "id": f"library-{puzzle_id}",
+                            "title": f"{theme_text or 'Tactical'} Puzzle",
+                            "theme": theme_text or "Tactics",
+                            "difficulty": "Easy" if numeric_rating < 1200 else "Medium" if numeric_rating < 1800 else "Hard",
+                            "rating": numeric_rating,
+                            "fen": normalized_fen,
+                            "solutionMoves": normalized_moves,
+                            "solution": " ".join(normalized_moves),
+                            "hint": "Find the forcing move and calculate every reply.",
+                        })
+                        count += 1
+                        if count >= limit:
+                            break
+    except (urllib.error.URLError, TimeoutError, OSError, EOFError):
+        pass
+    return PUZZLE_LIBRARY_CACHE[:limit]
+DAILY_COIN_REWARD = 100
 BOT_GAME_COIN_REWARDS = {
     200: {"win": 10, "draw": 5, "loss": 3},
+    400: {"win": 12, "draw": 6, "loss": 4},
     1000: {"win": 20, "draw": 10, "loss": 6},
+    1200: {"win": 24, "draw": 12, "loss": 7},
     1600: {"win": 35, "draw": 18, "loss": 10},
+    1800: {"win": 40, "draw": 20, "loss": 12},
 }
 BOT_GAME_DAILY_CAP = 60
 PLAYER_GAME_DAILY_CAP = 250
@@ -71,7 +232,14 @@ OWNER_SPECIAL_SKINS = (
 
 
 def bot_display_name(elo: int) -> str:
-    return "Karti" if elo == 1600 else f"Stockfish ({elo} Elo)"
+    if elo in (400, 1200, 1800):
+        name, _kind = BOT_PROFILES[elo]
+        return f"{name} ({elo} Elo)"
+    if elo == 1600:
+        return "Karti"
+    if elo == 200:
+        return "Beginner"
+    return f"Stockfish ({elo} Elo)"
 
 
 class DatabaseIntegrityError(Exception):
@@ -281,10 +449,18 @@ def initialize_database(backend: str, config: dict[str, Any]) -> None:
                     username TEXT NOT NULL UNIQUE COLLATE NOCASE,
                     password_hash TEXT NOT NULL,
                     rating INTEGER NOT NULL DEFAULT 800,
+                    bullet_rating INTEGER NOT NULL DEFAULT 800,
+                    blitz_rating INTEGER NOT NULL DEFAULT 800,
+                    rapid_rating INTEGER NOT NULL DEFAULT 800,
+                    rated_games INTEGER NOT NULL DEFAULT 0,
                     coins INTEGER NOT NULL DEFAULT 0,
                     daily_claim_date TEXT,
                     board_skin TEXT NOT NULL DEFAULT 'classic',
                     piece_skin TEXT NOT NULL DEFAULT 'classic',
+                    puzzle_rating INTEGER NOT NULL DEFAULT 800,
+                    puzzle_solved INTEGER NOT NULL DEFAULT 0,
+                    puzzle_streak INTEGER NOT NULL DEFAULT 0,
+                    puzzle_streak_date TEXT,
                     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                 );
                 CREATE TABLE IF NOT EXISTS user_skins (
@@ -370,6 +546,13 @@ def initialize_database(backend: str, config: dict[str, Any]) -> None:
                     typing_until_ms INTEGER NOT NULL,
                     PRIMARY KEY(room_code, side)
                 );
+                CREATE TABLE IF NOT EXISTS matchmaking_queue (
+                    user_id INTEGER PRIMARY KEY,
+                    time_control TEXT NOT NULL,
+                    rating INTEGER NOT NULL,
+                    range_width INTEGER NOT NULL DEFAULT 100,
+                    requested_at_ms INTEGER NOT NULL
+                );
                 """
             )
             user_columns = {
@@ -377,10 +560,18 @@ def initialize_database(backend: str, config: dict[str, Any]) -> None:
             }
             for name, definition in (
                 ("rating", "INTEGER NOT NULL DEFAULT 800"),
+                ("bullet_rating", "INTEGER NOT NULL DEFAULT 800"),
+                ("blitz_rating", "INTEGER NOT NULL DEFAULT 800"),
+                ("rapid_rating", "INTEGER NOT NULL DEFAULT 800"),
+                ("rated_games", "INTEGER NOT NULL DEFAULT 0"),
                 ("coins", "INTEGER NOT NULL DEFAULT 0"),
                 ("daily_claim_date", "TEXT"),
                 ("board_skin", "TEXT NOT NULL DEFAULT 'classic'"),
                 ("piece_skin", "TEXT NOT NULL DEFAULT 'classic'"),
+                ("puzzle_rating", "INTEGER NOT NULL DEFAULT 800"),
+                ("puzzle_solved", "INTEGER NOT NULL DEFAULT 0"),
+                ("puzzle_streak", "INTEGER NOT NULL DEFAULT 0"),
+                ("puzzle_streak_date", "TEXT"),
             ):
                 if name not in user_columns:
                     connection.execute(f"ALTER TABLE users ADD COLUMN {name} {definition}")
@@ -455,6 +646,10 @@ def initialize_database(backend: str, config: dict[str, Any]) -> None:
                 daily_claim_date VARCHAR(10),
                 board_skin VARCHAR(24) NOT NULL DEFAULT 'classic',
                 piece_skin VARCHAR(24) NOT NULL DEFAULT 'classic',
+                puzzle_rating INTEGER NOT NULL DEFAULT 800,
+                puzzle_solved INTEGER NOT NULL DEFAULT 0,
+                puzzle_streak INTEGER NOT NULL DEFAULT 0,
+                puzzle_streak_date VARCHAR(10),
                 created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
             )
             """,
@@ -555,12 +750,29 @@ def initialize_database(backend: str, config: dict[str, Any]) -> None:
                 PRIMARY KEY(room_code, side)
             )
             """,
+            """
+            CREATE TABLE IF NOT EXISTS matchmaking_queue (
+                user_id BIGINT PRIMARY KEY,
+                time_control VARCHAR(24) NOT NULL,
+                rating INTEGER NOT NULL,
+                range_width INTEGER NOT NULL DEFAULT 100,
+                requested_at_ms BIGINT NOT NULL
+            )
+            """,
             "CREATE UNIQUE INDEX IF NOT EXISTS users_username_lower_unique ON users (LOWER(username))",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS rating INTEGER NOT NULL DEFAULT 800",
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS bullet_rating INTEGER NOT NULL DEFAULT 800",
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS blitz_rating INTEGER NOT NULL DEFAULT 800",
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS rapid_rating INTEGER NOT NULL DEFAULT 800",
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS rated_games INTEGER NOT NULL DEFAULT 0",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS coins INTEGER NOT NULL DEFAULT 0",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS daily_claim_date VARCHAR(10)",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS board_skin VARCHAR(24) NOT NULL DEFAULT 'classic'",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS piece_skin VARCHAR(24) NOT NULL DEFAULT 'classic'",
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS puzzle_rating INTEGER NOT NULL DEFAULT 800",
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS puzzle_solved INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS puzzle_streak INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS puzzle_streak_date VARCHAR(10)",
             "ALTER TABLE games ADD COLUMN IF NOT EXISTS rating_changes_json TEXT",
             "ALTER TABLE games ADD COLUMN IF NOT EXISTS creator_side VARCHAR(1) NOT NULL DEFAULT 'w'",
             "ALTER TABLE games ADD COLUMN IF NOT EXISTS bot_elo INTEGER",
@@ -606,6 +818,10 @@ def initialize_database(backend: str, config: dict[str, Any]) -> None:
             daily_claim_date VARCHAR(10),
             board_skin VARCHAR(24) NOT NULL DEFAULT 'classic',
             piece_skin VARCHAR(24) NOT NULL DEFAULT 'classic',
+            puzzle_rating INTEGER NOT NULL DEFAULT 800,
+            puzzle_solved INTEGER NOT NULL DEFAULT 0,
+            puzzle_streak INTEGER NOT NULL DEFAULT 0,
+            puzzle_streak_date VARCHAR(10),
             created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
         )
         """,
@@ -720,6 +936,15 @@ def initialize_database(backend: str, config: dict[str, Any]) -> None:
             FOREIGN KEY (room_code) REFERENCES games(room_code) ON DELETE CASCADE
         )
         """,
+        """
+        CREATE TABLE IF NOT EXISTS matchmaking_queue (
+            user_id BIGINT PRIMARY KEY,
+            time_control VARCHAR(24) NOT NULL,
+            rating INTEGER NOT NULL,
+            range_width INTEGER NOT NULL DEFAULT 100,
+            requested_at_ms BIGINT NOT NULL
+        )
+        """,
     )
     try:
         for statement in schema:
@@ -740,6 +965,14 @@ def initialize_database(backend: str, config: dict[str, Any]) -> None:
             "daily_claim_date": "VARCHAR(10)",
             "board_skin": "VARCHAR(24) NOT NULL DEFAULT 'classic'",
             "piece_skin": "VARCHAR(24) NOT NULL DEFAULT 'classic'",
+            "puzzle_rating": "INTEGER NOT NULL DEFAULT 800",
+            "puzzle_solved": "INTEGER NOT NULL DEFAULT 0",
+            "puzzle_streak": "INTEGER NOT NULL DEFAULT 0",
+            "puzzle_streak_date": "VARCHAR(10)",
+            "bullet_rating": "INTEGER NOT NULL DEFAULT 800",
+            "blitz_rating": "INTEGER NOT NULL DEFAULT 800",
+            "rapid_rating": "INTEGER NOT NULL DEFAULT 800",
+            "rated_games": "INTEGER NOT NULL DEFAULT 0",
         }
         for name, definition in user_column_types.items():
             if name not in user_columns:
@@ -845,6 +1078,189 @@ def health():
     return jsonify(status="ok")
 
 
+@bp.get("/api/puzzles")
+def puzzle_list():
+    user = current_user()
+    today = datetime.now(timezone.utc).date()
+    today_key = today.isoformat()
+    daily_index = sum(ord(character) for character in today_key) % len(PUZZLES)
+    daily = PUZZLES[daily_index]
+    live_daily = fetch_live_daily_puzzle()
+    if live_daily:
+        daily = live_daily
+    library = load_lichess_puzzle_library(500)
+    if library:
+        featured = (library + list(PUZZLES))[:500]
+    else:
+        featured = list(PUZZLES)
+    profile = None
+    if user is not None:
+        row = database().execute(
+            """
+            SELECT puzzle_rating, puzzle_solved, puzzle_streak, puzzle_streak_date
+            FROM users WHERE id = ?
+            """,
+            (user["id"],),
+        ).fetchone()
+        profile = {
+            "rating": row["puzzle_rating"] if row else 800,
+            "solved": row["puzzle_solved"] if row else 0,
+            "streak": row["puzzle_streak"] if row else 0,
+            "streakDate": row["puzzle_streak_date"] if row else None,
+        }
+    return jsonify(puzzles=[
+        {
+            "id": puzzle["id"],
+            "title": puzzle["title"],
+            "theme": puzzle["theme"],
+            "difficulty": puzzle["difficulty"],
+            "rating": puzzle["rating"],
+            "fen": puzzle["fen"],
+            "hint": puzzle["hint"],
+            "solutionMoves": puzzle.get("solutionMoves", [puzzle["solution"]] if puzzle.get("solution") else []),
+        }
+        for puzzle in featured
+    ], daily={
+        "id": daily["id"],
+        "title": daily["title"],
+        "theme": daily["theme"],
+        "difficulty": daily["difficulty"],
+        "rating": daily["rating"],
+        "fen": daily["fen"],
+        "hint": daily["hint"],
+        "solutionMoves": daily.get("solutionMoves", [daily["solution"]] if daily.get("solution") else []),
+        "date": today_key,
+    }, profile=profile or {
+        "rating": 800,
+        "solved": 0,
+        "streak": 0,
+        "streakDate": None,
+    }, path=PUZZLE_PATH)
+
+
+@bp.post("/api/puzzles/<puzzle_id>/solve")
+def solve_puzzle(puzzle_id: str):
+    puzzle = next((item for item in PUZZLES if item["id"] == puzzle_id), None)
+    if puzzle is None:
+        live = fetch_live_daily_puzzle()
+        if live and live["id"] == puzzle_id:
+            puzzle = live
+    if puzzle is None:
+        puzzle = next((item for item in load_lichess_puzzle_library(500) if item["id"] == puzzle_id), None)
+    if puzzle is None:
+        return error("That puzzle could not be found.", 404)
+    move = json_body().get("move")
+    if not isinstance(move, str) or not re.fullmatch(r"[a-h][1-8][a-h][1-8][qrbn]?", move):
+        return error("Enter a move in coordinate notation.")
+    progress = json_body().get("progressMoves", [])
+    if not isinstance(progress, list) or not all(
+        isinstance(item, str) and re.fullmatch(r"[a-h][1-8][a-h][1-8][qrbn]?", item)
+        for item in progress
+    ):
+        return error("The puzzle progress is invalid.")
+    board = chess.Board(puzzle["fen"])
+    solution_moves = puzzle.get("solutionMoves", [puzzle["solution"]] if puzzle.get("solution") else [])
+    for uci in progress:
+        board.push_uci(uci)
+    solution_index = len(progress)
+    if solution_index >= len(solution_moves):
+        solution_index = len(solution_moves) - 1
+    candidate = chess.Move.from_uci(move.lower())
+    if candidate not in board.legal_moves:
+        return jsonify(correct=False, error="That move is not legal in this position.")
+    correct = move.lower() == solution_moves[solution_index]
+    if correct:
+        san = board.san(candidate)
+        board.push(candidate)
+        reply_move = None
+        reply_san = None
+        completed = solution_index == len(solution_moves) - 1
+        if not completed and solution_index + 1 < len(solution_moves):
+            reply_uci = solution_moves[solution_index + 1]
+            reply = chess.Move.from_uci(reply_uci)
+            if reply in board.legal_moves:
+                reply_san = board.san(reply)
+                board.push(reply)
+                reply_move = reply_uci
+        if not completed:
+            return jsonify(
+                correct=True,
+                san=san,
+                replyMove=reply_move,
+                replySan=reply_san,
+                fen=board.fen(),
+                completed=False,
+                checkmate=board.is_checkmate(),
+            )
+        user = current_user()
+        profile = None
+        if user is not None:
+            connection = database()
+            row = connection.execute(
+                "SELECT puzzle_rating, puzzle_solved, puzzle_streak, puzzle_streak_date "
+                "FROM users WHERE id = ?",
+                (user["id"],),
+            ).fetchone()
+            today = datetime.now(timezone.utc).date()
+            today_key = today.isoformat()
+            yesterday_key = (today.fromordinal(today.toordinal() - 1)).isoformat()
+            old_rating = row["puzzle_rating"]
+            expected = 1 / (1 + 10 ** ((puzzle["rating"] - old_rating) / 400))
+            new_rating = max(100, round(old_rating + 32 * (1 - expected)))
+            old_streak_date = row["puzzle_streak_date"]
+            new_streak = (
+                row["puzzle_streak"] + 1
+                if old_streak_date in (today_key, yesterday_key)
+                else 1
+            )
+            connection.execute(
+                """
+                UPDATE users SET puzzle_rating = ?, puzzle_solved = puzzle_solved + 1,
+                    puzzle_streak = ?, puzzle_streak_date = ?
+                WHERE id = ?
+                """,
+                (new_rating, new_streak, today_key, user["id"]),
+            )
+            connection.commit()
+            profile = {
+                "rating": new_rating,
+                "solved": row["puzzle_solved"] + 1,
+                "streak": new_streak,
+                "streakDate": today_key,
+            }
+        return jsonify(
+            correct=True,
+            san=san,
+            checkmate=board.is_checkmate(),
+            profile=profile,
+            fen=board.fen(),
+            completed=True,
+        )
+    user = current_user()
+    profile = None
+    if user is not None:
+        connection = database()
+        row = connection.execute(
+            "SELECT puzzle_rating, puzzle_solved, puzzle_streak, puzzle_streak_date "
+            "FROM users WHERE id = ?",
+            (user["id"],),
+        ).fetchone()
+        expected = 1 / (1 + 10 ** ((puzzle["rating"] - row["puzzle_rating"]) / 400))
+        new_rating = max(100, round(row["puzzle_rating"] + 32 * (0 - expected)))
+        connection.execute(
+            "UPDATE users SET puzzle_rating = ?, puzzle_streak = 0 WHERE id = ?",
+            (new_rating, user["id"]),
+        )
+        connection.commit()
+        profile = {
+            "rating": new_rating,
+            "solved": row["puzzle_solved"],
+            "streak": 0,
+            "streakDate": row["puzzle_streak_date"],
+        }
+    return jsonify(correct=False, profile=profile)
+
+
 def error(message: str, status: int = 400):
     return jsonify(error=message), status
 
@@ -883,7 +1299,10 @@ def session_info():
 
 
 def migrate_replaced_piece_skins(connection: DatabaseConnection) -> None:
-    for old_skin, new_skin in (("fantasy", "spatial"), ("celtic", "chessnut")):
+    for old_skin, new_skin in (
+        ("fantasy", "spatial"),
+        ("celtic", "chessnut"),
+    ):
         connection.execute(
             "UPDATE users SET piece_skin = ? WHERE piece_skin = ?",
             (new_skin, old_skin),
@@ -935,7 +1354,7 @@ def shop_snapshot(user_id: int) -> dict[str, Any]:
             (user_id,),
         ).fetchall()
     }
-    owned.update({("board", "classic"), ("piece", "classic")})
+    owned.update({("board", "classic"), ("piece", "classic"), ("piece", "spatial")})
     is_owner = user["username"].casefold() == OWNER_USERNAME
     if is_owner:
         owned.update(("piece", skin["id"]) for skin in OWNER_SPECIAL_SKINS)
@@ -1440,13 +1859,21 @@ def send_friend_request():
     user = require_user()
     if user is None:
         return error("Sign in to add friends.", 401)
-    username = json_body().get("username")
-    if not isinstance(username, str):
+    body = json_body()
+    username = body.get("username")
+    user_id = body.get("userId")
+    if isinstance(user_id, int):
+        target = database().execute(
+            "SELECT id, username, rating FROM users WHERE id = ?",
+            (user_id,),
+        ).fetchone()
+    elif isinstance(username, str) and username.strip():
+        target = database().execute(
+            "SELECT id, username, rating FROM users WHERE username = ? COLLATE NOCASE",
+            (username.strip(),),
+        ).fetchone()
+    else:
         return error("Enter a username.")
-    target = database().execute(
-        "SELECT id, username, rating FROM users WHERE username = ? COLLATE NOCASE",
-        (username.strip(),),
-    ).fetchone()
     if target is None:
         return error("No account has that username or ID.", 404)
     if target["id"] == user["id"]:
@@ -1540,6 +1967,177 @@ def requested_time_control() -> tuple[str, dict[str, int | str]] | None:
     if not isinstance(value, str) or value not in TIME_CONTROLS:
         return None
     return value, TIME_CONTROLS[value]
+
+
+def rating_pool(time_control: str) -> str:
+    if time_control.startswith("bullet"):
+        return "bullet"
+    if time_control.startswith("blitz"):
+        return "blitz"
+    return "rapid"
+
+
+@bp.post("/api/matchmaking/join")
+def join_matchmaking():
+    user = require_user()
+    if user is None:
+        return error("Sign in to use matchmaking.", 401)
+    selected = requested_time_control()
+    if selected is None:
+        return error("Choose a supported time control.")
+    time_control, settings = selected
+    pool = rating_pool(time_control)
+    requested_range = json_body().get("rangeWidth", 100)
+    if not isinstance(requested_range, int) or requested_range not in (100, 250, 500, 900):
+        requested_range = 100
+    account = database().execute(
+        f"SELECT {pool}_rating AS rating FROM users WHERE id = ?",
+        (user["id"],),
+    ).fetchone()
+    rating = account["rating"] if account else 800
+    now_ms = int(time.time() * 1000)
+    connection = database()
+    connection.execute("BEGIN IMMEDIATE")
+    connection.execute(
+        """
+        INSERT OR REPLACE INTO matchmaking_queue(
+            user_id, time_control, rating, range_width, requested_at_ms
+        ) VALUES (?, ?, ?, ?, ?)
+        """,
+        (user["id"], time_control, rating, requested_range, now_ms),
+    )
+
+    queue_rows = connection.execute(
+        """
+        SELECT user_id, rating, range_width, requested_at_ms
+        FROM matchmaking_queue
+        WHERE time_control = ? AND user_id != ?
+        """,
+        (time_control, user["id"]),
+    ).fetchall()
+    match = None
+    for row in queue_rows:
+        elapsed = max(0, now_ms - row["requested_at_ms"])
+        width = row["range_width"] + min(
+            900 - row["range_width"],
+            elapsed // 5000 * 100,
+        )
+        if abs(row["rating"] - rating) <= max(row["range_width"], width):
+            match = row
+            break
+
+    if match is None:
+        connection.commit()
+        return jsonify(status="searching", rating=rating, rangeWidth=requested_range)
+
+    connection.execute(
+        "DELETE FROM matchmaking_queue WHERE user_id IN (?, ?)",
+        (user["id"], match["user_id"]),
+    )
+    code = new_room_code()
+    creator_side = "w" if secrets.randbelow(2) == 0 else "b"
+    white_user_id, black_user_id = (
+        (user["id"], match["user_id"]) if creator_side == "w"
+        else (match["user_id"], user["id"])
+    )
+    connection.execute(
+        """
+        INSERT INTO games(
+            room_code, white_user_id, black_user_id, creator_side,
+            moves_json, grades_json, status, time_control,
+            white_time_ms, black_time_ms, increment_seconds
+        )
+        VALUES (?, ?, ?, ?, '[]', '[]', 'active', ?, ?, ?, ?)
+        """,
+        (
+            code, white_user_id, black_user_id, creator_side,
+            time_control, int(settings["seconds"]) * 1000,
+            int(settings["seconds"]) * 1000, int(settings["increment"]),
+        ),
+    )
+    connection.commit()
+    opponent = database().execute(
+        "SELECT username FROM users WHERE id = ?",
+        (match["user_id"],),
+    ).fetchone()
+    return jsonify(
+        status="matched",
+        roomCode=code,
+        playerSide=creator_side,
+        opponentName=opponent["username"] if opponent else "Opponent",
+        rating=rating,
+    )
+
+
+@bp.get("/api/matchmaking/status")
+def matchmaking_status():
+    user = require_user()
+    if user is None:
+        return error("Sign in to use matchmaking.", 401)
+    connection = database()
+    queue = connection.execute(
+        "SELECT time_control, rating, range_width, requested_at_ms "
+        "FROM matchmaking_queue WHERE user_id = ?",
+        (user["id"],),
+    ).fetchone()
+    if queue is None:
+        return jsonify(status="idle")
+    now_ms = int(time.time() * 1000)
+    elapsed = max(0, now_ms - queue["requested_at_ms"])
+    range_width = queue["range_width"] + min(
+        900 - queue["range_width"],
+        elapsed // 5000 * 100,
+    )
+    if elapsed >= 12000:
+        connection.execute(
+            "DELETE FROM matchmaking_queue WHERE user_id = ?", (user["id"],)
+        )
+        selected = TIME_CONTROLS[queue["time_control"]]
+        code = new_room_code()
+        bot_rating = min(BOT_ELOS, key=lambda elo: abs(elo - queue["rating"]))
+        database().execute(
+            """
+            INSERT INTO games(
+                room_code, white_user_id, creator_side, bot_elo,
+                moves_json, grades_json, status, time_control,
+                white_time_ms, black_time_ms, increment_seconds
+            )
+            VALUES (?, ?, 'w', ?, '[]', '[]', 'active', ?, ?, ?, ?)
+            """,
+            (
+                code, user["id"], bot_rating, queue["time_control"],
+                int(selected["seconds"]) * 1000,
+                int(selected["seconds"]) * 1000,
+                int(selected["increment"]),
+            ),
+        )
+        connection.commit()
+        return jsonify(
+            status="matched",
+            matchedBy="bot",
+            roomCode=code,
+            playerSide="w",
+            opponentName=bot_display_name(bot_rating),
+            rating=queue["rating"],
+        )
+    connection.execute(
+        "UPDATE matchmaking_queue SET range_width = ? WHERE user_id = ?",
+        (range_width, user["id"]),
+    )
+    connection.commit()
+    return jsonify(status="searching", rating=queue["rating"], rangeWidth=range_width)
+
+
+@bp.post("/api/matchmaking/cancel")
+def cancel_matchmaking():
+    user = require_user()
+    if user is None:
+        return error("Sign in to use matchmaking.", 401)
+    database().execute(
+        "DELETE FROM matchmaking_queue WHERE user_id = ?", (user["id"],)
+    )
+    database().commit()
+    return jsonify(status="idle")
 
 
 @bp.post("/api/rooms")
@@ -1656,7 +2254,18 @@ def load_room(code: str, for_update: bool = False) -> sqlite3.Row | None:
         return None
     statement = """
         SELECT g.*, white.username AS white_name, black.username AS black_name,
-            white.rating AS white_rating, black.rating AS black_rating,
+            CASE
+                WHEN g.time_control LIKE 'bullet%' THEN CASE WHEN COALESCE(white.bullet_rating, 800) = 800 AND COALESCE(white.rating, 800) != 800 THEN COALESCE(white.rating, 800) ELSE COALESCE(white.bullet_rating, 800) END
+                WHEN g.time_control LIKE 'blitz%' THEN CASE WHEN COALESCE(white.blitz_rating, 800) = 800 AND COALESCE(white.rating, 800) != 800 THEN COALESCE(white.rating, 800) ELSE COALESCE(white.blitz_rating, 800) END
+                ELSE CASE WHEN COALESCE(white.rapid_rating, 800) = 800 AND COALESCE(white.rating, 800) != 800 THEN COALESCE(white.rating, 800) ELSE COALESCE(white.rapid_rating, 800) END
+            END AS white_rating,
+            CASE
+                WHEN g.time_control LIKE 'bullet%' THEN CASE WHEN COALESCE(black.bullet_rating, 800) = 800 AND COALESCE(black.rating, 800) != 800 THEN COALESCE(black.rating, 800) ELSE COALESCE(black.bullet_rating, 800) END
+                WHEN g.time_control LIKE 'blitz%' THEN CASE WHEN COALESCE(black.blitz_rating, 800) = 800 AND COALESCE(black.rating, 800) != 800 THEN COALESCE(black.rating, 800) ELSE COALESCE(black.blitz_rating, 800) END
+                ELSE CASE WHEN COALESCE(black.rapid_rating, 800) = 800 AND COALESCE(black.rating, 800) != 800 THEN COALESCE(black.rating, 800) ELSE COALESCE(black.rapid_rating, 800) END
+            END AS black_rating,
+            COALESCE(white.rated_games, 0) AS white_rated_games,
+            COALESCE(black.rated_games, 0) AS black_rated_games,
             COALESCE(white.board_skin, 'classic') AS white_board_skin,
             COALESCE(black.board_skin, 'classic') AS black_board_skin,
             COALESCE(white.piece_skin, 'classic') AS white_piece_skin,
@@ -1890,11 +2499,19 @@ def is_brilliant_sacrifice(board: chess.Board, move: chess.Move) -> bool:
 
 
 def elo_changes(
-    white_rating: int, black_rating: int, white_score: float
+    white_rating: int,
+    black_rating: int,
+    white_score: float,
+    white_games: int = 10,
+    black_games: int = 10,
 ) -> tuple[int, int]:
     expected_white = 1 / (1 + 10 ** ((black_rating - white_rating) / 400))
-    white_change = round(32 * (white_score - expected_white))
-    return white_change, -white_change
+    white_k = 32 if white_games < 10 else (24 if max(white_rating, black_rating) < 2400 else 16)
+    black_k = 32 if black_games < 10 else (24 if max(white_rating, black_rating) < 2400 else 16)
+    white_change = round(white_k * (white_score - expected_white))
+    expected_black = 1 - expected_white
+    black_change = round(black_k * ((1 - white_score) - expected_black))
+    return white_change, black_change
 
 
 def rate_completed_game(
@@ -1912,15 +2529,26 @@ def rate_completed_game(
             else 0.5
         )
         white_change, black_change = elo_changes(
-            white_rating, black_rating, white_score
+            white_rating,
+            black_rating,
+            white_score,
+            room["white_rated_games"],
+            room["black_rated_games"],
+        )
+        pool = (
+            "bullet" if room["time_control"].startswith("bullet")
+            else "blitz" if room["time_control"].startswith("blitz")
+            else "rapid"
         )
         connection.execute(
-            "UPDATE users SET rating = rating + ? WHERE id = ?",
-            (white_change, room["white_user_id"]),
+            f"UPDATE users SET rating = rating + ?, {pool}_rating = {pool}_rating + ?, "
+            "rated_games = rated_games + 1 WHERE id = ?",
+            (white_change, white_change, room["white_user_id"]),
         )
         connection.execute(
-            "UPDATE users SET rating = rating + ? WHERE id = ?",
-            (black_change, room["black_user_id"]),
+            f"UPDATE users SET rating = rating + ?, {pool}_rating = {pool}_rating + ?, "
+            "rated_games = rated_games + 1 WHERE id = ?",
+            (black_change, black_change, room["black_user_id"]),
         )
         changes = {
             "white": {
@@ -1952,82 +2580,90 @@ def award_game_coins(
         return
 
     reward_day = datetime.now(timezone.utc).date().isoformat()
-    participants = []
-    if room["white_user_id"] is not None:
-        participants.append(("w", room["white_user_id"]))
-    if room["black_user_id"] is not None:
-        participants.append(("b", room["black_user_id"]))
-
-    for player_side, user_id in participants:
-        if result.startswith("White wins"):
-            outcome = "win" if player_side == "w" else "loss"
-        elif result.startswith("Black wins"):
-            outcome = "win" if player_side == "b" else "loss"
-        elif result.startswith("Draw"):
-            outcome = "draw"
-        else:
-            continue
-
-    reward_day = datetime.now(timezone.utc).date().isoformat()
     if room["bot_elo"] is not None:
-        amount = BOT_GAME_COIN_REWARDS.get(room["bot_elo"], 0)
-        if winner_side != "w" or amount == 0:
+        if not result.startswith("White wins"):
             return
-        source = "bot"
-        opponent_user_id = None
-        daily_cap = BOT_GAME_DAILY_CAP
+        winner_user_id = room["white_user_id"]
+        if winner_user_id is None:
+            return
+        bot_rewards = BOT_GAME_COIN_REWARDS.get(room["bot_elo"])
+        amount = bot_rewards["win"] if bot_rewards else 0
+        if room["bot_elo"] == 1600:
+            amount = 5
+        participants = [(winner_user_id, amount, None, "bot", BOT_GAME_DAILY_CAP)]
     else:
-        opponent_user_id = room[f"{'black' if winner_side == 'w' else 'white'}_user_id"]
-        if opponent_user_id is None or opponent_user_id == winner_user_id:
+        if result.startswith("White wins"):
+            winner_side, loser_side = "w", "b"
+        elif result.startswith("Black wins"):
+            winner_side, loser_side = "b", "w"
+        elif result.startswith("Draw"):
+            winner_side = loser_side = None
+        else:
             return
-        winner_rating = room[f"{'white' if winner_side == 'w' else 'black'}_rating"]
-        opponent_rating = room[f"{'black' if winner_side == 'w' else 'white'}_rating"]
-        amount = max(8, min(30, 18 + (opponent_rating - winner_rating) // 100))
-        source = "player"
-        daily_cap = PLAYER_GAME_DAILY_CAP
 
-    if connection.backend != "sqlite":
-        connection.execute(
-            "SELECT id FROM users WHERE id = ? FOR UPDATE", (winner_user_id,)
-        ).fetchone()
-    earned_today = connection.execute(
-        """
-        SELECT COALESCE(SUM(amount), 0) AS total FROM coin_game_rewards
-        WHERE user_id = ? AND reward_day = ? AND source = ?
-        """,
-        (winner_user_id, reward_day, source),
-    ).fetchone()["total"]
-    if source == "player":
-        already_rewarded_opponent = connection.execute(
+        participants = []
+        if winner_side is not None:
+            winner_user_id = room[f"{'white' if winner_side == 'w' else 'black'}_user_id"]
+            loser_user_id = room[f"{'white' if loser_side == 'w' else 'black'}_user_id"]
+            if winner_user_id is None or loser_user_id is None:
+                return
+            winner_rating = room[f"{'white' if winner_side == 'w' else 'black'}_rating"] or 800
+            loser_rating = room[f"{'white' if loser_side == 'w' else 'black'}_rating"] or 800
+            winner_amount = max(8, min(38, 18 + max(0, loser_rating - winner_rating) // 100 * 20))
+            loser_amount = max(4, winner_amount // 2)
+            participants = [
+                (winner_user_id, winner_amount, loser_user_id, "player", PLAYER_GAME_DAILY_CAP),
+                (loser_user_id, loser_amount, winner_user_id, "player", PLAYER_GAME_DAILY_CAP),
+            ]
+        else:
+            for side in ("w", "b"):
+                user_id = room[f"{'white' if side == 'w' else 'black'}_user_id"]
+                opponent_id = room[f"{'black' if side == 'w' else 'white'}_user_id"]
+                if user_id is not None:
+                    participants.append((user_id, 9, opponent_id, "player", PLAYER_GAME_DAILY_CAP))
+
+    for user_id, amount, opponent_user_id, source, daily_cap in participants:
+        if connection.backend != "sqlite":
+            connection.execute(
+                "SELECT id FROM users WHERE id = ? FOR UPDATE", (user_id,)
+            ).fetchone()
+        if opponent_user_id is not None:
+            already_rewarded = connection.execute(
+                """
+                SELECT 1 FROM coin_game_rewards
+                WHERE user_id = ? AND opponent_user_id = ? AND reward_day = ?
+                LIMIT 1
+                """,
+                (user_id, opponent_user_id, reward_day),
+            ).fetchone()
+            if already_rewarded is not None:
+                continue
+        earned_today = connection.execute(
             """
-            SELECT 1 FROM coin_game_rewards
-            WHERE user_id = ? AND opponent_user_id = ? AND reward_day = ?
-            LIMIT 1
+            SELECT COALESCE(SUM(amount), 0) AS total FROM coin_game_rewards
+            WHERE user_id = ? AND reward_day = ? AND source = ?
             """,
-            (winner_user_id, opponent_user_id, reward_day),
-        ).fetchone()
-        if already_rewarded_opponent is not None:
-            return
-    amount = min(amount, daily_cap - int(earned_today))
-    if amount <= 0:
-        return
-    reward_insert = connection.execute(
-        """
-        INSERT OR IGNORE INTO coin_game_rewards(
-            game_id, game_round, user_id, opponent_user_id, amount, source, reward_day
-        ) VALUES (?, ?, ?, ?, ?, ?, ?)
-        """,
-        (
-            room["id"], room["game_round"], winner_user_id, opponent_user_id,
-            amount, source, reward_day,
-        ),
-    )
-    if reward_insert.rowcount == 0:
-        return
-    connection.execute(
-        "UPDATE users SET coins = coins + ? WHERE id = ?",
-        (amount, winner_user_id),
-    )
+            (user_id, reward_day, source),
+        ).fetchone()["total"]
+        amount = min(amount, daily_cap - int(earned_today))
+        if amount <= 0:
+            continue
+        reward_insert = connection.execute(
+            """
+            INSERT OR IGNORE INTO coin_game_rewards(
+                game_id, game_round, user_id, opponent_user_id, amount, source, reward_day
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                room["id"], room["game_round"], user_id, opponent_user_id,
+                amount, source, reward_day,
+            ),
+        )
+        if reward_insert.rowcount != 0:
+            connection.execute(
+                "UPDATE users SET coins = coins + ? WHERE id = ?",
+                (amount, user_id),
+            )
 
 
 def room_snapshot(
@@ -2523,7 +3159,7 @@ def apply_room_move(code: str, bot_move: bool = False):
     history = _history
     history.append(_history_entry(board, move, {}))
     result = result_for(board)
-    if board.turn == chess.BLACK:
+    if move_side == "w":
         white_ms += room["increment_seconds"] * 1000
     else:
         black_ms += room["increment_seconds"] * 1000

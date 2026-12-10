@@ -7,6 +7,7 @@ import tkinter as tk
 from tkinter import messagebox
 import math
 import time
+from typing import Any, Callable
 
 from two_player_chess import ChessGame, Move, Square
 
@@ -350,7 +351,7 @@ class ChessWindow:
 
     @staticmethod
     def _make_action_button(
-        parent: tk.Widget, text: str, command: object
+        parent: tk.Widget, text: str, command: Callable[[], Any]
     ) -> tk.Button:
         return tk.Button(
             parent,
@@ -368,7 +369,7 @@ class ChessWindow:
             cursor="hand2",
         )
 
-    def on_board_click(self, event: tk.Event) -> None:
+    def on_board_click(self, event: Any) -> None:
         left, top, right, bottom = self.board_bounds
         if not (left <= event.x < right and top <= event.y < bottom):
             return
@@ -483,9 +484,11 @@ class ChessWindow:
             )
 
     def _captured_piece(self, move: Move) -> tuple[str, Square]:
-        row, col = move.end
         if move.en_passant:
-            row += 1 if self.game.turn == "w" else -1
+            row = move.start[0]
+            col = move.end[1]
+        else:
+            row, col = move.end
         return self.game.board[row][col], (row, col)
 
     def _update_history(self) -> None:

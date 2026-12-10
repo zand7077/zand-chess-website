@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#e8e5de">
   <title>Chess</title>
-  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/style.css?v=warm-layout-2">
 </head>
 <body>
   <main class="app-shell">
@@ -129,6 +129,7 @@
           <button class="action-button forfeit-button" id="forfeit-game">FORFEIT</button>
           <button class="action-button secondary" id="share-room" title="Copy invite link">INVITE</button>
           <button class="action-button secondary" id="flip-board" title="Flip board">⇅</button>
+          <button class="action-button secondary" id="open-settings" title="Board settings">⚙</button>
           <button class="action-button close-room-button" id="close-room">CLOSE ROOM</button>
           <button class="action-button close-room-button hidden" id="exit-tryout">EXIT TRYOUT</button>
         </div>
@@ -172,6 +173,49 @@
         <button id="accept-rematch" class="action-button primary" type="button">Accept rematch</button>
         <button id="decline-rematch" class="action-button secondary" type="button">Not now</button>
       </div>
+    </div>
+  </div>
+  <div id="settings-modal" class="modal settings-modal hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="modal-card settings-card">
+      <button class="modal-close" id="close-settings" aria-label="Close settings">×</button>
+      <span class="eyebrow">BOARD & GAME</span>
+      <h2 id="settings-title">Settings</h2>
+      <div class="settings-grid">
+        <label class="setting-row">
+          <span><b>Appearance</b><small>Choose the interface theme</small></span>
+          <select id="setting-theme">
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
+        </label>
+        <fieldset class="setting-row setting-fieldset">
+          <legend>Premoves</legend>
+          <label><input type="radio" name="premove-mode" value="multiple" checked> Allow multiple</label>
+          <label><input type="radio" name="premove-mode" value="once"> Allow once</label>
+          <label><input type="radio" name="premove-mode" value="disabled"> Disable</label>
+        </fieldset>
+        <label class="setting-row">
+          <span><b>Board coordinates</b><small>Show files and ranks</small></span>
+          <input id="setting-coordinates" type="checkbox" checked>
+        </label>
+        <label class="setting-row">
+          <span><b>Move highlights</b><small>Mark selected and previous moves</small></span>
+          <input id="setting-highlights" type="checkbox" checked>
+        </label>
+        <label class="setting-row">
+          <span><b>Auto-flip board</b><small>Keep your side at the bottom</small></span>
+          <input id="setting-autoflip" type="checkbox" checked>
+        </label>
+        <label class="setting-row">
+          <span><b>Move sounds</b><small>Play feedback for moves</small></span>
+          <input id="setting-sound" type="checkbox" checked>
+        </label>
+        <label class="setting-row">
+          <span><b>Animations</b><small>Animate captures and move updates</small></span>
+          <input id="setting-animations" type="checkbox" checked>
+        </label>
+      </div>
+      <button id="save-settings" class="action-button primary settings-save" type="button">Save settings</button>
     </div>
   </div>
   <div id="promotion-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="promotion-title">

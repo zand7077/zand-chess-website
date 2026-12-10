@@ -20,6 +20,22 @@ const toastElement = document.querySelector("#toast");
 const trySkinMatch = new URLSearchParams(window.location.search)
   .get("try")?.match(/^(board|piece):([a-z0-9-]+)$/);
 const isSpectatorPage = new URLSearchParams(window.location.search).get("spectate") === "1";
+const defaultBoardSettings = {
+  theme: "light",
+  premoves: "multiple",
+  coordinates: true,
+  highlights: true,
+  autoflip: true,
+  sound: true,
+  animations: true,
+};
+function loadBoardSettings() {
+  try {
+    return { ...defaultBoardSettings, ...JSON.parse(localStorage.getItem("chessBoardSettings") || "{}") };
+  } catch (_error) {
+    return { ...defaultBoardSettings };
+  }
+}
 if (trySkinMatch) {
   const cleanUrl = new URL(window.location.href);
   cleanUrl.searchParams.delete("try");
@@ -69,6 +85,7 @@ const state = {
   chatMessageKey: "",
   chatPollTimer: null,
   lastTypingSentAt: 0,
+  boardSettings: loadBoardSettings(),
 };
 const squares = new Map();
 const gridSquares = new Map();
@@ -228,7 +245,7 @@ function stockfishCandidates(fen, count = 4) {
   return request;
 }
 
-const BOT_SKILL_LEVELS = { 200: 0, 1000: 2, 1600: 5 };
+const BOT_SKILL_LEVELS = { 200: 0, 400: 1, 1000: 2, 1200: 4, 1600: 5, 1800: 6 };
 
 async function analyzeLastMove(beforeFen, next, ply) {
   const bestBefore = await stockfishScore(beforeFen);
@@ -269,7 +286,16 @@ async function playBotMove() {
   state.botThinking = true;
   const fen = state.game.fen;
   const elo = state.game.botElo;
+  const botName = state.game.blackName || "Your opponent";
+  showBotSpeech(botName, elo === 400 ? "Let's work through the position." :
+    elo === 1200 ? "I’ll look for a useful plan." :
+    elo === 1800 ? "Stay alert for tactical threats." : "Thinking...");
   try {
+    const coachDelay = elo === 200 ? 1800 : elo === 400 ? 2200 :
+      elo === 1000 ? 1400 : elo === 1200 ? 1900 :
+      elo === 1600 ? 1050 : 1600;
+    await new Promise((resolve) => window.setTimeout(resolve, coachDelay));
+    if (state.game?.fen !== fen || state.game?.over) return;
     const bestMove = await stockfishBestMove(fen, elo);
     if (state.game.fen !== fen || state.game.over) return;
     const move = elo === 200 && state.game.legalMoves.length > 1 && Math.random() < 0.75
@@ -289,6 +315,10 @@ async function playBotMove() {
       }),
     });
     await updateGame(next, true);
+    showBotSpeech(botName, elo === 400 ? "Which idea would you try here?" :
+      elo === 1200 ? "Take your time and check the threats." :
+      elo === 1800 ? "There may be a sharper continuation." :
+      ["My move is ready.", "Good position.", "Your turn."][Math.floor(Math.random() * 3)]);
     void analyzeLastMove(beforeFen, next, next.history.length).catch((error) => {
       if (error.status !== 409) showToast(error.message);
     });
@@ -1328,6 +1358,16 @@ function renderTurn() {
   document.querySelector("#check-banner").classList.toggle("hidden", !state.game.check || state.game.over);
 }
 
+function showBotSpeech(botName, message) {
+  if (!state.game?.botElo) return;
+  const bubble = document.querySelector("#black-chat-bubble");
+  bubble.classList.remove("hidden", "typing");
+  bubble.textContent = message;
+  bubble.setAttribute("aria-label", `${botName}: ${message}`);
+  window.clearTimeout(showBotSpeech.timer);
+  showBotSpeech.timer = window.setTimeout(() => bubble.classList.add("hidden"), 4200);
+}
+
 function renderChatBubbles() {
   for (const side of ["w", "b"]) {
     const bubble = document.querySelector(`#${side === "w" ? "white" : "black"}-chat-bubble`);
@@ -1562,7 +1602,7 @@ async function updateGame(next, animate = false) {
     state.animatedPly = next.history.length;
   }
   if (!state.orientationInitialized) {
-    state.flipped = next.playerSide === "b";
+    state.flipped = state.boardSettings.autoflip && next.playerSide === "b";
     state.orientationInitialized = true;
   }
   if (previousGameOver && !next.over) state.modalShown = false;
@@ -1613,6 +1653,10 @@ async function sendMove(from, to, promotion, isPremove = false) {
 
 function queuePremove(from, to) {
   if (state.game.botElo !== null && state.game.botElo !== undefined) return false;
+  if (state.boardSettings.premoves === "disabled") {
+    showToast("Premoves are disabled in settings.");
+    return false;
+  }
   if (from === to) return false;
   const fromCoords = squareCoords(from);
   const toCoords = squareCoords(to);
@@ -1621,6 +1665,7 @@ function queuePremove(from, to) {
   if (piece?.[0] !== state.game.playerSide || target?.[0] === state.game.playerSide) {
     return false;
   }
+  if (state.boardSettings.premoves === "once") state.premoves = [];
   const promotionRank = state.game.playerSide === "w" ? "8" : "1";
   const promotion = piece[1] === "p" && to[1] === promotionRank ? "q" : undefined;
   state.premoves.push({ from, to, promotion });
@@ -1930,6 +1975,54 @@ document.querySelector("#flip-board").addEventListener("click", () => {
   state.flipped = !state.flipped;
   renderBoard();
 });
+function applyBoardSettings() {
+  document.body.classList.toggle("dark-mode", state.boardSettings.theme === "dark");
+  document.body.classList.toggle("coordinates-hidden", !state.boardSettings.coordinates);
+  document.body.classList.toggle("highlights-hidden", !state.boardSettings.highlights);
+  document.body.classList.toggle("animations-disabled", !state.boardSettings.animations);
+  if (state.game) {
+    if (state.boardSettings.autoflip) state.flipped = state.game.playerSide === "b";
+    renderBoard();
+  }
+}
+function openBoardSettings() {
+  document.querySelector("#setting-theme").value = state.boardSettings.theme;
+  document.querySelector("#setting-coordinates").checked = state.boardSettings.coordinates;
+  document.querySelector("#setting-highlights").checked = state.boardSettings.highlights;
+  document.querySelector("#setting-autoflip").checked = state.boardSettings.autoflip;
+  document.querySelector("#setting-sound").checked = state.boardSettings.sound;
+  document.querySelector("#setting-animations").checked = state.boardSettings.animations;
+  const premove = document.querySelector(
+    `input[name="premove-mode"][value="${state.boardSettings.premoves}"]`,
+  );
+  if (premove) premove.checked = true;
+  document.querySelector("#settings-modal").classList.remove("hidden");
+}
+document.querySelector("#open-settings").addEventListener("click", openBoardSettings);
+document.querySelector("#close-settings").addEventListener("click", () => {
+  document.querySelector("#settings-modal").classList.add("hidden");
+});
+document.querySelector("#settings-modal").addEventListener("click", (event) => {
+  if (event.target.id === "settings-modal") {
+    document.querySelector("#settings-modal").classList.add("hidden");
+  }
+});
+document.querySelector("#save-settings").addEventListener("click", () => {
+  const premove = document.querySelector('input[name="premove-mode"]:checked');
+  state.boardSettings = {
+    theme: document.querySelector("#setting-theme").value,
+    premoves: premove?.value || "multiple",
+    coordinates: document.querySelector("#setting-coordinates").checked,
+    highlights: document.querySelector("#setting-highlights").checked,
+    autoflip: document.querySelector("#setting-autoflip").checked,
+    sound: document.querySelector("#setting-sound").checked,
+    animations: document.querySelector("#setting-animations").checked,
+  };
+  localStorage.setItem("chessBoardSettings", JSON.stringify(state.boardSettings));
+  applyBoardSettings();
+  document.querySelector("#settings-modal").classList.add("hidden");
+  showToast("Settings saved.");
+});
 document.querySelector("#share-room").addEventListener("click", async () => {
   const inviteUrl = new URL(`/play?room=${encodeURIComponent(state.roomCode)}`, window.location.origin).href;
   try {
@@ -2022,6 +2115,7 @@ for (const quickMessage of document.querySelectorAll(".quick-message-button")) {
     void sendRoomChatMessage(quickMessage.dataset.message || "");
   });
 }
+applyBoardSettings();
 window.addEventListener("pagehide", () => {
   if (state.isSpectator || !state.roomCode || !state.game || state.game.status === "completed") return;
   const body = new Blob(["{}"], { type: "application/json" });
