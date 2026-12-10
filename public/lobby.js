@@ -940,6 +940,8 @@ function setLobbyView(view) {
     void loadShop();
   } else if (view === "puzzles") {
     void loadPuzzles();
+  } else if (view === "lessons") {
+    void loadLessons();
   }
 }
 
@@ -1481,31 +1483,304 @@ for (const card of document.querySelectorAll(".puzzle-mode-card")) {
 document.querySelector("#puzzle-back").addEventListener("click", showPuzzleModes);
 document.querySelector("#puzzle-next").addEventListener("click", nextPuzzle);
 document.querySelector("#puzzle-rush-start").addEventListener("click", startRush);
-for (const lesson of document.querySelectorAll(".lesson-course-card")) {
-  lesson.addEventListener("click", () => {
-    const titles = {
-      openings: "Opening Principles",
-      tactics: "Pattern Tactics",
-      strategy: "Positional Play",
-      endgames: "Winning Endgames",
-    };
-    document.querySelector("#lesson-workspace").classList.remove("hidden");
-    document.querySelector("#lesson-course-label").textContent =
-      lesson.dataset.course.toUpperCase();
-    document.querySelector("#lesson-course-title").textContent =
-      titles[lesson.dataset.course];
-    const steps = document.querySelector("#lesson-steps");
-    steps.replaceChildren();
-    for (let index = 1; index <= 5; index += 1) {
-      const step = document.createElement("button");
-      step.type = "button";
-      step.className = "lesson-step";
-      step.innerHTML = `<span>${index}</span><b>Lesson ${index}</b><small>${index < 3 ? "Ready" : "Locked"}</small>`;
-      step.disabled = index > 3;
-      steps.append(step);
+/* ---------- Lessons ---------- */
+let lessonData = null;
+let lessonBoard = null;
+const ls = { course: null, lesson: null, stepIndex: 0, done: false, busy: false, hints: 0 };
+
+function lessonStorageKey() {
+  return `chess-lessons:${signedInUser?.username || "guest"}`;
+}
+
+function lessonProgress() {
+  try {
+    return JSON.parse(window.localStorage.getItem(lessonStorageKey()) || "{}") || {};
+  } catch {
+    return {};
+  }
+}
+
+function markLessonComplete(courseId, lessonId) {
+  const progress = lessonProgress();
+  progress[`${courseId}/${lessonId}`] = true;
+  try {
+    window.localStorage.setItem(lessonStorageKey(), JSON.stringify(progress));
+  } catch {
+    // Progress just won't persist in this browser.
+  }
+}
+
+function courseCompletion(course) {
+  const progress = lessonProgress();
+  const done = course.lessons.filter((lesson) => progress[`${course.id}/${lesson.id}`]).length;
+  return { done, total: course.lessons.length };
+}
+
+async function loadLessons() {
+  if (!lessonData) {
+    try {
+      const response = await fetch("/lessons.json?v=1");
+      lessonData = await response.json();
+    } catch {
+      tell("Lessons could not be loaded. Please try again.");
+      return;
     }
+  }
+  showLessonCourses();
+}
+
+function showLessonCourses() {
+  document.querySelector("#lesson-course").classList.add("hidden");
+  document.querySelector("#lesson-player").classList.add("hidden");
+  const grid = document.querySelector("#lesson-course-grid");
+  grid.classList.remove("hidden");
+  grid.replaceChildren();
+  for (const course of lessonData.courses) {
+    const { done, total } = courseCompletion(course);
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "lesson-course-card";
+    const icon = document.createElement("span");
+    icon.className = "lesson-course-icon";
+    icon.setAttribute("aria-hidden", "true");
+    icon.textContent = course.icon;
+    const body = document.createElement("span");
+    const title = document.createElement("b");
+    title.textContent = course.title;
+    const meta = document.createElement("small");
+    meta.textContent = `${total} lessons · ${course.level}`;
+    const bar = document.createElement("span");
+    bar.className = "ls-progress-bar";
+    const fill = document.createElement("i");
+    fill.style.width = `${Math.round((done / total) * 100)}%`;
+    bar.append(fill);
+    const count = document.createElement("small");
+    count.className = "ls-card-count";
+    count.textContent = done === total ? "Completed ✓" : done ? `${done} of ${total} done` : course.summary;
+    body.append(title, meta, bar, count);
+    card.append(icon, body);
+    card.addEventListener("click", () => openLessonCourse(course));
+    grid.append(card);
+  }
+}
+
+function openLessonCourse(course) {
+  ls.course = course;
+  document.querySelector("#lesson-course-grid").classList.add("hidden");
+  document.querySelector("#lesson-player").classList.add("hidden");
+  document.querySelector("#lesson-course").classList.remove("hidden");
+  document.querySelector("#lesson-course-icon").textContent = course.icon;
+  document.querySelector("#lesson-course-label").textContent = course.level.toUpperCase();
+  document.querySelector("#lesson-course-title").textContent = course.title;
+  document.querySelector("#lesson-course-summary").textContent = course.summary;
+  const { done, total } = courseCompletion(course);
+  document.querySelector("#lesson-course-bar").style.width = `${Math.round((done / total) * 100)}%`;
+  document.querySelector("#lesson-course-count").textContent = `${done} / ${total} complete`;
+  const progress = lessonProgress();
+  const list = document.querySelector("#lesson-list");
+  list.replaceChildren();
+  const nextIndex = course.lessons.findIndex((lesson) => !progress[`${course.id}/${lesson.id}`]);
+  course.lessons.forEach((lesson, index) => {
+    const item = document.createElement("li");
+    const button = document.createElement("button");
+    button.type = "button";
+    const complete = Boolean(progress[`${course.id}/${lesson.id}`]);
+    button.className = `ls-item${complete ? " complete" : ""}${index === nextIndex ? " up-next" : ""}`;
+    const number = document.createElement("span");
+    number.className = "ls-item-number";
+    number.textContent = complete ? "✓" : String(index + 1);
+    const text = document.createElement("span");
+    const title = document.createElement("b");
+    title.textContent = lesson.title;
+    const meta = document.createElement("small");
+    const tasks = lesson.steps.filter((step) => step.task).length;
+    meta.textContent = `${tasks} ${tasks === 1 ? "exercise" : "exercises"}${index === nextIndex ? " · Up next" : ""}`;
+    text.append(title, meta);
+    const action = document.createElement("span");
+    action.className = "ls-item-action";
+    action.textContent = complete ? "Replay" : "Start";
+    button.append(number, text, action);
+    button.addEventListener("click", () => startLesson(course, lesson));
+    item.append(button);
+    list.append(item);
   });
 }
+
+function ensureLessonBoard() {
+  if (lessonBoard) return lessonBoard;
+  lessonBoard = new MiniBoard(document.querySelector("#lesson-board"), {
+    pieceSkin: puzzlePieceSkin,
+    onMove: onLessonMove,
+  });
+  return lessonBoard;
+}
+
+function startLesson(course, lesson) {
+  ls.course = course;
+  ls.lesson = lesson;
+  ls.stepIndex = 0;
+  ensureLessonBoard().setSkin(puzzlePieceSkin);
+  document.querySelector("#lesson-course").classList.add("hidden");
+  document.querySelector("#lesson-player").classList.remove("hidden");
+  document.querySelector("#lesson-player-course").textContent = course.title.toUpperCase();
+  document.querySelector("#lesson-player-title").textContent = lesson.title;
+  showLessonStep({ fresh: true });
+}
+
+function lessonStep() {
+  return ls.lesson.steps[ls.stepIndex];
+}
+
+function setLessonFeedback(state, title, text) {
+  const feedback = document.querySelector("#lesson-feedback");
+  feedback.classList.toggle("hidden", !state);
+  if (!state) return;
+  feedback.dataset.state = state;
+  const icons = { correct: "✓", wrong: "✕", solved: "★", info: "💡" };
+  document.querySelector("#lesson-feedback-icon").textContent = icons[state] || "";
+  document.querySelector("#lesson-feedback-title").textContent = title;
+  document.querySelector("#lesson-feedback-text").textContent = text;
+}
+
+function showLessonStep({ fresh = false } = {}) {
+  const step = lessonStep();
+  const board = lessonBoard;
+  ls.done = !step.task;
+  ls.busy = false;
+  ls.hints = 0;
+  if (step.fen !== "auto") {
+    board.setPosition(step.fen, { orientation: step.orientation || "w" });
+  } else if (fresh) {
+    // Restarting mid-lesson: rewind to the last fixed position.
+    let index = ls.stepIndex;
+    while (index > 0 && ls.lesson.steps[index].fen === "auto") index -= 1;
+    ls.stepIndex = index;
+    showLessonStep();
+    return;
+  } else {
+    board.clearMarks();
+    if (step.orientation) board.orientation = step.orientation;
+  }
+  board.setInteractive(Boolean(step.task));
+  const total = ls.lesson.steps.length;
+  document.querySelector("#lesson-step-count").textContent = `Step ${ls.stepIndex + 1} of ${total}`;
+  const dots = document.querySelector("#lesson-step-dots");
+  dots.replaceChildren(...ls.lesson.steps.map((_, index) => {
+    const dot = document.createElement("i");
+    if (index < ls.stepIndex) dot.className = "done";
+    if (index === ls.stepIndex) dot.className = "current";
+    return dot;
+  }));
+  document.querySelector("#lesson-text").textContent = step.text;
+  setLessonFeedback(null);
+  document.querySelector("#lesson-hint").disabled = !step.task;
+  document.querySelector("#lesson-reset").disabled = !step.task;
+  updateLessonNextButton();
+}
+
+function updateLessonNextButton() {
+  const next = document.querySelector("#lesson-next");
+  const last = ls.stepIndex >= ls.lesson.steps.length - 1;
+  next.disabled = !ls.done || ls.busy;
+  next.textContent = !ls.done ? "Make your move" : last ? "Finish lesson" : "Continue";
+}
+
+function lessonMoveAccepted(task, move, board) {
+  if (task.moves?.includes(move.uci)) return true;
+  if (task.mate) return board.chess.in_checkmate();
+  if (task.approach) {
+    const distance = (square) => Math.max(
+      Math.abs("abcdefgh".indexOf(square[0]) - "abcdefgh".indexOf(task.approach[0])),
+      Math.abs(Number(square[1]) - Number(task.approach[1])),
+    );
+    return move.piece === "k" && distance(move.to) < distance(move.from);
+  }
+  return false;
+}
+
+async function onLessonMove(from, to, promotion) {
+  const step = lessonStep();
+  if (!step.task || ls.done || ls.busy) return;
+  const board = lessonBoard;
+  const played = board.play(`${from}${to}${promotion || ""}`);
+  if (!played) return;
+  const uci = `${played.from}${played.to}${played.promotion || ""}`;
+  if (!lessonMoveAccepted(step.task, { uci, piece: played.piece, from: played.from, to: played.to }, board)) {
+    ls.busy = true;
+    board.setInteractive(false);
+    board.mark(to, "wrong");
+    board.flashWrong(to);
+    setLessonFeedback("wrong", "Not quite", "That move doesn't do the job. Read the tip again, or try a hint.");
+    window.setTimeout(() => {
+      board.undo();
+      board.clearMarks();
+      board.setInteractive(true);
+      ls.busy = false;
+    }, 700);
+    return;
+  }
+  board.mark(to, "correct");
+  board.setInteractive(false);
+  ls.done = true;
+  setLessonFeedback("correct", board.chess.in_checkmate() ? "Checkmate!" : "Well done", step.success || "Correct.");
+  if (step.reply) {
+    ls.busy = true;
+    updateLessonNextButton();
+    await new Promise((resolve) => window.setTimeout(resolve, 650));
+    const reply = step.reply === "auto"
+      ? (() => {
+        const moves = board.chess.moves({ verbose: true });
+        const move = moves[Math.floor(Math.random() * moves.length)];
+        return move ? `${move.from}${move.to}${move.promotion || ""}` : null;
+      })()
+      : step.reply;
+    if (reply) board.play(reply);
+    ls.busy = false;
+  }
+  updateLessonNextButton();
+}
+
+function nextLessonStep() {
+  if (!ls.done) return;
+  if (ls.stepIndex < ls.lesson.steps.length - 1) {
+    ls.stepIndex += 1;
+    showLessonStep();
+    return;
+  }
+  markLessonComplete(ls.course.id, ls.lesson.id);
+  const index = ls.course.lessons.indexOf(ls.lesson);
+  const following = ls.course.lessons[index + 1];
+  if (following) {
+    tell(`Lesson complete: ${ls.lesson.title}.`);
+    startLesson(ls.course, following);
+  } else {
+    tell(`Course complete: ${ls.course.title}!`);
+    openLessonCourse(ls.course);
+  }
+}
+
+function lessonHint() {
+  const step = lessonStep();
+  if (!step.task || ls.done) return;
+  ls.hints += 1;
+  const squares = step.task.hint || [];
+  const shown = ls.hints === 1 ? squares.slice(0, 1) : squares;
+  for (const square of shown) lessonBoard.mark(square, "hint");
+  setLessonFeedback("info", "Hint", step.task.mate
+    ? "Look for a check that leaves the king no square to run to."
+    : shown.length > 1 ? "Move from the first highlighted square to the second." : "Start with the highlighted square.");
+}
+
+function lessonReset() {
+  if (!ls.lesson) return;
+  showLessonStep({ fresh: true });
+}
+
+document.querySelector("#lesson-course-back").addEventListener("click", showLessonCourses);
+document.querySelector("#lesson-exit").addEventListener("click", () => openLessonCourse(ls.course));
+document.querySelector("#lesson-next").addEventListener("click", nextLessonStep);
+document.querySelector("#lesson-hint").addEventListener("click", lessonHint);
+document.querySelector("#lesson-reset").addEventListener("click", lessonReset);
 if (new URLSearchParams(window.location.search).get("view") === "shop") {
   setLobbyView("shop");
 }

@@ -223,17 +223,47 @@
     <section id="lessons-panel" class="lessons-panel hidden" aria-labelledby="lessons-title">
       <header class="lessons-heading">
         <div><span class="eyebrow">LEARN CHESS</span><h1 id="lessons-title">Lessons</h1></div>
-        <p class="muted">Structured courses for openings, tactics, strategy, and endgames.</p>
+        <p class="muted">Short interactive lessons on openings, tactics, strategy and endgames.</p>
       </header>
-      <div class="lesson-course-grid">
-        <button class="lesson-course-card" type="button" data-course="openings"><span class="lesson-course-icon">♜</span><span><b>Opening principles</b><small>12 lessons · Beginner</small></span></button>
-        <button class="lesson-course-card" type="button" data-course="tactics"><span class="lesson-course-icon">♞</span><span><b>Pattern tactics</b><small>18 lessons · Intermediate</small></span></button>
-        <button class="lesson-course-card" type="button" data-course="strategy"><span class="lesson-course-icon">♟</span><span><b>Positional play</b><small>15 lessons · Intermediate</small></span></button>
-        <button class="lesson-course-card" type="button" data-course="endgames"><span class="lesson-course-icon">♚</span><span><b>Winning endgames</b><small>20 lessons · Advanced</small></span></button>
-      </div>
-      <div id="lesson-workspace" class="lesson-workspace hidden">
-        <span class="eyebrow" id="lesson-course-label"></span><h2 id="lesson-course-title"></h2>
-        <div class="lesson-steps" id="lesson-steps"></div>
+      <div id="lesson-course-grid" class="lesson-course-grid"></div>
+      <section id="lesson-course" class="ls-course hidden" aria-labelledby="lesson-course-title">
+        <button id="lesson-course-back" class="text-button ls-crumb" type="button">← All courses</button>
+        <div class="ls-course-head">
+          <span id="lesson-course-icon" class="lesson-course-icon" aria-hidden="true"></span>
+          <div>
+            <span class="eyebrow" id="lesson-course-label"></span>
+            <h2 id="lesson-course-title"></h2>
+            <p id="lesson-course-summary" class="muted"></p>
+          </div>
+          <div class="ls-progress"><div class="ls-progress-bar"><i id="lesson-course-bar"></i></div><small id="lesson-course-count"></small></div>
+        </div>
+        <ol id="lesson-list" class="ls-list"></ol>
+      </section>
+      <div id="lesson-player" class="pz-layout hidden">
+        <div class="pz-board-column">
+          <div class="mb-frame"><div id="lesson-board" aria-label="Lesson board"></div></div>
+        </div>
+        <aside class="pz-panel" aria-live="polite">
+          <div class="pz-panel-top">
+            <span id="lesson-player-course" class="eyebrow"></span>
+            <span id="lesson-step-count" class="pz-rating"></span>
+          </div>
+          <h2 id="lesson-player-title" class="ls-player-title"></h2>
+          <div class="ls-steps" id="lesson-step-dots" aria-hidden="true"></div>
+          <p id="lesson-text" class="ls-text"></p>
+          <div id="lesson-feedback" class="pz-feedback hidden" data-state="turn">
+            <span id="lesson-feedback-icon" class="pz-feedback-icon" aria-hidden="true"></span>
+            <div><strong id="lesson-feedback-title" class="pz-feedback-title"></strong><p id="lesson-feedback-text" class="pz-feedback-text"></p></div>
+          </div>
+          <div class="pz-actions">
+            <div class="pz-tools ls-tools">
+              <button id="lesson-hint" class="button pz-tool" type="button"><span aria-hidden="true">💡</span> Hint</button>
+              <button id="lesson-reset" class="button pz-tool" type="button"><span aria-hidden="true">↺</span> Reset</button>
+            </div>
+            <button id="lesson-next" class="button primary pz-next" type="button">Continue</button>
+            <button id="lesson-exit" class="button quiet pz-back" type="button">← Back to course</button>
+          </div>
+        </aside>
       </div>
     </section>
     <section id="bots-panel" class="bots-panel hidden" aria-labelledby="bots-title">
