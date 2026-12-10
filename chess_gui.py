@@ -351,7 +351,7 @@ class ChessWindow:
 
     @staticmethod
     def _make_action_button(
-        parent: tk.Widget, text: str, command: Callable[[], Any]
+        parent: tk.Misc, text: str, command: Callable[[], Any]
     ) -> tk.Button:
         return tk.Button(
             parent,
