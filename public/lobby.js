@@ -21,6 +21,7 @@ const pendingInvitationPrompts = [];
 let activeInvitationPrompt = null;
 let activeView = "home";
 let shopState = null;
+let puzzlePieceSkin = "neo";
 const ownerSkinPreview = [{
   id: "golden",
   name: "Golden Sovereign",
@@ -479,6 +480,7 @@ async function loadGlobalChat() {
 
 function setAccountView(user) {
   signedInUser = user;
+  puzzlePieceSkin = user?.pieceSkin || "neo";
   friendIds = new Set();
   sentRequestIds = new Set();
   receivedRequestMap = new Map();
@@ -519,6 +521,8 @@ let puzzleProfile = null;
 let puzzlePath = null;
 let puzzleDaily = null;
 let puzzleLibrary = [];
+let activePuzzleFen = null;
+let puzzleLegalMoves = [];
 let puzzleRushTimer = null;
 let puzzleRushSeconds = 300;
 let puzzleRushStrikes = 0;
@@ -530,7 +534,11 @@ const puzzleSymbols = {
 };
 
 function renderPuzzleBoard(fen) {
+  activePuzzleFen = fen;
+  puzzleSelectedSquare = null;
   const board = document.querySelector("#puzzle-board");
+  board.dataset.pieceSkin = ["classic", "ivory", "onyx", "jade", "sapphire", "rose", ""].includes(puzzlePieceSkin)
+    ? "text" : puzzlePieceSkin === "neo" ? "neo" : puzzlePieceSkin;
   board.replaceChildren();
   const rows = fen.split(" ")[0].split("/");
   const pieces = [];
@@ -549,12 +557,13 @@ function renderPuzzleBoard(fen) {
       const square = document.createElement("span");
       square.className = `puzzle-square ${(rowIndex + displayCol) % 2 ? "dark" : "light"}`;
       const piece = pieces[rowIndex][displayCol];
-      square.textContent = piece === "." ? "" : puzzleSymbols[piece];
+      const visualSkin = ["neo", "spatial", "chessnut", "golden"].includes(puzzlePieceSkin)
+        ? puzzlePieceSkin : "text";
+      square.textContent = piece === "." || visualSkin !== "text" ? "" : puzzleSymbols[piece];
       const squareName = `${"abcdefgh"[displayCol]}${8 - rowIndex}`;
       square.dataset.square = squareName;
       if (piece !== ".") {
         square.dataset.piece = `${piece === piece.toUpperCase() ? "w" : "b"}${piece.toLowerCase()}`;
-        square.draggable = true;
       }
       square.setAttribute("role", "button");
       square.setAttribute("tabindex", "0");
@@ -562,24 +571,42 @@ function renderPuzzleBoard(fen) {
       square.addEventListener("keydown", (event) => {
         if (event.key === "Enter" || event.key === " ") onPuzzleSquareClick(squareName, piece, turn);
       });
-      square.addEventListener("dragstart", (event) => {
-        if (piece === ".") {
-          event.preventDefault();
-          return;
-        }
-        puzzleSelectedSquare = squareName;
-        event.dataTransfer.effectAllowed = "move";
-        event.dataTransfer.setData("text/plain", squareName);
-      });
-      square.addEventListener("dragover", (event) => event.preventDefault());
-      square.addEventListener("drop", (event) => {
+      square.addEventListener("pointerdown", (event) => {
+        const ownsPiece = turn === "w"
+          ? piece !== "." && piece === piece.toUpperCase()
+          : piece !== "." && piece === piece.toLowerCase();
+        if (!ownsPiece) return;
         event.preventDefault();
-        const from = event.dataTransfer.getData("text/plain") || puzzleSelectedSquare;
-        if (from) {
-          document.querySelector("#puzzle-move").value = `${from}${squareName}`;
-          puzzleSelectedSquare = null;
-          void submitPuzzleMove();
-        }
+        puzzleSelectedSquare = squareName;
+        showPuzzleLegalMoves(squareName, false);
+        const ghost = document.createElement("div");
+        ghost.className = "puzzle-drag-ghost";
+        ghost.style.backgroundImage = getComputedStyle(square).backgroundImage;
+        const sourceSize = square.getBoundingClientRect().width;
+        ghost.style.width = `${sourceSize * 1.22}px`;
+        ghost.style.height = `${sourceSize * 1.22}px`;
+        ghost.style.left = `${event.clientX}px`;
+        ghost.style.top = `${event.clientY}px`;
+        document.body.append(ghost);
+        square.classList.add("drag-origin");
+        const move = (pointerEvent) => {
+          ghost.style.left = `${pointerEvent.clientX}px`;
+          ghost.style.top = `${pointerEvent.clientY}px`;
+        };
+        const end = (pointerEvent) => {
+          ghost.remove();
+          square.classList.remove("drag-origin");
+          window.removeEventListener("pointermove", move);
+          window.removeEventListener("pointerup", end);
+          const target = document.elementFromPoint(pointerEvent.clientX, pointerEvent.clientY)?.closest(".puzzle-square");
+          if (target?.dataset.square && target.dataset.square !== squareName) {
+            document.querySelector("#puzzle-move").value = `${squareName}${target.dataset.square}`;
+            puzzleSelectedSquare = null;
+            void submitPuzzleMove();
+          }
+        };
+        window.addEventListener("pointermove", move);
+        window.addEventListener("pointerup", end, { once: true });
       });
       board.append(square);
     }
@@ -607,68 +634,52 @@ async function loadPuzzles() {
   }
 }
 
-function highlightPuzzleMoves(squareName, piece) {
-  const squareMap = new Map();
+function highlightPuzzleMoves(squareName) {
+  showPuzzleLegalMoves(squareName, true);
+}
+
+function showPuzzleLegalMoves(squareName, emphasizeSource) {
   document.querySelectorAll(".puzzle-square").forEach((square) => {
-    squareMap.set(square.dataset.square, square);
+    square.classList.remove("selected", "legal-from", "legal-target", "capture-target");
+    square.querySelector(".puzzle-legal-dot")?.remove();
   });
-  const from = squareMap.get(squareName);
-  if (from) from.classList.add("selected", "legal-from");
-  if (!activePuzzle?.fen) return;
-  const rows = activePuzzle.fen.split(" ")[0].split("/");
-  const board = [];
-  for (const row of rows) {
-    let expanded = "";
-    for (const character of row) expanded += /\d/.test(character) ? ".".repeat(Number(character)) : character;
-    board.push(expanded);
+  if (emphasizeSource) {
+    const fromSquare = document.querySelector(`.puzzle-square[data-square="${squareName}"]`);
+    fromSquare?.classList.add("selected", "legal-from");
   }
-  const file = squareName.charCodeAt(0) - 97;
-  const rank = 8 - Number(squareName[1]);
-  const kind = piece.toLowerCase();
-  const own = piece === piece.toUpperCase();
-  const targets = [];
-  const add = (col, row) => {
-    if (col < 0 || col > 7 || row < 0 || row > 7) return false;
-    const occupant = board[row][col];
-    if (occupant === ".") {
-      targets.push(`${"abcdefgh"[col]}${8 - row}`);
-      return true;
-    }
-    const occupantOwn = occupant === occupant.toUpperCase();
-    if (occupantOwn !== own) targets.push(`${"abcdefgh"[col]}${8 - row}`);
-    return false;
-  };
-  if (kind === "p") {
-    const step = own ? -1 : 1;
-    add(file, rank + step);
-    if ((own && rank === 6) || (!own && rank === 1)) add(file, rank + step * 2);
-    add(file - 1, rank + step);
-    add(file + 1, rank + step);
-  } else if (kind === "n") {
-    [[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]].forEach(([dc, dr]) => add(file + dc, rank + dr));
-  } else if (kind === "k") {
-    for (let dc = -1; dc <= 1; dc += 1) for (let dr = -1; dr <= 1; dr += 1) if (dc || dr) add(file + dc, rank + dr);
-  } else {
-    const directions = kind === "b" ? [[1,1],[1,-1],[-1,1],[-1,-1]]
-      : kind === "r" ? [[1,0],[-1,0],[0,1],[0,-1]]
-      : [[1,1],[1,-1],[-1,1],[-1,-1],[1,0],[-1,0],[0,1],[0,-1]];
-    for (const [dc, dr] of directions) {
-      let col = file + dc;
-      let row = rank + dr;
-      while (col >= 0 && col <= 7 && row >= 0 && row <= 7) {
-        if (!add(col, row)) break;
-        const occupant = board[row][col];
-        if (occupant !== ".") break;
-        col += dc;
-        row += dr;
-      }
-    }
-  }
-  for (const targetName of targets) {
-    const target = squareMap.get(targetName);
+  for (const uci of puzzleLegalMoves) {
+    if (uci.slice(0, 2) !== squareName) continue;
+    const targetName = uci.slice(2, 4);
+    const target = document.querySelector(`.puzzle-square[data-square="${targetName}"]`);
     if (!target) continue;
-    const occupant = board[8 - Number(targetName[1])][targetName.charCodeAt(0) - 97];
-    target.classList.add(occupant === "." ? "legal-target" : "capture-target");
+    if (target.dataset.piece) {
+      target.classList.add("capture-target");
+    } else {
+      target.classList.add("legal-target");
+      const dot = document.createElement("span");
+      dot.className = "puzzle-legal-dot";
+      dot.setAttribute("aria-hidden", "true");
+      target.append(dot);
+    }
+  }
+}
+
+function applyPuzzleVisualMove(fromName, toName, wrong = false) {
+  const from = document.querySelector(`.puzzle-square[data-square="${fromName}"]`);
+  const to = document.querySelector(`.puzzle-square[data-square="${toName}"]`);
+  if (!from || !to) return;
+  const pieceCode = from.dataset.piece;
+  if (!pieceCode) return;
+  from.classList.remove("selected", "legal-from", "legal-target", "capture-target", "drag-origin");
+  delete from.dataset.piece;
+  to.dataset.piece = pieceCode;
+  document.querySelectorAll(".puzzle-square").forEach((square) => {
+    square.classList.remove("selected", "legal-from", "legal-target", "capture-target");
+  });
+  if (wrong) {
+    to.classList.remove("puzzle-wrong");
+    void to.offsetWidth;
+    to.classList.add("puzzle-wrong");
   }
 }
 
@@ -699,12 +710,17 @@ function onPuzzleSquareClick(squareName, piece, turn) {
 function startPuzzle(puzzle) {
   activePuzzle = puzzle;
   activePuzzleProgress = [];
+  activePuzzleFen = puzzle.fen;
+  puzzleLegalMoves = puzzle.legalMoves || [];
   document.querySelector("#puzzle-mode-grid").classList.add("hidden");
   document.querySelector("#puzzle-layout").classList.remove("hidden");
   document.querySelector("#puzzle-workspace").classList.remove("hidden");
   document.querySelector("#puzzle-theme").textContent = puzzle.theme;
+  document.querySelector("#puzzle-name").textContent = puzzle.title || "Tactical Challenge";
   const puzzleTurn = String(puzzle.fen).split(" ")[1] === "b" ? "Black" : "White";
   document.querySelector("#puzzle-side").textContent = `YOU PLAY ${puzzleTurn.toUpperCase()}`;
+  const setLabel = ["neo", "classic", ""].includes(puzzlePieceSkin) ? "Chess.com Neo pieces" : `${puzzlePieceSkin} pieces`;
+  document.querySelector("#puzzle-piece-set").textContent = setLabel;
   document.querySelector("#puzzle-rating").textContent = `${puzzle.rating} RATING`;
   document.querySelector("#puzzle-status").textContent = "Find the best move.";
   document.querySelector("#puzzle-move").value = "";
@@ -716,6 +732,11 @@ async function submitPuzzleMove() {
   if (!activePuzzle) return;
   const input = document.querySelector("#puzzle-move");
   const status = document.querySelector("#puzzle-status");
+  const moveText = input.value.trim().toLowerCase();
+  const visualMove = /^[a-h][1-8][a-h][1-8][qrbn]?$/i.test(moveText)
+    ? moveText.slice(0, 2) : null;
+  const visualTarget = visualMove ? moveText.slice(2, 4) : null;
+  if (visualMove && visualTarget) applyPuzzleVisualMove(visualMove, visualTarget, false);
   try {
     const result = await api(`/api/puzzles/${encodeURIComponent(activePuzzle.id)}/solve`, {
       method: "POST",
@@ -730,7 +751,11 @@ async function submitPuzzleMove() {
       activePuzzleProgress.push(input.value.trim().toLowerCase());
       if (result.replyMove) {
         activePuzzleProgress.push(result.replyMove);
-        if (result.fen) renderPuzzleBoard(result.fen);
+        if (result.fen) {
+          activePuzzleFen = result.fen;
+          renderPuzzleBoard(result.fen);
+        }
+        puzzleLegalMoves = result.legalMoves || [];
         status.textContent = `Good — ${result.san}. Opponent replies ${result.replySan}. Continue.`;
       } else if (result.completed) {
         activePuzzleProgress = [];
@@ -752,6 +777,12 @@ async function submitPuzzleMove() {
     } else {
       status.textContent = result.error || "Not quite. Try another move.";
       status.className = "puzzle-status failure";
+      if (visualMove && visualTarget) {
+        const target = document.querySelector(`.puzzle-square[data-square="${visualTarget}"]`);
+        target?.classList.remove("puzzle-wrong");
+        void target?.offsetWidth;
+        target?.classList.add("puzzle-wrong");
+      }
       if (result.profile) {
         puzzleProfile = result.profile;
         renderPuzzleProfile();
@@ -941,6 +972,7 @@ function renderSkinCards(type, container, skins = shopState.skins[type]) {
             method: "POST",
             body: JSON.stringify({ type, skinId: skin.id }),
           });
+          if (type === "piece") puzzlePieceSkin = skin.id;
           renderShop();
           shopStatus(`${skin.owned ? "Equipped" : "Purchased"} ${skin.name}.`);
         } catch (error) {
@@ -1012,6 +1044,7 @@ async function loadShop() {
   }
   try {
     shopState = await api("/api/shop");
+    puzzlePieceSkin = shopState.pieceSkin || puzzlePieceSkin;
     renderShop();
   } catch (error) {
     shopStatus(error.message);
@@ -1232,6 +1265,20 @@ document.querySelector("#logout-button").addEventListener("click", async () => {
   } catch (error) { tell(error.message); }
 });
 
+const opponentSelection = [...document.querySelectorAll('input[name="bot-opponent"]')];
+function updateOpponentButton() {
+  const selected = document.querySelector('input[name="bot-opponent"]:checked');
+  const playButton = document.querySelector("#play-bot");
+  if (!selected || !playButton) return;
+  const coach = Boolean(selected.closest(".coach-option"));
+  const card = selected.closest(".bot-option-card");
+  const name = card?.querySelector(".bot-option-name")?.textContent || "opponent";
+  playButton.textContent = coach ? `Play ${name}` : `Play ${name}`;
+  playButton.setAttribute("aria-label", coach ? `Start a coaching game with ${name}` : `Start a game against ${name}`);
+}
+for (const radio of opponentSelection) radio.addEventListener("change", updateOpponentButton);
+updateOpponentButton();
+
 document.querySelector("#play-bot").addEventListener("click", async (event) => {
   const playButton = event.currentTarget;
   playButton.disabled = true;
@@ -1403,6 +1450,17 @@ document.querySelector("#puzzle-hint").addEventListener("click", () => {
   if (!activePuzzle) return;
   document.querySelector("#puzzle-status").textContent = activePuzzle.hint;
   document.querySelector("#puzzle-status").className = "puzzle-status";
+});
+document.querySelector("#puzzle-retry").addEventListener("click", () => {
+  if (!activePuzzle) return;
+  document.querySelectorAll(".puzzle-square").forEach((square) => {
+    square.classList.remove("puzzle-wrong", "selected", "legal-from", "legal-target", "capture-target");
+  });
+  puzzleSelectedSquare = null;
+  renderPuzzleBoard(activePuzzleFen || activePuzzle.fen);
+  const status = document.querySelector("#puzzle-status");
+  status.textContent = "Find the best move.";
+  status.className = "puzzle-status";
 });
 for (const card of document.querySelectorAll(".puzzle-mode-card")) {
   card.addEventListener("click", () => setPuzzleMode(card.dataset.puzzleMode));

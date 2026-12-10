@@ -287,17 +287,34 @@ async function playBotMove() {
   const fen = state.game.fen;
   const elo = state.game.botElo;
   const botName = state.game.blackName || "Your opponent";
-  showBotSpeech(botName, elo === 400 ? "Let's work through the position." :
-    elo === 1200 ? "I’ll look for a useful plan." :
-    elo === 1800 ? "Stay alert for tactical threats." : "Thinking...");
   try {
     const coachDelay = elo === 200 ? 1800 : elo === 400 ? 2200 :
       elo === 1000 ? 1400 : elo === 1200 ? 1900 :
       elo === 1600 ? 1050 : 1600;
     await new Promise((resolve) => window.setTimeout(resolve, coachDelay));
     if (state.game?.fen !== fen || state.game?.over) return;
-    const bestMove = await stockfishBestMove(fen, elo);
+    const [positionScore, bestMove] = await Promise.all([
+      stockfishScore(fen),
+      stockfishBestMove(fen, elo),
+    ]);
     if (state.game.fen !== fen || state.game.over) return;
+    const positionValue = positionScore.mate !== null
+      ? (positionScore.mate > 0 ? "mate is near" : "a forced mate is close")
+      : `${positionScore.value >= 0 ? "+" : ""}${(positionScore.value / 100).toFixed(1)} evaluation`;
+    const moveTarget = bestMove ? `${bestMove.slice(0, 2)} to ${bestMove.slice(2, 4)}` : "a safe square";
+    if (elo === 400) {
+      showBotSpeech(botName, `The position is ${positionValue}. Before moving, ask which piece is exposed and whether checks or captures change the board.`);
+    } else if (elo === 1200) {
+      showBotSpeech(botName, `The key plan is around ${moveTarget}. The evaluation is ${positionValue}; improve your worst-placed piece and protect king safety.`);
+    } else if (elo === 1800) {
+      showBotSpeech(botName, `Current assessment: ${positionValue}. My strongest candidate is ${moveTarget}. Calculate checks and captures before choosing.`);
+    } else if (elo === 200) {
+      showBotSpeech(botName, "I am choosing a simple move. Look for captures and keep your king safe.");
+    } else if (elo === 1000) {
+      showBotSpeech(botName, `The position is ${positionValue}. I am weighing ${moveTarget} and the reply it allows.`);
+    } else {
+      showBotSpeech(botName, `Calculation in progress: ${positionValue}. Candidate move ${moveTarget}.`);
+    }
     const move = elo === 200 && state.game.legalMoves.length > 1 && Math.random() < 0.75
       ? state.game.legalMoves[Math.floor(Math.random() * state.game.legalMoves.length)]
       : {
@@ -315,10 +332,26 @@ async function playBotMove() {
       }),
     });
     await updateGame(next, true);
-    showBotSpeech(botName, elo === 400 ? "Which idea would you try here?" :
-      elo === 1200 ? "Take your time and check the threats." :
-      elo === 1800 ? "There may be a sharper continuation." :
-      ["My move is ready.", "Good position.", "Your turn."][Math.floor(Math.random() * 3)]);
+    const afterScore = await stockfishScore(next.fen).catch(() => null);
+    const afterValue = afterScore && afterScore.mate !== null
+      ? (afterScore.mate > 0 ? "a mating attack is close" : "the defence is under mate pressure")
+      : afterScore
+        ? `${afterScore.value >= 0 ? "+" : ""}${(afterScore.value / 100).toFixed(1)}`
+        : "unclear";
+    const playedSan = next.lastMove?.san || `${move.from}-${move.to}`;
+    if (elo === 400) {
+      showBotSpeech(botName, `I played ${playedSan}. The new evaluation is ${afterValue}. Find the biggest threat before your move.`);
+    } else if (elo === 1200) {
+      showBotSpeech(botName, `${playedSan} improves activity. Now the position is ${afterValue}; look for your safest active plan.`);
+    } else if (elo === 1800) {
+      showBotSpeech(botName, `After ${playedSan}, the position is ${afterValue}. Your reply must handle both captures and checks.`);
+    } else if (elo === 200) {
+      showBotSpeech(botName, `I played ${playedSan}. Take your time and check every capture.`);
+    } else if (elo === 1000) {
+      showBotSpeech(botName, `${playedSan} is the move. The position is ${afterValue}; choose the strongest reply.`);
+    } else {
+      showBotSpeech(botName, `I played ${playedSan}. The position remains ${afterValue}.`);
+    }
     void analyzeLastMove(beforeFen, next, next.history.length).catch((error) => {
       if (error.status !== 409) showToast(error.message);
     });
@@ -338,7 +371,9 @@ function pieceSkinClass(color) {
   const side = color === "w" ? "white" : "black";
   const skin = color === "w" && state.trySkin?.type === "piece"
     ? state.trySkin.id
-    : state.game?.[`${side}PieceSkin`] || "classic";
+    : state.game?.[`${side}PieceSkin`] || "neo";
+  if (skin === "neo") return `skin-${side}-neo`;
+  if (skin === "classic") return "";
   return skin === "classic" ? "" : `skin-${side}-${skin}`;
 }
 

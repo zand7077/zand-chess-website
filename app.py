@@ -77,6 +77,27 @@ PUZZLE_LIBRARY_CACHE: list[dict[str, Any]] = []
 PUZZLE_DAILY_CACHE: dict[str, dict[str, Any]] = {}
 
 
+def puzzle_legal_moves(fen: str) -> list[str]:
+    try:
+        board = chess.Board(fen)
+        return [move.uci() for move in board.legal_moves]
+    except ValueError:
+        return []
+
+
+def improved_puzzle_title(theme_text: str, rating: int) -> str:
+    themes = [part.strip().replace("-", " ").title() for part in theme_text.split(",") if part.strip()]
+    primary = themes[0] if themes else "Tactical"
+    if primary.lower() in {"mate", "mate in 1", "mate in 2"}:
+        label = primary
+    elif "mate" in primary.lower():
+        label = f"{primary} Finish"
+    else:
+        label = f"{primary} Pattern"
+    difficulty = "Easy" if rating < 1200 else "Medium" if rating < 1800 else "Advanced"
+    return f"{label} · {difficulty}"
+
+
 def fetch_live_daily_puzzle() -> dict[str, Any] | None:
     today = datetime.now(timezone.utc).date().isoformat()
     if today in PUZZLE_DAILY_CACHE:
@@ -94,7 +115,7 @@ def fetch_live_daily_puzzle() -> dict[str, Any] | None:
                 puzzle_id = f"live-{puzzle['id']}"
                 fen = puzzle["fen"]
                 solution = puzzle["solution"]
-                title = "Lichess Daily Puzzle"
+                title = improved_puzzle_title(", ".join(puzzle["themes"][:3]), int(puzzle["rating"]))
                 rating = int(puzzle["rating"])
                 themes = ", ".join(puzzle["themes"][:3]) or "Tactics"
             else:
@@ -111,7 +132,7 @@ def fetch_live_daily_puzzle() -> dict[str, Any] | None:
                             board.push(move)
                 except (ValueError, AttributeError):
                     pass
-                title = data.get("title", "Chess.com Daily Puzzle")
+                title = "Daily Combination"
                 rating = 1200
                 themes = "Daily tactic"
             normalized = {
@@ -175,7 +196,7 @@ def load_lichess_puzzle_library(limit: int = 500) -> list[dict[str, Any]]:
                                 pass
                         PUZZLE_LIBRARY_CACHE.append({
                             "id": f"library-{puzzle_id}",
-                            "title": f"{theme_text or 'Tactical'} Puzzle",
+                            "title": improved_puzzle_title(theme_text or "Tactics", numeric_rating),
                             "theme": theme_text or "Tactics",
                             "difficulty": "Easy" if numeric_rating < 1200 else "Medium" if numeric_rating < 1800 else "Hard",
                             "rating": numeric_rating,
@@ -216,6 +237,7 @@ SHOP_SKINS = {
         {"id": "nebula", "name": "Celestial Atlas", "price": 500},
     ),
     "piece": (
+        {"id": "neo", "name": "Chess.com Neo", "price": 0},
         {"id": "classic", "name": "Classic Ivory", "price": 0},
         {"id": "ivory", "name": "Gilded Ivory", "price": 100},
         {"id": "onyx", "name": "Onyx & Pearl", "price": 100},
@@ -456,7 +478,7 @@ def initialize_database(backend: str, config: dict[str, Any]) -> None:
                     coins INTEGER NOT NULL DEFAULT 0,
                     daily_claim_date TEXT,
                     board_skin TEXT NOT NULL DEFAULT 'classic',
-                    piece_skin TEXT NOT NULL DEFAULT 'classic',
+                    piece_skin TEXT NOT NULL DEFAULT 'neo',
                     puzzle_rating INTEGER NOT NULL DEFAULT 800,
                     puzzle_solved INTEGER NOT NULL DEFAULT 0,
                     puzzle_streak INTEGER NOT NULL DEFAULT 0,
@@ -567,7 +589,7 @@ def initialize_database(backend: str, config: dict[str, Any]) -> None:
                 ("coins", "INTEGER NOT NULL DEFAULT 0"),
                 ("daily_claim_date", "TEXT"),
                 ("board_skin", "TEXT NOT NULL DEFAULT 'classic'"),
-                ("piece_skin", "TEXT NOT NULL DEFAULT 'classic'"),
+                ("piece_skin", "TEXT NOT NULL DEFAULT 'neo'"),
                 ("puzzle_rating", "INTEGER NOT NULL DEFAULT 800"),
                 ("puzzle_solved", "INTEGER NOT NULL DEFAULT 0"),
                 ("puzzle_streak", "INTEGER NOT NULL DEFAULT 0"),
@@ -619,7 +641,7 @@ def initialize_database(backend: str, config: dict[str, Any]) -> None:
                 "ON room_chat_messages (room_code, id DESC)"
             )
             connection.execute(
-                "UPDATE users SET piece_skin = 'classic' WHERE piece_skin = 'kiwen-suwi'"
+                "UPDATE users SET piece_skin = 'neo' WHERE piece_skin = 'kiwen-suwi'"
             )
             connection.execute(
                 "DELETE FROM user_skins WHERE skin_type = 'piece' AND skin_id = 'kiwen-suwi'"
@@ -645,7 +667,7 @@ def initialize_database(backend: str, config: dict[str, Any]) -> None:
                 coins INTEGER NOT NULL DEFAULT 0,
                 daily_claim_date VARCHAR(10),
                 board_skin VARCHAR(24) NOT NULL DEFAULT 'classic',
-                piece_skin VARCHAR(24) NOT NULL DEFAULT 'classic',
+                piece_skin VARCHAR(24) NOT NULL DEFAULT 'neo',
                 puzzle_rating INTEGER NOT NULL DEFAULT 800,
                 puzzle_solved INTEGER NOT NULL DEFAULT 0,
                 puzzle_streak INTEGER NOT NULL DEFAULT 0,
@@ -768,7 +790,7 @@ def initialize_database(backend: str, config: dict[str, Any]) -> None:
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS coins INTEGER NOT NULL DEFAULT 0",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS daily_claim_date VARCHAR(10)",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS board_skin VARCHAR(24) NOT NULL DEFAULT 'classic'",
-            "ALTER TABLE users ADD COLUMN IF NOT EXISTS piece_skin VARCHAR(24) NOT NULL DEFAULT 'classic'",
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS piece_skin VARCHAR(24) NOT NULL DEFAULT 'neo'",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS puzzle_rating INTEGER NOT NULL DEFAULT 800",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS puzzle_solved INTEGER NOT NULL DEFAULT 0",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS puzzle_streak INTEGER NOT NULL DEFAULT 0",
@@ -792,7 +814,7 @@ def initialize_database(backend: str, config: dict[str, Any]) -> None:
             for statement in schema:
                 connection.execute(statement)
             connection.execute(
-                "UPDATE users SET piece_skin = 'classic' WHERE piece_skin = ?",
+                "UPDATE users SET piece_skin = 'neo' WHERE piece_skin = ?",
                 ("kiwen-suwi",),
             )
             connection.execute(
@@ -817,7 +839,7 @@ def initialize_database(backend: str, config: dict[str, Any]) -> None:
             coins INTEGER NOT NULL DEFAULT 0,
             daily_claim_date VARCHAR(10),
             board_skin VARCHAR(24) NOT NULL DEFAULT 'classic',
-            piece_skin VARCHAR(24) NOT NULL DEFAULT 'classic',
+            piece_skin VARCHAR(24) NOT NULL DEFAULT 'neo',
             puzzle_rating INTEGER NOT NULL DEFAULT 800,
             puzzle_solved INTEGER NOT NULL DEFAULT 0,
             puzzle_streak INTEGER NOT NULL DEFAULT 0,
@@ -964,7 +986,7 @@ def initialize_database(backend: str, config: dict[str, Any]) -> None:
             "coins": "INTEGER NOT NULL DEFAULT 0",
             "daily_claim_date": "VARCHAR(10)",
             "board_skin": "VARCHAR(24) NOT NULL DEFAULT 'classic'",
-            "piece_skin": "VARCHAR(24) NOT NULL DEFAULT 'classic'",
+            "piece_skin": "VARCHAR(24) NOT NULL DEFAULT 'neo'",
             "puzzle_rating": "INTEGER NOT NULL DEFAULT 800",
             "puzzle_solved": "INTEGER NOT NULL DEFAULT 0",
             "puzzle_streak": "INTEGER NOT NULL DEFAULT 0",
@@ -1034,7 +1056,7 @@ def initialize_database(backend: str, config: dict[str, Any]) -> None:
                 )
         connection.execute(
             "UPDATE users SET piece_skin = ? WHERE piece_skin = ?",
-            ("classic", "kiwen-suwi"),
+            ("neo", "kiwen-suwi"),
         )
         connection.execute(
             "DELETE FROM user_skins WHERE skin_type = ? AND skin_id = ?",
@@ -1118,6 +1140,7 @@ def puzzle_list():
             "fen": puzzle["fen"],
             "hint": puzzle["hint"],
             "solutionMoves": puzzle.get("solutionMoves", [puzzle["solution"]] if puzzle.get("solution") else []),
+            "legalMoves": puzzle_legal_moves(puzzle["fen"]),
         }
         for puzzle in featured
     ], daily={
@@ -1129,6 +1152,7 @@ def puzzle_list():
         "fen": daily["fen"],
         "hint": daily["hint"],
         "solutionMoves": daily.get("solutionMoves", [daily["solution"]] if daily.get("solution") else []),
+        "legalMoves": puzzle_legal_moves(daily["fen"]),
         "date": today_key,
     }, profile=profile or {
         "rating": 800,
@@ -1189,6 +1213,7 @@ def solve_puzzle(puzzle_id: str):
                 replyMove=reply_move,
                 replySan=reply_san,
                 fen=board.fen(),
+                legalMoves=puzzle_legal_moves(board.fen()),
                 completed=False,
                 checkmate=board.is_checkmate(),
             )
@@ -1275,7 +1300,7 @@ def current_user() -> sqlite3.Row | None:
     if not isinstance(user_id, int):
         return None
     return database().execute(
-        "SELECT id, username, rating FROM users WHERE id = ?", (user_id,)
+        "SELECT id, username, rating, piece_skin FROM users WHERE id = ?", (user_id,)
     ).fetchone()
 
 
@@ -1290,7 +1315,12 @@ def guest_id() -> str:
 def user_json(user: sqlite3.Row | None) -> dict[str, Any] | None:
     if user is None:
         return None
-    return {"id": user["id"], "username": user["username"], "rating": user["rating"]}
+    return {
+        "id": user["id"],
+        "username": user["username"],
+        "rating": user["rating"],
+        "pieceSkin": user["piece_skin"] if "piece_skin" in user.keys() else "neo",
+    }
 
 
 @bp.get("/api/session")
@@ -1354,7 +1384,12 @@ def shop_snapshot(user_id: int) -> dict[str, Any]:
             (user_id,),
         ).fetchall()
     }
-    owned.update({("board", "classic"), ("piece", "classic"), ("piece", "spatial")})
+    owned.update({
+        ("board", "classic"),
+        ("piece", "neo"),
+        ("piece", "classic"),
+        ("piece", "spatial"),
+    })
     is_owner = user["username"].casefold() == OWNER_USERNAME
     if is_owner:
         owned.update(("piece", skin["id"]) for skin in OWNER_SPECIAL_SKINS)
@@ -2268,8 +2303,8 @@ def load_room(code: str, for_update: bool = False) -> sqlite3.Row | None:
             COALESCE(black.rated_games, 0) AS black_rated_games,
             COALESCE(white.board_skin, 'classic') AS white_board_skin,
             COALESCE(black.board_skin, 'classic') AS black_board_skin,
-            COALESCE(white.piece_skin, 'classic') AS white_piece_skin,
-            COALESCE(black.piece_skin, 'classic') AS black_piece_skin
+            COALESCE(white.piece_skin, 'neo') AS white_piece_skin,
+            COALESCE(black.piece_skin, 'neo') AS black_piece_skin
         FROM games g
         LEFT JOIN users white ON white.id = g.white_user_id
         LEFT JOIN users black ON black.id = g.black_user_id

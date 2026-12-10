@@ -197,13 +197,14 @@
       <div id="puzzle-layout" class="puzzle-layout hidden">
         <section id="puzzle-workspace" class="puzzle-workspace hidden" aria-live="polite">
           <div class="puzzle-workspace-heading">
-            <div><span id="puzzle-theme" class="eyebrow"></span><h2 id="puzzle-name" class="puzzle-name hidden"></h2><strong id="puzzle-side" class="puzzle-side"></strong></div>
+            <div><span id="puzzle-theme" class="eyebrow"></span><h2 id="puzzle-name" class="puzzle-name"></h2><strong id="puzzle-side" class="puzzle-side"></strong><span id="puzzle-piece-set" class="puzzle-piece-set">Neo pieces</span></div>
             <span id="puzzle-rating" class="puzzle-rating"></span>
           </div>
           <div id="puzzle-board" class="puzzle-board" aria-label="Puzzle board"></div>
           <p id="puzzle-status" class="puzzle-status">Find the best move.</p>
           <div class="puzzle-answer">
-            <button id="puzzle-hint" class="button quiet" type="button">Hint</button>
+            <button id="puzzle-hint" class="button puzzle-hint-button" type="button"><span aria-hidden="true">💡</span> Hint</button>
+            <button id="puzzle-retry" class="button puzzle-retry-button" type="button"><span aria-hidden="true">↺</span> Retry</button>
             <button id="puzzle-next" class="button primary" type="button" disabled>Next puzzle</button>
             <button id="puzzle-back" class="button quiet puzzle-modes-button" type="button">Modes</button>
             <input id="puzzle-move" class="visually-hidden" maxlength="5" autocomplete="off" tabindex="-1">
@@ -229,10 +230,14 @@
     </section>
     <section id="bots-panel" class="bots-panel hidden" aria-labelledby="bots-title">
       <header class="bots-heading"><div><span class="eyebrow">PRACTICE</span><h1 id="bots-title">Bots & Coaches</h1></div><p class="muted">Choose an opponent or coach for a slower, instructional game.</p></header>
-      <div class="bot-roster" role="radiogroup" aria-label="Choose your opponent">
+      <div class="opponent-group-heading"><span>CHESS BOTS</span><small>Fast opponents for practice and matches</small></div>
+      <div class="bot-roster" role="radiogroup" aria-label="Choose a chess bot">
         <label class="bot-option"><input type="radio" name="bot-opponent" value="200" checked><span class="bot-option-card"><span class="bot-avatar bot-avatar-ben">BE</span><span class="bot-option-name">Ben</span><span class="bot-option-rating">200 Elo · Beginner</span></span></label>
         <label class="bot-option"><input type="radio" name="bot-opponent" value="1000"><span class="bot-option-card"><span class="bot-avatar bot-avatar-mia">MI</span><span class="bot-option-name">Mia</span><span class="bot-option-rating">1000 Elo · Intermediate</span></span></label>
         <label class="bot-option"><input type="radio" name="bot-opponent" value="1600"><span class="bot-option-card"><span class="bot-avatar bot-avatar-karti">KA</span><span class="bot-option-name">Karti</span><span class="bot-option-rating">1600 Elo · Tactical</span></span></label>
+      </div>
+      <div class="opponent-group-heading coach-group-heading"><span>COACHES</span><small>Guided play with position suggestions</small></div>
+      <div class="bot-roster coach-roster" role="radiogroup" aria-label="Choose a chess coach">
         <label class="bot-option coach-option"><input type="radio" name="bot-opponent" value="400"><span class="bot-option-card"><span class="bot-avatar bot-avatar-rowan">RR</span><span class="bot-option-name">Coach Rowan</span><span class="bot-option-rating">400 Elo · Fundamentals</span></span></label>
         <label class="bot-option coach-option"><input type="radio" name="bot-opponent" value="1200"><span class="bot-option-card"><span class="bot-avatar bot-avatar-ava">AC</span><span class="bot-option-name">Coach Ava</span><span class="bot-option-rating">1200 Elo · Strategy</span></span></label>
         <label class="bot-option coach-option"><input type="radio" name="bot-opponent" value="1800"><span class="bot-option-card"><span class="bot-avatar bot-avatar-magnus">CM</span><span class="bot-option-name">Coach Magnus</span><span class="bot-option-rating">1800 Elo · Advanced</span></span></label>
