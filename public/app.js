@@ -361,7 +361,14 @@ function castleDestinationForRook(from, rookSquare) {
     : null;
 }
 
+const darkSurfaceCache = new Map();
 function hasDarkSurface(square) {
+  const key = `${square.className}|${document.body.className}`;
+  if (!darkSurfaceCache.has(key)) darkSurfaceCache.set(key, measureDarkSurface(square));
+  return darkSurfaceCache.get(key);
+}
+
+function measureDarkSurface(square) {
   const color = window.getComputedStyle(square).backgroundColor.match(
     /rgba?\((\d+),\s*(\d+),\s*(\d+)/,
   );
@@ -685,6 +692,7 @@ function endPiecePointer(event) {
   state.suppressClick = true;
   window.setTimeout(() => { state.suppressClick = false; }, 0);
   state.selected = drag.from;
+  state.dropped = true;
   void onSquareClick(destination);
 }
 
@@ -1763,6 +1771,10 @@ async function updateGame(next, animate = false) {
     state.reviewPly = null;
   }
   render();
+  if (animate && next.history.length === previousPly + 1 && next.lastMove &&
+      next.lastMove.color !== next.playerSide && state.reviewPly === null) {
+    slidePiece(next.lastMove.from, next.lastMove.to);
+  }
   botReactToUpdate(previousHistory, previousGameOver, next);
   if (!previousGameOver && next.over && next.coinsEarned > 0) {
     showToast(`You earned ${next.coinsEarned} coins!`);
@@ -1779,11 +1791,58 @@ async function updateGame(next, animate = false) {
   void playBotMove();
 }
 
+function slidePiece(from, to) {
+  if (document.body.classList.contains("animations-disabled")) return;
+  const fromSquare = squares.get(from);
+  const toSquare = squares.get(to);
+  const piece = toSquare && squareParts.get(toSquare)?.piece;
+  if (!fromSquare || !piece || typeof piece.animate !== "function") return;
+  const a = fromSquare.getBoundingClientRect();
+  const b = toSquare.getBoundingClientRect();
+  piece.animate(
+    [{ transform: `translate(${a.left - b.left}px, ${a.top - b.top}px)`, zIndex: 5 },
+     { transform: "translate(0, 0)", zIndex: 5 }],
+    { duration: 140, easing: "cubic-bezier(.2,.8,.3,1)" },
+  );
+}
+
+// Apply a move to a copy of the board so it shows before the server replies.
+function optimisticBoard(board, from, to, promotion) {
+  const next = board.map((row) => [...row]);
+  const f = squareCoords(from);
+  const t = squareCoords(to);
+  const piece = next[f.row][f.col];
+  if (!piece) return null;
+  if (piece[1] === "k" && Math.abs(t.col - f.col) === 2) {
+    const rookFrom = t.col > f.col ? 7 : 0;
+    const rookTo = t.col > f.col ? 5 : 3;
+    next[f.row][rookTo] = next[f.row][rookFrom];
+    next[f.row][rookFrom] = null;
+  }
+  if (piece[1] === "p" && f.col !== t.col && !next[t.row][t.col]) {
+    next[f.row][t.col] = null;
+  }
+  next[t.row][t.col] = piece[1] === "p" && (t.row === 0 || t.row === 7)
+    ? `${piece[0]}${promotion || "q"}` : piece;
+  next[f.row][f.col] = null;
+  return next;
+}
+
 async function sendMove(from, to, promotion, isPremove = false) {
   if (state.busy) return;
   state.busy = true;
   state.selected = null;
   const beforeFen = state.game.fen;
+  const previousBoard = state.game.board;
+  const previousLastMove = state.game.lastMove;
+  const guess = isPremove ? null : optimisticBoard(previousBoard, from, to, promotion);
+  if (guess) {
+    state.game.board = guess;
+    state.game.lastMove = { ...(previousLastMove || {}), from, to };
+    renderBoard();
+    if (!state.dropped) slidePiece(from, to);
+  }
+  state.dropped = false;
   try {
     const next = await api(roomApiPath("/move"), {
       method: "POST",
@@ -1795,6 +1854,10 @@ async function sendMove(from, to, promotion, isPremove = false) {
     });
     if (next.check && !next.over) showToast("Check! Protect your king.");
   } catch (error) {
+    if (guess && state.game.board === guess) {
+      state.game.board = previousBoard;
+      state.game.lastMove = previousLastMove;
+    }
     showToast(isPremove ? `Premove cancelled: ${error.message}` : error.message);
   } finally {
     state.busy = false;
@@ -2314,7 +2377,10 @@ async function pollGameState() {
   } catch (error) {
     showToast(error.message);
   } finally {
-    const pollDelay = state.premoves.length ? 400 : 1000;
+    const waitingOnOpponent = state.game && state.game.status === "active" &&
+      !state.game.over && state.game.botElo == null &&
+      state.game.playerSide !== state.game.turn;
+    const pollDelay = state.premoves.length || waitingOnOpponent ? 400 : 1000;
     window.setTimeout(pollGameState, pollDelay);
   }
 }
