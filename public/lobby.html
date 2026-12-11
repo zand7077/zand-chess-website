@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="/miniboard.css?v=1">
   <script src="/vendor/chess.js?v=0.12.1" defer></script>
   <script src="/miniboard.js?v=1" defer></script>
+  <script src="/bots.js?v=1" defer></script>
   <script src="/lobby.js?v=neo-puzzles-1" defer></script>
 </head>
 <body>
@@ -267,20 +268,35 @@
       </div>
     </section>
     <section id="bots-panel" class="bots-panel hidden" aria-labelledby="bots-title">
-      <header class="bots-heading"><div><span class="eyebrow">PRACTICE</span><h1 id="bots-title">Bots & Coaches</h1></div><p class="muted">Choose an opponent or coach for a slower, instructional game.</p></header>
-      <div class="opponent-group-heading"><span>CHESS BOTS</span><small>Fast opponents for practice and matches</small></div>
-      <div class="bot-roster" role="radiogroup" aria-label="Choose a chess bot">
-        <label class="bot-option"><input type="radio" name="bot-opponent" value="200" checked><span class="bot-option-card"><span class="bot-avatar bot-avatar-ben">BE</span><span class="bot-option-name">Ben</span><span class="bot-option-rating">200 Elo · Beginner</span></span></label>
-        <label class="bot-option"><input type="radio" name="bot-opponent" value="1000"><span class="bot-option-card"><span class="bot-avatar bot-avatar-mia">MI</span><span class="bot-option-name">Mia</span><span class="bot-option-rating">1000 Elo · Intermediate</span></span></label>
-        <label class="bot-option"><input type="radio" name="bot-opponent" value="1600"><span class="bot-option-card"><span class="bot-avatar bot-avatar-karti">KA</span><span class="bot-option-name">Karti</span><span class="bot-option-rating">1600 Elo · Tactical</span></span></label>
+      <header class="bots-heading"><div><span class="eyebrow">PRACTICE</span><h1 id="bots-title">Bots &amp; Coaches</h1></div><p class="muted">Play a character bot, or pick a coach who talks you through the game.</p></header>
+      <div class="bt-layout">
+        <div class="bt-roster-column">
+          <div class="opponent-group-heading"><span>CHESS BOTS</span><small>Characters with their own style</small></div>
+          <div id="bot-roster" class="bt-roster" role="radiogroup" aria-label="Choose a chess bot"></div>
+          <div class="opponent-group-heading coach-group-heading"><span>COACHES</span><small>Tips and feedback on your moves</small></div>
+          <div id="coach-roster" class="bt-roster" role="radiogroup" aria-label="Choose a chess coach"></div>
+        </div>
+        <aside class="bt-detail" aria-live="polite">
+          <div class="bt-detail-top">
+            <img id="bot-detail-avatar" class="bt-detail-avatar" src="/avatars/ben.svg" alt="" width="112" height="112">
+            <div class="bt-bubble"><span id="bot-detail-greeting"></span></div>
+          </div>
+          <div class="bt-detail-name">
+            <h2 id="bot-detail-name">Ben</h2>
+            <span id="bot-detail-rating" class="bt-pill">200</span>
+          </div>
+          <div class="bt-tags"><span id="bot-detail-role" class="bt-tag"></span><span id="bot-detail-style" class="bt-tag"></span></div>
+          <p id="bot-detail-bio" class="bt-bio"></p>
+          <label class="bt-time">Time control
+            <select id="bot-time-control">
+              <option value="blitz_5_0">5+0 · Blitz</option>
+              <option value="rapid_10_0" selected>10+0 · Rapid</option>
+              <option value="rapid_15_10">15+10 · Rapid</option>
+            </select>
+          </label>
+          <button id="play-bot" class="button primary bt-play" type="button">Play Ben</button>
+        </aside>
       </div>
-      <div class="opponent-group-heading coach-group-heading"><span>COACHES</span><small>Guided play with position suggestions</small></div>
-      <div class="bot-roster coach-roster" role="radiogroup" aria-label="Choose a chess coach">
-        <label class="bot-option coach-option"><input type="radio" name="bot-opponent" value="400"><span class="bot-option-card"><span class="bot-avatar bot-avatar-rowan">RR</span><span class="bot-option-name">Coach Rowan</span><span class="bot-option-rating">400 Elo · Fundamentals</span></span></label>
-        <label class="bot-option coach-option"><input type="radio" name="bot-opponent" value="1200"><span class="bot-option-card"><span class="bot-avatar bot-avatar-ava">AC</span><span class="bot-option-name">Coach Ava</span><span class="bot-option-rating">1200 Elo · Strategy</span></span></label>
-        <label class="bot-option coach-option"><input type="radio" name="bot-opponent" value="1800"><span class="bot-option-card"><span class="bot-avatar bot-avatar-magnus">CM</span><span class="bot-option-name">Coach Magnus</span><span class="bot-option-rating">1800 Elo · Advanced</span></span></label>
-      </div>
-      <button id="play-bot" class="button primary bot-play-button" type="button">Play selected bot</button>
     </section>
     <section id="global-chat-panel" class="global-chat-panel hidden"
       aria-labelledby="global-chat-title">

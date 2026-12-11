@@ -1293,19 +1293,69 @@ document.querySelector("#logout-button").addEventListener("click", async () => {
   } catch (error) { tell(error.message); }
 });
 
-const opponentSelection = [...document.querySelectorAll('input[name="bot-opponent"]')];
-function updateOpponentButton() {
-  const selected = document.querySelector('input[name="bot-opponent"]:checked');
-  const playButton = document.querySelector("#play-bot");
-  if (!selected || !playButton) return;
-  const coach = Boolean(selected.closest(".coach-option"));
-  const card = selected.closest(".bot-option-card");
-  const name = card?.querySelector(".bot-option-name")?.textContent || "opponent";
-  playButton.textContent = coach ? `Play ${name}` : `Play ${name}`;
-  playButton.setAttribute("aria-label", coach ? `Start a coaching game with ${name}` : `Start a game against ${name}`);
+/* ---------- Bots & coaches ---------- */
+let selectedBotElo = 200;
+
+function renderBotRosters() {
+  const { personas, avatarUrl } = window.BotPersonas;
+  for (const [containerId, role] of [["#bot-roster", "bot"], ["#coach-roster", "coach"]]) {
+    const container = document.querySelector(containerId);
+    container.replaceChildren();
+    for (const [elo, persona] of Object.entries(personas)) {
+      if (persona.role !== role) continue;
+      const label = document.createElement("label");
+      label.className = `bt-option${role === "coach" ? " coach" : ""}`;
+      const input = document.createElement("input");
+      input.type = "radio";
+      input.name = "bot-opponent";
+      input.value = elo;
+      input.checked = Number(elo) === selectedBotElo;
+      input.addEventListener("change", () => selectBot(Number(elo)));
+      const card = document.createElement("span");
+      card.className = "bt-card";
+      const img = document.createElement("img");
+      img.src = avatarUrl(persona);
+      img.alt = "";
+      img.width = 56;
+      img.height = 56;
+      const text = document.createElement("span");
+      const name = document.createElement("b");
+      name.textContent = persona.name;
+      const meta = document.createElement("small");
+      meta.textContent = `${elo} · ${persona.level}`;
+      text.append(name, meta);
+      card.append(img, text);
+      label.append(input, card);
+      container.append(label);
+    }
+  }
 }
-for (const radio of opponentSelection) radio.addEventListener("change", updateOpponentButton);
-updateOpponentButton();
+
+function selectBot(elo) {
+  const persona = window.BotPersonas.get(elo);
+  if (!persona) return;
+  selectedBotElo = elo;
+  const avatar = document.querySelector("#bot-detail-avatar");
+  avatar.src = window.BotPersonas.avatarUrl(persona);
+  avatar.alt = persona.name;
+  document.querySelector("#bot-detail-name").textContent = persona.name;
+  document.querySelector("#bot-detail-rating").textContent = String(elo);
+  document.querySelector("#bot-detail-role").textContent = persona.role === "coach" ? "Coach" : "Bot";
+  document.querySelector("#bot-detail-role").dataset.role = persona.role;
+  document.querySelector("#bot-detail-style").textContent = persona.style;
+  document.querySelector("#bot-detail-bio").textContent = persona.bio;
+  const bubble = document.querySelector("#bot-detail-greeting");
+  bubble.textContent = window.BotPersonas.pick(persona.greeting);
+  bubble.parentElement.classList.remove("bt-bubble-pop");
+  void bubble.parentElement.offsetWidth;
+  bubble.parentElement.classList.add("bt-bubble-pop");
+  const playButton = document.querySelector("#play-bot");
+  playButton.textContent = `Play ${persona.name}`;
+  playButton.setAttribute("aria-label", persona.role === "coach" ? `Start a coaching game with ${persona.name}` : `Start a game against ${persona.name}`);
+}
+
+renderBotRosters();
+selectBot(selectedBotElo);
 
 document.querySelector("#play-bot").addEventListener("click", async (event) => {
   const playButton = event.currentTarget;
@@ -1314,8 +1364,8 @@ document.querySelector("#play-bot").addEventListener("click", async (event) => {
     const game = await api("/api/bot-games", {
       method: "POST",
       body: JSON.stringify({
-        botElo: Number(document.querySelector('input[name="bot-opponent"]:checked').value),
-        timeControl: document.querySelector("#time-control").value,
+        botElo: selectedBotElo,
+        timeControl: document.querySelector("#bot-time-control").value,
       }),
     });
     window.location.href = `/play?room=${encodeURIComponent(game.roomCode)}`;
