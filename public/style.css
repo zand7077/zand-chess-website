@@ -748,3 +748,8 @@ body.dark-mode .forfeit-button, body.dark-mode .close-room-button { border-color
 .dark-mode .review-accuracy-box, .dark-mode .review-graph { background: #ffffff0d; }
 .dark-mode .review-bar:hover, .dark-mode .review-bar.current { outline-color: #f2e7d4; }
 .mate-ring { position: fixed; border: 4px solid #fff; border-radius: 50%; mix-blend-mode: screen; }
+.brilliant-spot { position: fixed; width: min(80vw, 460px); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, #7ff0ff66 0%, #3bb8d533 35%, #0000 70%); mix-blend-mode: screen; }
+.brilliant-hero .piece { filter: drop-shadow(0 0 14px #7ff0ff) drop-shadow(0 0 30px #3bb8d5) !important; }
+.brilliant-star { position: fixed; background: #dffcff; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); filter: drop-shadow(0 0 6px #7ff0ff); }
+.brilliant-banner .brilliant-word { color: #e8fdff; text-shadow: 0 4px 0 #1f8fa8, 0 0 40px #7ff0ffcc; }
+.brilliant-banner .mate-sub { color: #bff6ff; }

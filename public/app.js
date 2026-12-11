@@ -573,6 +573,18 @@ function showGradePopup(move) {
     window.setTimeout(() => showGradePopup(move), 600);
     return;
   }
+  if (move.grade === "Brilliant" && mateEffectEnabled() && state.reviewPly === null) {
+    const target = squares.get(move.to);
+    if (target?.querySelector(".piece")?.dataset.piece) {
+      void window.ChessMate.brilliant({
+        sound: state.boardSettings.sound,
+        squareEl: target,
+        boardFrame: document.querySelector(".board-frame"),
+        san: move.san,
+      }).catch(() => {});
+      return;
+    }
+  }
   document.querySelector(".move-grade-popup")?.remove();
   clearTimeout(state.gradePopupTimer);
   const popup = document.createElement("div");

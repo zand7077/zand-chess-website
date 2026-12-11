@@ -129,7 +129,9 @@
 
   function cloneOf(pieceEl, rect, parent, className = "mate-piece") {
     const box = placed(rect, className, parent);
-    box.append(pieceEl.cloneNode(true));
+    const copy = pieceEl.cloneNode(true);
+    copy.style.visibility = "visible"; // the original is hidden while its copy performs
+    box.append(copy);
     return box;
   }
 
@@ -218,6 +220,7 @@
   function edit(ctx) {
     const { layer, boardFrame } = ctx;
     const colors = ["#ffffff", "#ff2a4d", "#1de9ff"];
+    const hold = cloneOf(ctx.kingEl, ctx.kingRect, layer); // keeps the king on screen during the punches
     for (let i = 0; i < 3; i += 1) {
       window.setTimeout(() => {
         flash(layer, colors[i], 220);
@@ -237,6 +240,7 @@
     return new Promise((resolve) => {
       window.setTimeout(() => {
         ctx.windup = 220;
+        hold.remove();
         shatter(ctx).then(resolve);
       }, dropAt - 220);
     });
@@ -365,5 +369,119 @@
     }));
   }
 
-  window.ChessMate = { play, STYLES };
+  // Brilliant-move moment: spotlight the sacrificed piece, push in, sparkle burst,
+  // "!!" slam. options: {sound, squareEl, boardFrame, label, san}
+  function brilliantSound() {
+    const ctx = audioContext();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const master = ctx.createGain();
+    master.gain.value = 0.35;
+    master.connect(ctx.destination);
+    // Rising shimmer arpeggio into a bright chime.
+    [523.25, 659.25, 783.99, 987.77, 1318.5].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.value = freq;
+      const at = t + i * 0.085;
+      gain.gain.setValueAtTime(0.0001, at);
+      gain.gain.exponentialRampToValueAtTime(0.7, at + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, at + (i === 4 ? 1.3 : 0.28));
+      osc.connect(gain).connect(master);
+      osc.start(at);
+      osc.stop(at + 1.4);
+    });
+    const sub = ctx.createOscillator();
+    const subGain = ctx.createGain();
+    sub.type = "sine";
+    sub.frequency.setValueAtTime(110, t + 0.4);
+    sub.frequency.exponentialRampToValueAtTime(45, t + 1.0);
+    subGain.gain.setValueAtTime(0.0001, t + 0.4);
+    subGain.gain.exponentialRampToValueAtTime(0.9, t + 0.43);
+    subGain.gain.exponentialRampToValueAtTime(0.0001, t + 1.1);
+    sub.connect(subGain).connect(master);
+    sub.start(t + 0.4);
+    sub.stop(t + 1.2);
+  }
+
+  function brilliant(options) {
+    const pieceEl = options.squareEl?.querySelector(".piece");
+    if (reduced() || !pieceEl || !document.body.animate) return Promise.resolve();
+    const rect = options.squareEl.getBoundingClientRect();
+    const frameRect = options.boardFrame.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const layer = el("div", "mate-layer mate-brilliant", document.body);
+    const dim = el("div", "mate-vignette", layer);
+    dim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, fill: "forwards" });
+    const spot = el("div", "brilliant-spot", layer);
+    spot.style.left = `${cx}px`;
+    spot.style.top = `${cy}px`;
+    spot.animate(
+      [{ transform: "translate(-50%,-50%) scale(.2)", opacity: 0 },
+       { transform: "translate(-50%,-50%) scale(1)", opacity: 1, offset: 0.25 },
+       { transform: "translate(-50%,-50%) scale(1.1)", opacity: 1, offset: 0.8 },
+       { transform: "translate(-50%,-50%) scale(1.3)", opacity: 0 }],
+      { duration: 1900, easing: "ease-out", fill: "forwards" },
+    );
+    options.boardFrame.style.transformOrigin = `${cx - frameRect.left}px ${cy - frameRect.top}px`;
+    const zoomIn = options.boardFrame.animate(
+      [{ transform: "scale(1)" }, { transform: "scale(1.35)" }],
+      { duration: 420, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" },
+    );
+    pieceEl.style.visibility = "hidden";
+    const hero = cloneOf(pieceEl, rect, layer, "mate-piece brilliant-hero");
+    hero.animate(
+      [{ transform: "scale(1)" }, { transform: "scale(1.35) translateY(-6%)", offset: 0.3 },
+       { transform: "scale(1.2) translateY(-3%)", offset: 0.6 }, { transform: "scale(1)" }],
+      { duration: 1700, easing: "ease-out" },
+    );
+    if (options.sound) brilliantSound();
+    window.setTimeout(() => {
+      flash(layer, "#bff6ff", 240);
+      shake(options.boardFrame, 7, 320);
+      for (let i = 0; i < 18; i += 1) {
+        const star = el("div", "brilliant-star", layer);
+        const size = 8 + Math.random() * 14;
+        star.style.cssText += `width:${size}px;height:${size}px;left:${cx}px;top:${cy}px;`;
+        const angle = (i / 18) * Math.PI * 2 + Math.random() * 0.3;
+        const dist = 70 + Math.random() * 130;
+        star.animate(
+          [{ transform: "translate(-50%,-50%) scale(.2) rotate(0)", opacity: 1 },
+           { transform: `translate(calc(-50% + ${Math.cos(angle) * dist}px), calc(-50% + ${Math.sin(angle) * dist}px)) scale(1.2) rotate(180deg)`, opacity: 0 }],
+          { duration: 900 + Math.random() * 500, easing: "cubic-bezier(.1,.7,.3,1)", fill: "forwards" },
+        );
+      }
+      const wrap = el("div", "mate-banner brilliant-banner", layer);
+      wrap.style.top = `${Math.max(8, rect.top - rect.height * 2.2)}px`;
+      const word = el("div", "mate-word brilliant-word", wrap);
+      word.textContent = "!!";
+      const sub = el("div", "mate-sub", wrap);
+      sub.textContent = `Brilliant${options.san ? " · " + options.san : ""}`;
+      wrap.animate(
+        [{ opacity: 0, transform: "scale(3)" }, { opacity: 1, transform: "scale(1)", offset: 0.2 },
+         { opacity: 1, transform: "scale(1.04)", offset: 0.85 }, { opacity: 0, transform: "scale(1.1)" }],
+        { duration: 1500, easing: "cubic-bezier(.2,.9,.2,1)", fill: "forwards" },
+      );
+    }, 380);
+    return new Promise((resolve) => {
+      window.setTimeout(() => {
+        const zoomOut = options.boardFrame.animate(
+          [{ transform: "scale(1.35)" }, { transform: "scale(1)" }],
+          { duration: 400, easing: "ease-in-out", fill: "forwards" },
+        );
+        dim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: "forwards" });
+        zoomOut.finished.then(() => { zoomOut.cancel(); zoomIn.cancel(); }).catch(() => {});
+      }, 1700);
+      window.setTimeout(() => {
+        pieceEl.style.visibility = "";
+        layer.remove();
+        options.boardFrame.style.transformOrigin = "";
+        resolve();
+      }, 2150);
+    });
+  }
+
+  window.ChessMate = { play, brilliant, STYLES };
 })();

@@ -2756,10 +2756,19 @@ def is_brilliant_sacrifice(board: chess.Board, move: chess.Move) -> bool:
     after_move.push(move)
     if after_move.is_check():
         return False
-    return any(
+    if not any(
         reply.to_square == move.to_square and after_move.is_capture(reply)
         for reply in after_move.legal_moves
+    ):
+        return False
+    # A real sacrifice: the piece can be taken for free or for less than it is worth.
+    values = {chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9, chess.KING: 100}
+    attackers = after_move.attackers(not piece.color, move.to_square)
+    defenders = after_move.attackers(piece.color, move.to_square)
+    cheapest_attacker = min(
+        values[after_move.piece_type_at(square)] for square in attackers
     )
+    return not defenders or cheapest_attacker < values[piece.piece_type]
 
 
 def elo_changes(
