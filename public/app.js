@@ -568,6 +568,16 @@ function showToast(message) {
   state.toastTimer = setTimeout(() => toastElement.classList.remove("show"), 2200);
 }
 
+function enemyKingSquare(moverColor) {
+  const code = `${moverColor === "w" ? "b" : "w"}k`;
+  for (let row = 0; row < 8; row += 1) {
+    for (let col = 0; col < 8; col += 1) {
+      if (state.game.board[row][col] === code) return squares.get(squareName(row, col));
+    }
+  }
+  return null;
+}
+
 function showGradePopup(move) {
   if (state.mateFxActive) {
     window.setTimeout(() => showGradePopup(move), 600);
@@ -579,6 +589,8 @@ function showGradePopup(move) {
       void window.ChessMate.brilliant({
         sound: state.boardSettings.sound,
         squareEl: target,
+        fromEl: squares.get(move.from),
+        kingEl: enemyKingSquare(move.color),
         boardFrame: document.querySelector(".board-frame"),
         san: move.san,
       }).catch(() => {});

@@ -369,117 +369,220 @@
     }));
   }
 
-  // Brilliant-move moment: spotlight the sacrificed piece, push in, sparkle burst,
-  // "!!" slam. options: {sound, squareEl, boardFrame, label, san}
+  // Brilliant-move moment, modelled on the "alight motion" chess edits:
+  // dark desaturated board tilted toward the action, coloured glow squares,
+  // an arrow for the move, the piece tumbling across, a white flash on landing,
+  // then a giant close-up of the piece with a teal "!!" badge.
+  // options: {sound, fromEl, squareEl, kingEl, boardFrame, san}
   function brilliantSound() {
     const ctx = audioContext();
     if (!ctx) return;
     const t = ctx.currentTime;
     const master = ctx.createGain();
-    master.gain.value = 0.35;
+    master.gain.value = 0.4;
     master.connect(ctx.destination);
-    // Rising shimmer arpeggio into a bright chime.
-    [523.25, 659.25, 783.99, 987.77, 1318.5].forEach((freq, i) => {
+    const tone = (type, freq, at, length, peak) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      osc.type = "triangle";
+      osc.type = type;
       osc.frequency.value = freq;
-      const at = t + i * 0.085;
-      gain.gain.setValueAtTime(0.0001, at);
-      gain.gain.exponentialRampToValueAtTime(0.7, at + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.0001, at + (i === 4 ? 1.3 : 0.28));
+      gain.gain.setValueAtTime(0.0001, t + at);
+      gain.gain.exponentialRampToValueAtTime(peak, t + at + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + at + length);
       osc.connect(gain).connect(master);
-      osc.start(at);
-      osc.stop(at + 1.4);
+      osc.start(t + at);
+      osc.stop(t + at + length + 0.05);
+    };
+    // Ticks on the beat (about 180 BPM), a whoosh into the landing, a boom, then the chime.
+    [0.1, 0.43, 0.76].forEach((at) => tone("square", 880, at, 0.07, 0.25));
+    const whoosh = noise(ctx, 0.6);
+    const filter = ctx.createBiquadFilter();
+    const whooshGain = ctx.createGain();
+    filter.type = "bandpass";
+    filter.frequency.setValueAtTime(400, t + 0.9);
+    filter.frequency.exponentialRampToValueAtTime(4000, t + 1.4);
+    whooshGain.gain.setValueAtTime(0.0001, t + 0.9);
+    whooshGain.gain.exponentialRampToValueAtTime(0.7, t + 1.35);
+    whooshGain.gain.exponentialRampToValueAtTime(0.0001, t + 1.45);
+    whoosh.connect(filter).connect(whooshGain).connect(master);
+    whoosh.start(t + 0.9);
+    const boom = ctx.createOscillator();
+    const boomGain = ctx.createGain();
+    boom.type = "sine";
+    boom.frequency.setValueAtTime(120, t + 1.38);
+    boom.frequency.exponentialRampToValueAtTime(40, t + 2.0);
+    boomGain.gain.setValueAtTime(0.0001, t + 1.38);
+    boomGain.gain.exponentialRampToValueAtTime(1, t + 1.4);
+    boomGain.gain.exponentialRampToValueAtTime(0.0001, t + 2.1);
+    boom.connect(boomGain).connect(master);
+    boom.start(t + 1.38);
+    boom.stop(t + 2.2);
+    [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((freq, i) =>
+      tone("triangle", freq, 1.7 + i * 0.06, i === 4 ? 1.1 : 0.25, 0.6));
+  }
+
+  function glowSquare(parent, rect, color) {
+    const box = placed(rect, "brilliant-glow", parent);
+    box.style.background = color;
+    box.style.boxShadow = `0 0 ${rect.width * 0.5}px ${rect.width * 0.25}px ${color}`;
+    return box;
+  }
+
+  function badge(parent, rect, text, color) {
+    const size = rect.width * 0.46;
+    const node = el("div", "brilliant-badge", parent);
+    Object.assign(node.style, {
+      width: `${size}px`, height: `${size}px`, fontSize: `${size * 0.6}px`,
+      left: `${rect.left + rect.width - size * 0.62}px`, top: `${rect.top - size * 0.38}px`,
+      background: color,
     });
-    const sub = ctx.createOscillator();
-    const subGain = ctx.createGain();
-    sub.type = "sine";
-    sub.frequency.setValueAtTime(110, t + 0.4);
-    sub.frequency.exponentialRampToValueAtTime(45, t + 1.0);
-    subGain.gain.setValueAtTime(0.0001, t + 0.4);
-    subGain.gain.exponentialRampToValueAtTime(0.9, t + 0.43);
-    subGain.gain.exponentialRampToValueAtTime(0.0001, t + 1.1);
-    sub.connect(subGain).connect(master);
-    sub.start(t + 0.4);
-    sub.stop(t + 1.2);
+    node.textContent = text;
+    return node;
   }
 
   function brilliant(options) {
     const pieceEl = options.squareEl?.querySelector(".piece");
-    if (reduced() || !pieceEl || !document.body.animate) return Promise.resolve();
-    const rect = options.squareEl.getBoundingClientRect();
-    const frameRect = options.boardFrame.getBoundingClientRect();
-    const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
+    if (reduced() || !pieceEl || !options.fromEl || !document.body.animate) return Promise.resolve();
+    const to = options.squareEl.getBoundingClientRect();
+    const from = options.fromEl.getBoundingClientRect();
+    const king = options.kingEl?.getBoundingClientRect();
+    const cx = to.left + to.width / 2;
+    const cy = to.top + to.height / 2;
+    const frame = options.boardFrame;
+    const DURATION = 2900;
     const layer = el("div", "mate-layer mate-brilliant", document.body);
-    const dim = el("div", "mate-vignette", layer);
-    dim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, fill: "forwards" });
-    const spot = el("div", "brilliant-spot", layer);
-    spot.style.left = `${cx}px`;
-    spot.style.top = `${cy}px`;
-    spot.animate(
-      [{ transform: "translate(-50%,-50%) scale(.2)", opacity: 0 },
-       { transform: "translate(-50%,-50%) scale(1)", opacity: 1, offset: 0.25 },
-       { transform: "translate(-50%,-50%) scale(1.1)", opacity: 1, offset: 0.8 },
-       { transform: "translate(-50%,-50%) scale(1.3)", opacity: 0 }],
-      { duration: 1900, easing: "ease-out", fill: "forwards" },
-    );
-    options.boardFrame.style.transformOrigin = `${cx - frameRect.left}px ${cy - frameRect.top}px`;
-    const zoomIn = options.boardFrame.animate(
-      [{ transform: "scale(1)" }, { transform: "scale(1.35)" }],
-      { duration: 420, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" },
-    );
+    const dim = el("div", "brilliant-dim", layer);
+    dim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250, fill: "forwards" });
+    const stage = el("div", "brilliant-stage", layer);
+    stage.style.transformOrigin = `${cx}px ${cy}px`;
+    frame.style.transformOrigin = `${cx - frame.getBoundingClientRect().left}px ${cy - frame.getBoundingClientRect().top}px`;
+
+    // The board and every overlay share one camera so they stay aligned.
+    const at = (ms) => ms / DURATION;
+    const camera = [
+      { offset: 0, transform: "scale(1) rotate(0deg)", filter: "none" },
+      { offset: at(350), transform: "scale(1.22) rotate(-6deg)", filter: "grayscale(1) brightness(.62)" },
+      { offset: at(1330), transform: "scale(1.3) rotate(-7deg)", filter: "grayscale(1) brightness(.62)" },
+      { offset: at(1370), transform: "scale(1.62) rotate(-3deg)", filter: "grayscale(1) brightness(1.4)" },
+      { offset: at(1700), transform: "scale(1.38) rotate(-6deg)", filter: "grayscale(1) brightness(.62)" },
+      { offset: at(2400), transform: "scale(1.2) rotate(-5deg)", filter: "grayscale(1) brightness(.62)" },
+      { offset: 1, transform: "scale(1) rotate(0deg)", filter: "none" },
+    ];
+    const timing = { duration: DURATION, easing: "cubic-bezier(.3,.1,.2,1)", fill: "forwards" };
+    const cameraFrame = frame.animate(camera, timing);
+    const cameraStage = stage.animate(camera.map(({ filter, ...rest }) => rest), timing);
+
     pieceEl.style.visibility = "hidden";
-    const hero = cloneOf(pieceEl, rect, layer, "mate-piece brilliant-hero");
+    const originGlow = glowSquare(stage, from, "#2fbf4a");
+    originGlow.animate([{ opacity: 0 }, { opacity: 0.9 }, { opacity: 0.9 }, { opacity: 0 }],
+      { duration: 1400, fill: "forwards" });
+    const kingGlow = king ? glowSquare(stage, king, "#ff2a2a") : null;
+    kingGlow?.animate([{ opacity: 0 }, { opacity: 0, offset: 0.2 }, { opacity: 0.95, offset: 0.4 }, { opacity: 0.95 }],
+      { duration: 2500, fill: "forwards" });
+
+    // Move arrow draws from the origin square to the destination.
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("class", "brilliant-arrow");
+    svg.setAttribute("width", String(window.innerWidth));
+    svg.setAttribute("height", String(window.innerHeight));
+    const x1 = from.left + from.width / 2;
+    const y1 = from.top + from.height / 2;
+    const dx = cx - x1;
+    const dy = cy - y1;
+    const len = Math.hypot(dx, dy) || 1;
+    const ux = dx / len;
+    const uy = dy / len;
+    const tipX = cx - ux * to.width * 0.3;
+    const tipY = cy - uy * to.width * 0.3;
+    const shaft = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    for (const [k, v] of Object.entries({ x1, y1, x2: tipX - ux * 22, y2: tipY - uy * 22, "stroke-width": to.width * 0.16, "stroke-linecap": "butt" })) {
+      shaft.setAttribute(k, String(v));
+    }
+    const head = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
+    const nx = -uy;
+    const ny = ux;
+    const hw = to.width * 0.3;
+    head.setAttribute("points", `${tipX},${tipY} ${tipX - ux * 40 + nx * hw},${tipY - uy * 40 + ny * hw} ${tipX - ux * 40 - nx * hw},${tipY - uy * 40 - ny * hw}`);
+    svg.append(shaft, head);
+    stage.append(svg);
+    svg.animate([{ opacity: 0 }, { opacity: 0, offset: 0.12 }, { opacity: 1, offset: 0.16 }, { opacity: 1, offset: 0.42 }, { opacity: 0 }],
+      { duration: 1500, fill: "forwards" });
+
+    // The piece tumbles from its origin to the destination.
+    const hero = cloneOf(pieceEl, to, stage, "mate-piece brilliant-hero");
+    const travelX = x1 - cx;
+    const travelY = y1 - cy;
     hero.animate(
-      [{ transform: "scale(1)" }, { transform: "scale(1.35) translateY(-6%)", offset: 0.3 },
-       { transform: "scale(1.2) translateY(-3%)", offset: 0.6 }, { transform: "scale(1)" }],
-      { duration: 1700, easing: "ease-out" },
+      [{ transform: `translate(${travelX}px, ${travelY}px) rotate(0deg) scale(1)`, offset: 0 },
+       { transform: `translate(${travelX}px, ${travelY}px) rotate(0deg) scale(1.15)`, offset: at(750) },
+       { transform: `translate(${travelX * 0.5}px, ${travelY * 0.5 - 40}px) rotate(300deg) scale(1.5)`, offset: at(1100), easing: "cubic-bezier(.6,0,1,.7)" },
+       { transform: "translate(0,0) rotate(720deg) scale(1.2)", offset: at(1350) },
+       { transform: "translate(0,0) rotate(720deg) scale(1.05)", offset: at(1500) },
+       { transform: "translate(0,0) rotate(720deg) scale(1)", offset: 1 }],
+      { duration: DURATION, fill: "forwards" },
     );
+    for (let i = 0; i < 5; i += 1) {
+      const streak = el("div", "brilliant-streak", stage);
+      Object.assign(streak.style, {
+        left: `${(x1 + cx) / 2 - 90 + (Math.random() - 0.5) * 80}px`,
+        top: `${(y1 + cy) / 2 - 6 + (Math.random() - 0.5) * 70}px`,
+        transform: `rotate(${Math.atan2(dy, dx) * 180 / Math.PI}deg)`,
+      });
+      streak.animate([{ opacity: 0 }, { opacity: 0, offset: at(950) }, { opacity: 0.9, offset: at(1150) }, { opacity: 0 }],
+        { duration: 1400, fill: "forwards" });
+    }
     if (options.sound) brilliantSound();
+
     window.setTimeout(() => {
-      flash(layer, "#bff6ff", 240);
-      shake(options.boardFrame, 7, 320);
-      for (let i = 0; i < 18; i += 1) {
-        const star = el("div", "brilliant-star", layer);
+      flash(layer, "#fff", 360);
+      shake(frame, 12, 380);
+      const land = glowSquare(stage, to, "#18d8e0");
+      land.animate([{ opacity: 0 }, { opacity: 1, offset: 0.2 }, { opacity: 0.85 }],
+        { duration: 1500, fill: "forwards" });
+      const mark = badge(stage, to, "!!", "#18b8b8");
+      mark.animate([{ transform: "scale(0)" }, { transform: "scale(1.5)", offset: 0.5 }, { transform: "scale(1)" }],
+        { duration: 400, easing: "cubic-bezier(.2,.9,.3,1)", fill: "forwards" });
+      for (let i = 0; i < 16; i += 1) {
+        const star = el("div", "brilliant-star", stage);
         const size = 8 + Math.random() * 14;
         star.style.cssText += `width:${size}px;height:${size}px;left:${cx}px;top:${cy}px;`;
-        const angle = (i / 18) * Math.PI * 2 + Math.random() * 0.3;
-        const dist = 70 + Math.random() * 130;
+        const angle = (i / 16) * Math.PI * 2;
+        const dist = 60 + Math.random() * 120;
         star.animate(
-          [{ transform: "translate(-50%,-50%) scale(.2) rotate(0)", opacity: 1 },
+          [{ transform: "translate(-50%,-50%) scale(.2)", opacity: 1 },
            { transform: `translate(calc(-50% + ${Math.cos(angle) * dist}px), calc(-50% + ${Math.sin(angle) * dist}px)) scale(1.2) rotate(180deg)`, opacity: 0 }],
-          { duration: 900 + Math.random() * 500, easing: "cubic-bezier(.1,.7,.3,1)", fill: "forwards" },
+          { duration: 800 + Math.random() * 400, easing: "cubic-bezier(.1,.7,.3,1)", fill: "forwards" },
         );
       }
-      const wrap = el("div", "mate-banner brilliant-banner", layer);
-      wrap.style.top = `${Math.max(8, rect.top - rect.height * 2.2)}px`;
-      const word = el("div", "mate-word brilliant-word", wrap);
-      word.textContent = "!!";
-      const sub = el("div", "mate-sub", wrap);
-      sub.textContent = `Brilliant${options.san ? " · " + options.san : ""}`;
-      wrap.animate(
-        [{ opacity: 0, transform: "scale(3)" }, { opacity: 1, transform: "scale(1)", offset: 0.2 },
-         { opacity: 1, transform: "scale(1.04)", offset: 0.85 }, { opacity: 0, transform: "scale(1.1)" }],
-        { duration: 1500, easing: "cubic-bezier(.2,.9,.2,1)", fill: "forwards" },
-      );
-    }, 380);
+    }, 1350);
+
+    // Giant close-up of the piece on a teal flash, like the edit's punch-in.
+    window.setTimeout(() => {
+      const big = el("div", "brilliant-closeup", layer);
+      const size = Math.min(window.innerWidth, window.innerHeight) * 0.95;
+      const box = placed({ left: (window.innerWidth - size) / 2, top: (window.innerHeight - size) / 2, width: size, height: size }, "mate-piece brilliant-hero", big);
+      const copy = pieceEl.cloneNode(true);
+      copy.style.visibility = "visible";
+      box.append(copy);
+      const mark = el("div", "brilliant-badge brilliant-badge-big", big);
+      mark.textContent = "!!";
+      big.animate([{ opacity: 0, transform: "scale(1.5)" }, { opacity: 1, transform: "scale(1)", offset: 0.15 }, { opacity: 1, transform: "scale(1.04)", offset: 0.8 }, { opacity: 0, transform: "scale(1.1)" }],
+        { duration: 650, easing: "cubic-bezier(.2,.9,.2,1)", fill: "forwards" });
+      window.setTimeout(() => big.remove(), 700);
+    }, 1700);
+
     return new Promise((resolve) => {
       window.setTimeout(() => {
-        const zoomOut = options.boardFrame.animate(
-          [{ transform: "scale(1.35)" }, { transform: "scale(1)" }],
-          { duration: 400, easing: "ease-in-out", fill: "forwards" },
-        );
         dim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: "forwards" });
-        zoomOut.finished.then(() => { zoomOut.cancel(); zoomIn.cancel(); }).catch(() => {});
-      }, 1700);
+      }, DURATION - 450);
       window.setTimeout(() => {
+        cameraFrame.cancel();
+        cameraStage.cancel();
         pieceEl.style.visibility = "";
         layer.remove();
-        options.boardFrame.style.transformOrigin = "";
+        frame.style.transformOrigin = "";
         resolve();
-      }, 2150);
+      }, DURATION + 40);
     });
   }
 
