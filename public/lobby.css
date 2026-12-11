@@ -1165,3 +1165,27 @@ input, textarea, select,
   .bt-detail-top { grid-template-columns: 80px minmax(0, 1fr); }
   .bt-detail-avatar { width: 80px; height: 80px; }
 }
+
+/* ---------- Keep me signed in ---------- */
+.remember-me { display: flex !important; flex-direction: row !important; align-items: center; gap: 9px; margin: 2px 0 4px; color: #4d4e4a; font-size: 13px; font-weight: 600; cursor: pointer; user-select: none; }
+.remember-me input { width: 18px !important; height: 18px; min-height: 0 !important; margin: 0; padding: 0; accent-color: #81b64c; cursor: pointer; }
+
+.brand-mark.brand-icon { padding: 0; overflow: hidden; border: 0 !important; background: transparent !important; box-shadow: 0 3px 8px #30323733; }
+.brand-mark.brand-icon img { display: block; width: 100%; height: 100%; }
+
+/* ---------- Android app download ---------- */
+.app-download { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 18px; margin: 24px 0 0; padding: 18px 20px; border: 1px solid #d2cec4; border-radius: 14px; background: linear-gradient(120deg, #fffefa, #f1eee7); box-shadow: 0 3px 0 #e2ddd2; }
+.app-download[hidden] { display: none; }
+.app-download-icon { width: 64px; height: 64px; border-radius: 15px; box-shadow: 0 6px 16px #30323733; }
+.app-download-text h2 { margin: 4px 0; font-size: 20px; }
+.app-download-text p { margin: 0; color: #5f605b; font-size: 14px; }
+.app-download-actions { display: grid; justify-items: end; gap: 6px; }
+.app-download-actions small { color: #77766f; font-size: 11px; }
+.app-download .app-download-button { display: inline-flex; align-items: center; gap: 9px; min-height: 48px; padding: 0 18px; border-color: #81b64c; border-radius: 10px; color: #182014; background: #81b64c; box-shadow: 0 4px 0 #5d8a32; font-size: 15px; font-weight: 800; text-decoration: none; white-space: nowrap; }
+.app-download .app-download-button:hover { background: #8fc35a; }
+@media (max-width: 720px) {
+  .app-download { grid-template-columns: auto minmax(0, 1fr); }
+  .app-download-actions { grid-column: 1 / -1; justify-items: stretch; }
+  .app-download .app-download-button { justify-content: center; }
+  .app-download-actions small { text-align: center; }
+}

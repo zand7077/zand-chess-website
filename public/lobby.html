@@ -4,6 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#e8e5de">
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
   <title>Chess | Play with friends</title>
   <link rel="stylesheet" href="/lobby.css?v=neo-puzzles-1">
   <link rel="stylesheet" href="/miniboard.css?v=1">
@@ -15,7 +19,7 @@
 <body>
   <main class="lobby-shell">
     <header class="lobby-header">
-      <a class="brand" href="/" aria-label="Chess home"><span class="brand-mark">♜</span>
+      <a class="brand" href="/" aria-label="Chess home"><span class="brand-mark brand-icon"><img src="/icons/icon.svg" alt="" width="40" height="40"></span>
         <span class="brand-copy"><b>CHESS</b><small>PLAY TOGETHER</small></span>
       </a>
       <div class="header-actions">
@@ -61,6 +65,7 @@
         <form id="account-form">
           <label>Username<input id="username-input" name="username" autocomplete="username" minlength="3" maxlength="20" required></label>
           <label>Password<input id="password-input" name="password" type="password" autocomplete="current-password" minlength="10" maxlength="128" required></label>
+          <label class="remember-me"><input id="remember-input" name="remember" type="checkbox"><span>Keep me signed in</span></label>
           <button id="account-submit" class="button primary" type="submit">Sign in</button>
         </form>
         <button id="account-switch" class="text-button" type="button">Create an account</button>
@@ -105,6 +110,22 @@
         </form>
       </div>
       <p class="hint">Choose a clock for both players. No account is needed to play in a room.</p>
+    </section>
+
+    <section id="app-download" class="app-download" aria-labelledby="app-download-title">
+      <img class="app-download-icon" src="/icons/icon.svg" alt="" width="64" height="64">
+      <div class="app-download-text">
+        <span class="eyebrow">ANDROID APP</span>
+        <h2 id="app-download-title">Take your games with you</h2>
+        <p>Same account, same games — the app connects to this server. Stays signed in.</p>
+      </div>
+      <div class="app-download-actions">
+        <a id="app-download-link" class="button primary app-download-button" href="/download/android" download="ChessLarp.apk">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M17.6 9.48l1.84-3.18a.4.4 0 0 0-.69-.4l-1.86 3.22a11.4 11.4 0 0 0-9.78 0L5.25 5.9a.4.4 0 1 0-.69.4L6.4 9.48A10.8 10.8 0 0 0 1 18h22a10.8 10.8 0 0 0-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z"/></svg>
+          Download for Android
+        </a>
+        <small>On your phone, allow installs from your browser if asked.</small>
+      </div>
     </section>
 
     <section class="community-panel">

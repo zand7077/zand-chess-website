@@ -1,0 +1,47 @@
+plugins {
+    id "com.android.application"
+}
+
+def serverUrl = (project.findProperty("serverUrl") ?: "https://chesslarp.dynv6.net").toString()
+def versionCodeValue = (project.findProperty("versionCode") ?: "1").toString().toInteger()
+def keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
+
+android {
+    namespace "net.dynv6.chesslarp"
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "net.dynv6.chesslarp"
+        minSdk 24
+        targetSdk 34
+        versionCode versionCodeValue
+        versionName "1.0.${versionCodeValue}"
+        buildConfigField "String", "SERVER_URL", "\"${serverUrl}\""
+    }
+
+    buildFeatures { buildConfig true }
+
+    signingConfigs {
+        release {
+            if (keystorePath) {
+                storeFile file(keystorePath)
+                storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            // Signed with the release key in CI; falls back to the debug key locally.
+            signingConfig keystorePath ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

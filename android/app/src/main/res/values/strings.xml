@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Chess Larp</string>
+    <string name="error_title">Can\'t reach the chess server</string>
+    <string name="error_body">Check your internet connection. If the server address changed, update it below.</string>
+    <string name="retry">Try again</string>
+    <string name="change_server">Change server address</string>
+    <string name="server_dialog_title">Server address</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="reset">Reset</string>
+</resources>

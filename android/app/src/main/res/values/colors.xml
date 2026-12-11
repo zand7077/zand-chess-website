@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="charcoal">#303237</color>
+    <color name="cream">#E8E5DE</color>
+    <color name="ink">#292A2C</color>
+    <color name="muted">#5F605B</color>
+    <color name="green">#81B64C</color>
+    <color name="icon_background">#2C2E33</color>
+</resources>
