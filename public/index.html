@@ -223,10 +223,18 @@
         <label class="setting-row">
           <span><b>Checkmate effect</b><small>Finisher when a game ends in mate</small></span>
           <select id="setting-mate">
+            <option value="edit">Edit (beat drop)</option>
             <option value="shatter">Shatter</option>
             <option value="fall">Topple</option>
             <option value="glitch">Glitch</option>
             <option value="off">Off</option>
+          </select>
+        </label>
+        <label class="setting-row">
+          <span><b>Checkmate sound</b><small>Custom plays public/sounds/checkmate.mp3 if you add one</small></span>
+          <select id="setting-mate-sound">
+            <option value="built-in">Built-in</option>
+            <option value="custom">Custom file</option>
           </select>
         </label>
         <label class="setting-row">
@@ -250,7 +258,7 @@
     </div>
   </div>
   <script src="/bots.js?v=1" defer></script>
-  <script src="/mate.js?v=1" defer></script>
-  <script src="/app.js?v=mate-2" defer></script>
+  <script src="/mate.js?v=2" defer></script>
+  <script src="/app.js?v=mate-3" defer></script>
 </body>
 </html>

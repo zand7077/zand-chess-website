@@ -747,3 +747,4 @@ body.dark-mode .forfeit-button, body.dark-mode .close-room-button { border-color
 .review-jumps .action-button { font-size: 10px; }
 .dark-mode .review-accuracy-box, .dark-mode .review-graph { background: #ffffff0d; }
 .dark-mode .review-bar:hover, .dark-mode .review-bar.current { outline-color: #f2e7d4; }
+.mate-ring { position: fixed; border: 4px solid #fff; border-radius: 50%; mix-blend-mode: screen; }

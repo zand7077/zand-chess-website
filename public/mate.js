@@ -3,7 +3,7 @@
 // "glitch" (RGB-split glitch-out). Everything is drawn in a temporary overlay,
 // so the real board is never modified.
 (function () {
-  const STYLES = ["shatter", "fall", "glitch"];
+  const STYLES = ["edit", "shatter", "fall", "glitch"];
   const reduced = () =>
     window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -31,7 +31,25 @@
   function playSound(style) {
     const ctx = audioContext();
     if (!ctx) return;
-    const t = ctx.currentTime;
+    const now = ctx.currentTime;
+    // The drop lands after the three beat hits in the edit style.
+    const t = now + (style === "edit" ? 1.09 : 0);
+    if (style === "edit") {
+      // Three punchy hits on the beat, then the drop.
+      for (let i = 0; i < 3; i += 1) {
+        const hit = ctx.createOscillator();
+        const hitGain = ctx.createGain();
+        hit.type = "square";
+        hit.frequency.value = 220 * Math.pow(1.26, i);
+        const at = now + 0.56 + i * 0.36;
+        hitGain.gain.setValueAtTime(0.0001, at);
+        hitGain.gain.exponentialRampToValueAtTime(0.18, at + 0.01);
+        hitGain.gain.exponentialRampToValueAtTime(0.0001, at + 0.16);
+        hit.connect(hitGain).connect(ctx.destination);
+        hit.start(at);
+        hit.stop(at + 0.2);
+      }
+    }
     const master = ctx.createGain();
     master.gain.value = 0.55;
     master.connect(ctx.destination);
@@ -70,6 +88,27 @@
     riser.connect(riserGain).connect(master);
     riser.start(t);
     riser.stop(t + 0.6);
+  }
+
+  // A custom track dropped at public/sounds/checkmate.mp3 plays instead of the
+  // built-in synth when the "Custom file" option is chosen.
+  let customAudioPromise = null;
+  function loadCustomAudio() {
+    customAudioPromise = customAudioPromise || fetch("/sounds/checkmate.mp3", { method: "HEAD" })
+      .then((response) => (response.ok && /audio|mpeg|octet/i.test(response.headers.get("content-type") || "")
+        ? new Audio("/sounds/checkmate.mp3") : null))
+      .catch(() => null);
+    return customAudioPromise;
+  }
+
+  function playMateSound(style, custom) {
+    if (!custom) return playSound(style);
+    loadCustomAudio().then((audioEl) => {
+      if (!audioEl) { playSound(style); return; }
+      audioEl.currentTime = 0;
+      audioEl.volume = 0.9;
+      audioEl.play().catch(() => playSound(style));
+    });
   }
 
   function el(tag, className, parent) {
@@ -132,10 +171,10 @@
       [{ transform: "translate(0,0)" }, { transform: "translate(-2px,1px)" },
        { transform: "translate(2px,-1px)" }, { transform: "translate(-3px,2px)" },
        { transform: "translate(3px,-2px)" }, { transform: "translate(0,0) scale(1.08)" }],
-      { duration: 560, easing: "linear", fill: "forwards" },
+      { duration: ctx.windup ?? 560, easing: "linear", fill: "forwards" },
     );
     const crack = placed(kingRect, "mate-crack", layer);
-    crack.animate([{ opacity: 0 }, { opacity: 0 }, { opacity: 1 }], { duration: 560, fill: "forwards" });
+    crack.animate([{ opacity: 0 }, { opacity: 0 }, { opacity: 1 }], { duration: ctx.windup ?? 560, fill: "forwards" });
     return new Promise((resolve) => {
       window.setTimeout(() => {
         king.remove();
@@ -169,7 +208,37 @@
           }
         }
         resolve();
-      }, 560);
+      }, ctx.windup ?? 560);
+    });
+  }
+
+  // "Edit" finisher: freeze, three beat-synced zoom punches with colour flashes,
+  // then the king shatters on the drop. BPM is set by EDIT_BEAT_MS.
+  const EDIT_BEAT_MS = 360;
+  function edit(ctx) {
+    const { layer, boardFrame } = ctx;
+    const colors = ["#ffffff", "#ff2a4d", "#1de9ff"];
+    for (let i = 0; i < 3; i += 1) {
+      window.setTimeout(() => {
+        flash(layer, colors[i], 220);
+        boardFrame.animate(
+          [{ transform: "scale(1.45)" }, { transform: `scale(${1.62 + i * 0.1})` }, { transform: "scale(1.45)" }],
+          { duration: EDIT_BEAT_MS - 40, easing: "cubic-bezier(.2,.9,.3,1)" },
+        );
+        shake(boardFrame, 6 + i * 4, 200);
+        const ring = placed(ctx.kingRect, "mate-ring", layer);
+        ring.animate(
+          [{ transform: "scale(.6)", opacity: 0.9 }, { transform: "scale(3.2)", opacity: 0 }],
+          { duration: 420, easing: "ease-out", fill: "forwards" },
+        );
+      }, 560 + i * EDIT_BEAT_MS);
+    }
+    const dropAt = 560 + 3 * EDIT_BEAT_MS;
+    return new Promise((resolve) => {
+      window.setTimeout(() => {
+        ctx.windup = 220;
+        shatter(ctx).then(resolve);
+      }, dropAt - 220);
     });
   }
 
@@ -240,12 +309,12 @@
     });
   }
 
-  const RUNNERS = { shatter, fall, glitch };
+  const RUNNERS = { edit, shatter, fall, glitch };
 
   // options: {style, sound, winner, kingSquareEl, moverSquareEl, boardFrame}
   // Resolves when the finisher is done so the caller can show the result.
   function play(options) {
-    const style = STYLES.includes(options.style) ? options.style : "shatter";
+    const style = STYLES.includes(options.style) ? options.style : "edit";
     const kingPiece = options.kingSquareEl?.querySelector(".piece");
     if (reduced() || !kingPiece || !document.body.animate) return Promise.resolve();
 
@@ -266,7 +335,7 @@
 
     // Hide the real king while its copy performs.
     kingPiece.style.visibility = "hidden";
-    if (options.sound) playSound(style);
+    if (options.sound) playMateSound(style, options.customSound);
 
     const col = options.kingCol ?? 4;
     const ctx = { layer, kingRect, kingEl: kingPiece, boardFrame: options.boardFrame, kingCol: col };
