@@ -28,6 +28,7 @@ const defaultBoardSettings = {
   autoflip: true,
   sound: true,
   animations: true,
+  mateEffect: "shatter",
 };
 function loadBoardSettings() {
   try {
@@ -65,6 +66,7 @@ const state = {
   botThinking: false,
   startedAt: Date.now(),
   modalShown: false,
+  mateFxActive: false,
   reviewPly: null,
   reviewTimer: null,
   reviewPlaying: false,
@@ -249,22 +251,31 @@ const BOT_SKILL_LEVELS = { 200: 0, 400: 1, 1000: 2, 1200: 4, 1600: 5, 1800: 6 };
 
 async function analyzeLastMove(beforeFen, next, ply) {
   const bestBefore = await stockfishScore(beforeFen);
-  const afterScore = await stockfishScore(next.fen);
+  // A move that ends the game has no engine score afterwards: mate is the best
+  // possible result, any other ending (stalemate, draw) is worth 0.
+  const matedOpponent = next.over && /checkmate/i.test(next.result || "");
+  const afterScore = next.over
+    ? { value: matedOpponent ? -10000 : 0, mate: matedOpponent ? -0 : null }
+    : await stockfishScore(next.fen);
   let bestMove = null;
   try {
     bestMove = await stockfishBestMove(beforeFen, 1600, 20, 180);
   } catch (error) {
     showToast(`Stockfish could not find a recommended move: ${error.message}`);
   }
-  const missedWin = bestBefore.mate !== null && bestBefore.mate > 0 &&
+  const missedWin = !matedOpponent && bestBefore.mate !== null && bestBefore.mate > 0 &&
     !(afterScore.mate !== null && afterScore.mate < 0);
   const centipawnLoss = missedWin
     ? 3000
-    : Math.max(0, Math.min(3000, Math.round(bestBefore.value + afterScore.value)));
-  const whiteEvaluation = Math.max(
-    -10000,
-    Math.min(10000, Math.round(next.turn === "w" ? afterScore.value : -afterScore.value)),
-  );
+    : matedOpponent
+      ? 0
+      : Math.max(0, Math.min(3000, Math.round(bestBefore.value + afterScore.value)));
+  const whiteEvaluation = next.over
+    ? (matedOpponent ? (/^white/i.test(next.result) ? 10000 : -10000) : 0)
+    : Math.max(
+      -10000,
+      Math.min(10000, Math.round(next.turn === "w" ? afterScore.value : -afterScore.value)),
+    );
   const analyzed = await api(roomApiPath("/analysis"), {
     method: "POST",
     body: JSON.stringify({
@@ -557,6 +568,10 @@ function showToast(message) {
 }
 
 function showGradePopup(move) {
+  if (state.mateFxActive) {
+    window.setTimeout(() => showGradePopup(move), 600);
+    return;
+  }
   document.querySelector(".move-grade-popup")?.remove();
   clearTimeout(state.gradePopupTimer);
   const popup = document.createElement("div");
@@ -1108,6 +1123,107 @@ function reviewExplanation(ply) {
   return explanation;
 }
 
+const BAD_GRADES = new Set(["Mistake", "Blunder", "Grave error", "Missed win"]);
+const SUMMARY_GRADES = [
+  "Brilliant", "Great", "Best", "Excellent", "Good",
+  "Inaccuracy", "Mistake", "Blunder", "Grave error", "Missed win",
+];
+
+function summaryNode(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function moveLabel(index) {
+  const move = state.game.history[index];
+  return `${Math.floor(index / 2) + 1}${index % 2 ? "…" : "."} ${move.san}`;
+}
+
+function renderReviewSummary() {
+  const host = document.querySelector("#review-summary");
+  host.replaceChildren();
+  const moves = state.game.history;
+  const graded = moves.filter((move) => move.grade);
+  if (!graded.length) {
+    host.append(summaryNode("p", "review-intro", "Stockfish is still grading the game…"));
+    return;
+  }
+  const accuracies = ["w", "b"].map((color) => accuracy(moves.filter((m) => m.color === color)));
+  const heads = summaryNode("div", "review-accuracy");
+  for (const [index, color] of ["w", "b"].entries()) {
+    const box = summaryNode("div", `review-accuracy-box ${color === "w" ? "white" : "black"}`);
+    box.append(
+      summaryNode("small", "", color === "w" ? "WHITE" : "BLACK"),
+      summaryNode("strong", "", accuracies[index] === "—" ? "—" : `${accuracies[index]}%`),
+      summaryNode("small", "", "accuracy"),
+    );
+    heads.append(box);
+  }
+  host.append(heads);
+
+  // Move quality graph: one bar per ply, height = how much the move lost.
+  const graph = summaryNode("div", "review-graph");
+  graph.setAttribute("role", "img");
+  graph.setAttribute("aria-label", "Move quality by ply. Taller bars lost more.");
+  moves.forEach((move, index) => {
+    const bar = summaryNode("button", `review-bar ${move.color === "w" ? "white" : "black"}`);
+    bar.type = "button";
+    const loss = Number.isFinite(move.centipawnLoss) ? Math.min(move.centipawnLoss, 400) : 0;
+    bar.style.setProperty("--h", `${Math.max(6, (loss / 400) * 100)}%`);
+    bar.style.setProperty("--c", gradeColors[move.grade] || "#9aa0a8");
+    bar.title = `${moveLabel(index)} · ${move.grade || "analyzing"}`;
+    bar.addEventListener("click", () => openGameReview(index + 1));
+    if (state.reviewPly === index + 1) bar.classList.add("current");
+    graph.append(bar);
+  });
+  host.append(graph);
+
+  const table = summaryNode("div", "review-counts");
+  for (const grade of SUMMARY_GRADES) {
+    const white = moves.filter((m) => m.color === "w" && m.grade === grade).length;
+    const black = moves.filter((m) => m.color === "b" && m.grade === grade).length;
+    if (!white && !black) continue;
+    const row = summaryNode("div", "review-count-row");
+    row.style.setProperty("--c", gradeColors[grade]);
+    const name = summaryNode("span", "review-count-name");
+    name.append(gradeIcon(grade, "grade-icon"), document.createTextNode(` ${grade}`));
+    row.append(summaryNode("b", "", String(white)), name, summaryNode("b", "", String(black)));
+    table.append(row);
+  }
+  host.append(table);
+
+  const key = [];
+  moves.forEach((move, index) => { if (BAD_GRADES.has(move.grade)) key.push(index); });
+  if (key.length) {
+    host.append(summaryNode("h3", "review-key-title", "Key moments"));
+    const list = summaryNode("div", "review-key-moments");
+    for (const index of key.slice(0, 8)) {
+      const move = moves[index];
+      const chip = summaryNode("button", "review-key-chip", `${moveLabel(index)} · ${move.grade}`);
+      chip.type = "button";
+      chip.style.setProperty("--c", gradeColors[move.grade]);
+      chip.addEventListener("click", () => openGameReview(index + 1));
+      list.append(chip);
+    }
+    host.append(list);
+  }
+}
+
+function jumpToMistake(direction) {
+  const moves = state.game.history;
+  let index = state.reviewPly - 1 + direction;
+  while (index >= 0 && index < moves.length) {
+    if (BAD_GRADES.has(moves[index].grade)) {
+      openGameReview(index + 1);
+      return;
+    }
+    index += direction;
+  }
+  showToast(direction > 0 ? "No more mistakes ahead." : "No earlier mistakes.");
+}
+
 function renderGameReview() {
   const available = state.game.over && !state.isSpectator &&
     !state.isSkinPreview &&
@@ -1120,6 +1236,7 @@ function renderGameReview() {
     available && state.reviewPly !== null,
   );
   if (!available) return;
+  renderReviewSummary();
   const reviewing = state.reviewPly !== null;
   document.querySelector("#start-game-review").classList.toggle("hidden", reviewing);
   document.querySelector("#review-controls").classList.toggle("hidden", !reviewing);
@@ -1132,6 +1249,10 @@ function renderGameReview() {
     `MOVE ${state.reviewPly} OF ${total}`;
   document.querySelector("#review-explanation").textContent =
     reviewExplanation(state.reviewPly);
+  document.querySelector("#review-replay-mate").classList.toggle(
+    "hidden",
+    !(state.reviewPly === total && /checkmate/i.test(state.game.result || "") && mateEffectEnabled()),
+  );
   document.querySelector("#review-previous").disabled = state.reviewPly <= 1;
   document.querySelector("#review-next").disabled = state.reviewPly === total;
   document.querySelector("#review-play").disabled = total === 0;
@@ -1706,7 +1827,7 @@ function render() {
   document.querySelector("#decline-rematch").textContent =
     isRematchRequester ? "Cancel request" : "Decline";
   if (!state.isSpectator && !state.isSkinPreview &&
-      state.game.over && !state.modalShown) {
+      state.game.over && !state.modalShown && !state.mateFxActive) {
     state.modalShown = true;
     openEloModal(state.game.result);
   }
@@ -1755,6 +1876,10 @@ async function updateGame(next, animate = false) {
     : null;
   state.isSkinPreview = Boolean(next.isSkinPreview) && !state.isSpectator;
   if (!state.isSkinPreview) state.trySkin = null;
+  const playMate = Boolean(state.game) && !previousGameOver && next.over &&
+    next.history.length > previousPly && !state.isSkinPreview &&
+    /checkmate/i.test(next.result || "") && mateEffectEnabled();
+  if (playMate) state.mateFxActive = true;
   state.game = next;
   state.requiresAcceptance = Boolean(next.requiresAcceptance);
   state.clockSyncAt = Date.now();
@@ -1775,6 +1900,15 @@ async function updateGame(next, animate = false) {
       next.lastMove.color !== next.playerSide && state.reviewPly === null) {
     slidePiece(next.lastMove.from, next.lastMove.to);
   }
+  if (playMate) {
+    // Let the board settle for a beat, then play the finisher before the result modal.
+    window.setTimeout(() => {
+      void playCheckmateEffect().finally(() => {
+        state.mateFxActive = false;
+        render();
+      });
+    }, 350);
+  }
   botReactToUpdate(previousHistory, previousGameOver, next);
   if (!previousGameOver && next.over && next.coinsEarned > 0) {
     showToast(`You earned ${next.coinsEarned} coins!`);
@@ -1789,6 +1923,36 @@ async function updateGame(next, animate = false) {
     void sendMove(premove.from, premove.to, premove.promotion, true);
   }
   void playBotMove();
+}
+
+function mateEffectEnabled() {
+  return Boolean(window.ChessMate) && state.boardSettings.mateEffect !== "off" &&
+    state.boardSettings.animations;
+}
+
+function playCheckmateEffect() {
+  const result = state.game?.result || "";
+  const winnerWhite = /^white/i.test(result);
+  const kingCode = `${winnerWhite ? "b" : "w"}k`;
+  let kingName = null;
+  for (let row = 0; row < 8 && !kingName; row += 1) {
+    for (let col = 0; col < 8; col += 1) {
+      if (state.game.board[row][col] === kingCode) {
+        kingName = squareName(row, col);
+        break;
+      }
+    }
+  }
+  const kingSquareEl = kingName && squares.get(kingName);
+  if (!kingSquareEl) return Promise.resolve();
+  return window.ChessMate.play({
+    style: state.boardSettings.mateEffect,
+    sound: state.boardSettings.sound,
+    winner: winnerWhite ? "White" : "Black",
+    kingSquareEl,
+    kingCol: "abcdefgh".indexOf(kingName[0]),
+    boardFrame: document.querySelector(".board-frame"),
+  }).catch(() => {});
 }
 
 function slidePiece(from, to) {
@@ -2144,6 +2308,19 @@ document.querySelector("#review-previous").addEventListener("click", () => {
 document.querySelector("#review-next").addEventListener("click", () => {
   if (state.reviewPly < state.game.history.length) openGameReview(state.reviewPly + 1);
 });
+document.querySelector("#review-prev-mistake").addEventListener("click", () => jumpToMistake(-1));
+document.querySelector("#review-next-mistake").addEventListener("click", () => jumpToMistake(1));
+document.querySelector("#review-replay-mate").addEventListener("click", () => {
+  void playCheckmateEffect();
+});
+document.addEventListener("keydown", (event) => {
+  if (state.reviewPly === null || event.target.closest?.("input, textarea, select")) return;
+  if (event.key === "ArrowLeft" && state.reviewPly > 1) openGameReview(state.reviewPly - 1);
+  else if (event.key === "ArrowRight" && state.reviewPly < state.game.history.length) {
+    openGameReview(state.reviewPly + 1);
+  } else return;
+  event.preventDefault();
+});
 document.querySelector("#review-play").addEventListener("click", () => {
   if (state.reviewPlaying) {
     stopReviewPlayback();
@@ -2208,6 +2385,7 @@ function openBoardSettings() {
   document.querySelector("#setting-autoflip").checked = state.boardSettings.autoflip;
   document.querySelector("#setting-sound").checked = state.boardSettings.sound;
   document.querySelector("#setting-animations").checked = state.boardSettings.animations;
+  document.querySelector("#setting-mate").value = state.boardSettings.mateEffect;
   const premove = document.querySelector(
     `input[name="premove-mode"][value="${state.boardSettings.premoves}"]`,
   );
@@ -2233,6 +2411,7 @@ document.querySelector("#save-settings").addEventListener("click", () => {
     autoflip: document.querySelector("#setting-autoflip").checked,
     sound: document.querySelector("#setting-sound").checked,
     animations: document.querySelector("#setting-animations").checked,
+    mateEffect: document.querySelector("#setting-mate").value,
   };
   localStorage.setItem("chessBoardSettings", JSON.stringify(state.boardSettings));
   applyBoardSettings();

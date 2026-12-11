@@ -701,3 +701,49 @@ body.dark-mode .forfeit-button, body.dark-mode .close-room-button { border-color
 
 .brand-mark.brand-icon { padding: 0; overflow: hidden; border: 0 !important; background: transparent !important; box-shadow: 0 3px 8px #30323733; }
 .brand-mark.brand-icon img { display: block; width: 100%; height: 100%; }
+
+/* ---- Checkmate finisher (mate.js) ---- */
+.mate-layer { position: fixed; inset: 0; z-index: 90; pointer-events: none; overflow: hidden; }
+.mate-vignette { position: absolute; inset: 0; background: radial-gradient(circle at 50% 45%, #0000 0%, #000a 70%, #000e 100%); opacity: 0; }
+.mate-flash { position: absolute; inset: 0; }
+.mate-piece { position: fixed; container-type: inline-size; display: grid; place-items: center; will-change: transform; }
+.mate-piece .piece { transition: none; transform: none !important; filter: drop-shadow(0 6px 10px #0008); }
+.mate-ghost-red { mix-blend-mode: screen; filter: drop-shadow(-5px 0 0 #ff2a4d); opacity: .85; }
+.mate-ghost-cyan { mix-blend-mode: screen; filter: drop-shadow(5px 0 0 #1de9ff); opacity: .85; }
+.mate-crack { position: fixed; background:
+  linear-gradient(115deg, #0000 46%, #fff 47%, #fff 49%, #0000 50%),
+  linear-gradient(65deg, #0000 40%, #fff 41%, #fff 42.5%, #0000 44%),
+  linear-gradient(175deg, #0000 48%, #fff 49%, #fff 50%, #0000 51%);
+  mix-blend-mode: overlay; opacity: 0; }
+.mate-dust { position: fixed; border-radius: 50%; background: radial-gradient(circle, #e9e1d0cc, #e9e1d000 70%); }
+.mate-scanlines { position: absolute; inset: 0; background: repeating-linear-gradient(0deg, #0000 0 3px, #00000044 3px 4px); mix-blend-mode: multiply; }
+.mate-banner { position: absolute; left: 0; right: 0; top: 38%; display: grid; justify-items: center; gap: 6px; text-align: center; transform-origin: 50% 50%; }
+.mate-word { font: 900 clamp(34px, 11vw, 120px)/1 "Segoe UI", system-ui, sans-serif; letter-spacing: .06em; color: #fff; text-shadow: 0 4px 0 #a6503d, 0 0 38px #000b; }
+.mate-sub { font: 700 clamp(14px, 3.6vw, 28px)/1 "Segoe UI", system-ui, sans-serif; letter-spacing: .5em; text-transform: uppercase; color: #f0d9a8; text-shadow: 0 2px 8px #000c; padding-left: .5em; }
+.mate-banner-glitch .mate-word { position: relative; text-shadow: 4px 0 0 #ff2a4d, -4px 0 0 #1de9ff; animation: mateGlitchText .35s steps(2) infinite; }
+@keyframes mateGlitchText { 0% { transform: translate(0,0); } 25% { transform: translate(-6px,2px) skewX(-6deg); } 50% { transform: translate(5px,-2px); } 75% { transform: translate(-3px,1px) skewX(5deg); } 100% { transform: translate(0,0); } }
+.mate-banner-fall .mate-word { color: #f4efe4; text-shadow: 0 4px 0 #3b3d43, 0 0 30px #000b; }
+.review-mate-button.hidden { display: none; }
+
+/* ---- Game review summary ---- */
+.review-summary { display: grid; gap: 10px; }
+.review-summary:empty { display: none; }
+.review-accuracy { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.review-accuracy-box { display: grid; justify-items: center; gap: 1px; padding: 8px 6px; border: 1px solid var(--panel-edge); border-radius: 4px; background: #ffffff55; }
+.review-accuracy-box strong { font-size: 24px; line-height: 1.1; }
+.review-accuracy-box small { font-size: 9px; letter-spacing: .12em; opacity: .7; }
+.review-graph { display: flex; align-items: flex-end; gap: 1px; height: 64px; padding: 4px; border: 1px solid var(--panel-edge); border-radius: 4px; background: #ffffff40; }
+.review-bar { flex: 1 1 0; min-width: 2px; height: var(--h); padding: 0; border: 0; border-radius: 1px 1px 0 0; background: var(--c); opacity: .85; cursor: pointer; }
+.review-bar.black { opacity: .6; }
+.review-bar:hover, .review-bar.current { opacity: 1; outline: 2px solid #25272a; outline-offset: 1px; }
+.review-counts { display: grid; gap: 2px; }
+.review-count-row { display: grid; grid-template-columns: 28px 1fr 28px; align-items: center; gap: 6px; font-size: 12px; }
+.review-count-row b { text-align: center; }
+.review-count-name { color: var(--c); font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 4px; }
+.review-key-title { margin: 2px 0 0; font-size: 11px; }
+.review-key-moments { display: flex; flex-wrap: wrap; gap: 5px; }
+.review-key-chip { padding: 4px 8px; border: 1px solid var(--c); border-radius: 999px; background: transparent; color: var(--c); font: 700 11px/1.2 inherit; cursor: pointer; }
+.review-key-chip:hover { background: var(--c); color: #fff; }
+.review-jumps .action-button { font-size: 10px; }
+.dark-mode .review-accuracy-box, .dark-mode .review-graph { background: #ffffff0d; }
+.dark-mode .review-bar:hover, .dark-mode .review-bar.current { outline-color: #f2e7d4; }
