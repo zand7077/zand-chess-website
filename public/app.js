@@ -28,7 +28,8 @@ const defaultBoardSettings = {
   autoflip: true,
   sound: true,
   animations: true,
-  mateEffect: "shatter",
+  mateEffect: "edit",
+  mateSound: "built-in",
 };
 function loadBoardSettings() {
   try {
@@ -571,6 +572,18 @@ function showGradePopup(move) {
   if (state.mateFxActive) {
     window.setTimeout(() => showGradePopup(move), 600);
     return;
+  }
+  if (move.grade === "Brilliant" && mateEffectEnabled() && state.reviewPly === null) {
+    const target = squares.get(move.to);
+    if (target?.querySelector(".piece")?.dataset.piece) {
+      void window.ChessMate.brilliant({
+        sound: state.boardSettings.sound,
+        squareEl: target,
+        boardFrame: document.querySelector(".board-frame"),
+        san: move.san,
+      }).catch(() => {});
+      return;
+    }
   }
   document.querySelector(".move-grade-popup")?.remove();
   clearTimeout(state.gradePopupTimer);
@@ -1948,6 +1961,7 @@ function playCheckmateEffect() {
   return window.ChessMate.play({
     style: state.boardSettings.mateEffect,
     sound: state.boardSettings.sound,
+    customSound: state.boardSettings.mateSound === "custom",
     winner: winnerWhite ? "White" : "Black",
     kingSquareEl,
     kingCol: "abcdefgh".indexOf(kingName[0]),
@@ -2386,6 +2400,7 @@ function openBoardSettings() {
   document.querySelector("#setting-sound").checked = state.boardSettings.sound;
   document.querySelector("#setting-animations").checked = state.boardSettings.animations;
   document.querySelector("#setting-mate").value = state.boardSettings.mateEffect;
+  document.querySelector("#setting-mate-sound").value = state.boardSettings.mateSound;
   const premove = document.querySelector(
     `input[name="premove-mode"][value="${state.boardSettings.premoves}"]`,
   );
@@ -2412,6 +2427,7 @@ document.querySelector("#save-settings").addEventListener("click", () => {
     sound: document.querySelector("#setting-sound").checked,
     animations: document.querySelector("#setting-animations").checked,
     mateEffect: document.querySelector("#setting-mate").value,
+    mateSound: document.querySelector("#setting-mate-sound").value,
   };
   localStorage.setItem("chessBoardSettings", JSON.stringify(state.boardSettings));
   applyBoardSettings();

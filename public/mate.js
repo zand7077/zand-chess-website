@@ -3,7 +3,7 @@
 // "glitch" (RGB-split glitch-out). Everything is drawn in a temporary overlay,
 // so the real board is never modified.
 (function () {
-  const STYLES = ["shatter", "fall", "glitch"];
+  const STYLES = ["edit", "shatter", "fall", "glitch"];
   const reduced = () =>
     window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -31,7 +31,25 @@
   function playSound(style) {
     const ctx = audioContext();
     if (!ctx) return;
-    const t = ctx.currentTime;
+    const now = ctx.currentTime;
+    // The drop lands after the three beat hits in the edit style.
+    const t = now + (style === "edit" ? 1.09 : 0);
+    if (style === "edit") {
+      // Three punchy hits on the beat, then the drop.
+      for (let i = 0; i < 3; i += 1) {
+        const hit = ctx.createOscillator();
+        const hitGain = ctx.createGain();
+        hit.type = "square";
+        hit.frequency.value = 220 * Math.pow(1.26, i);
+        const at = now + 0.56 + i * 0.36;
+        hitGain.gain.setValueAtTime(0.0001, at);
+        hitGain.gain.exponentialRampToValueAtTime(0.18, at + 0.01);
+        hitGain.gain.exponentialRampToValueAtTime(0.0001, at + 0.16);
+        hit.connect(hitGain).connect(ctx.destination);
+        hit.start(at);
+        hit.stop(at + 0.2);
+      }
+    }
     const master = ctx.createGain();
     master.gain.value = 0.55;
     master.connect(ctx.destination);
@@ -72,6 +90,27 @@
     riser.stop(t + 0.6);
   }
 
+  // A custom track dropped at public/sounds/checkmate.mp3 plays instead of the
+  // built-in synth when the "Custom file" option is chosen.
+  let customAudioPromise = null;
+  function loadCustomAudio() {
+    customAudioPromise = customAudioPromise || fetch("/sounds/checkmate.mp3", { method: "HEAD" })
+      .then((response) => (response.ok && /audio|mpeg|octet/i.test(response.headers.get("content-type") || "")
+        ? new Audio("/sounds/checkmate.mp3") : null))
+      .catch(() => null);
+    return customAudioPromise;
+  }
+
+  function playMateSound(style, custom) {
+    if (!custom) return playSound(style);
+    loadCustomAudio().then((audioEl) => {
+      if (!audioEl) { playSound(style); return; }
+      audioEl.currentTime = 0;
+      audioEl.volume = 0.9;
+      audioEl.play().catch(() => playSound(style));
+    });
+  }
+
   function el(tag, className, parent) {
     const node = document.createElement(tag);
     if (className) node.className = className;
@@ -90,7 +129,9 @@
 
   function cloneOf(pieceEl, rect, parent, className = "mate-piece") {
     const box = placed(rect, className, parent);
-    box.append(pieceEl.cloneNode(true));
+    const copy = pieceEl.cloneNode(true);
+    copy.style.visibility = "visible"; // the original is hidden while its copy performs
+    box.append(copy);
     return box;
   }
 
@@ -132,10 +173,10 @@
       [{ transform: "translate(0,0)" }, { transform: "translate(-2px,1px)" },
        { transform: "translate(2px,-1px)" }, { transform: "translate(-3px,2px)" },
        { transform: "translate(3px,-2px)" }, { transform: "translate(0,0) scale(1.08)" }],
-      { duration: 560, easing: "linear", fill: "forwards" },
+      { duration: ctx.windup ?? 560, easing: "linear", fill: "forwards" },
     );
     const crack = placed(kingRect, "mate-crack", layer);
-    crack.animate([{ opacity: 0 }, { opacity: 0 }, { opacity: 1 }], { duration: 560, fill: "forwards" });
+    crack.animate([{ opacity: 0 }, { opacity: 0 }, { opacity: 1 }], { duration: ctx.windup ?? 560, fill: "forwards" });
     return new Promise((resolve) => {
       window.setTimeout(() => {
         king.remove();
@@ -169,7 +210,39 @@
           }
         }
         resolve();
-      }, 560);
+      }, ctx.windup ?? 560);
+    });
+  }
+
+  // "Edit" finisher: freeze, three beat-synced zoom punches with colour flashes,
+  // then the king shatters on the drop. BPM is set by EDIT_BEAT_MS.
+  const EDIT_BEAT_MS = 360;
+  function edit(ctx) {
+    const { layer, boardFrame } = ctx;
+    const colors = ["#ffffff", "#ff2a4d", "#1de9ff"];
+    const hold = cloneOf(ctx.kingEl, ctx.kingRect, layer); // keeps the king on screen during the punches
+    for (let i = 0; i < 3; i += 1) {
+      window.setTimeout(() => {
+        flash(layer, colors[i], 220);
+        boardFrame.animate(
+          [{ transform: "scale(1.45)" }, { transform: `scale(${1.62 + i * 0.1})` }, { transform: "scale(1.45)" }],
+          { duration: EDIT_BEAT_MS - 40, easing: "cubic-bezier(.2,.9,.3,1)" },
+        );
+        shake(boardFrame, 6 + i * 4, 200);
+        const ring = placed(ctx.kingRect, "mate-ring", layer);
+        ring.animate(
+          [{ transform: "scale(.6)", opacity: 0.9 }, { transform: "scale(3.2)", opacity: 0 }],
+          { duration: 420, easing: "ease-out", fill: "forwards" },
+        );
+      }, 560 + i * EDIT_BEAT_MS);
+    }
+    const dropAt = 560 + 3 * EDIT_BEAT_MS;
+    return new Promise((resolve) => {
+      window.setTimeout(() => {
+        ctx.windup = 220;
+        hold.remove();
+        shatter(ctx).then(resolve);
+      }, dropAt - 220);
     });
   }
 
@@ -240,12 +313,12 @@
     });
   }
 
-  const RUNNERS = { shatter, fall, glitch };
+  const RUNNERS = { edit, shatter, fall, glitch };
 
   // options: {style, sound, winner, kingSquareEl, moverSquareEl, boardFrame}
   // Resolves when the finisher is done so the caller can show the result.
   function play(options) {
-    const style = STYLES.includes(options.style) ? options.style : "shatter";
+    const style = STYLES.includes(options.style) ? options.style : "edit";
     const kingPiece = options.kingSquareEl?.querySelector(".piece");
     if (reduced() || !kingPiece || !document.body.animate) return Promise.resolve();
 
@@ -266,7 +339,7 @@
 
     // Hide the real king while its copy performs.
     kingPiece.style.visibility = "hidden";
-    if (options.sound) playSound(style);
+    if (options.sound) playMateSound(style, options.customSound);
 
     const col = options.kingCol ?? 4;
     const ctx = { layer, kingRect, kingEl: kingPiece, boardFrame: options.boardFrame, kingCol: col };
@@ -296,5 +369,119 @@
     }));
   }
 
-  window.ChessMate = { play, STYLES };
+  // Brilliant-move moment: spotlight the sacrificed piece, push in, sparkle burst,
+  // "!!" slam. options: {sound, squareEl, boardFrame, label, san}
+  function brilliantSound() {
+    const ctx = audioContext();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const master = ctx.createGain();
+    master.gain.value = 0.35;
+    master.connect(ctx.destination);
+    // Rising shimmer arpeggio into a bright chime.
+    [523.25, 659.25, 783.99, 987.77, 1318.5].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.value = freq;
+      const at = t + i * 0.085;
+      gain.gain.setValueAtTime(0.0001, at);
+      gain.gain.exponentialRampToValueAtTime(0.7, at + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, at + (i === 4 ? 1.3 : 0.28));
+      osc.connect(gain).connect(master);
+      osc.start(at);
+      osc.stop(at + 1.4);
+    });
+    const sub = ctx.createOscillator();
+    const subGain = ctx.createGain();
+    sub.type = "sine";
+    sub.frequency.setValueAtTime(110, t + 0.4);
+    sub.frequency.exponentialRampToValueAtTime(45, t + 1.0);
+    subGain.gain.setValueAtTime(0.0001, t + 0.4);
+    subGain.gain.exponentialRampToValueAtTime(0.9, t + 0.43);
+    subGain.gain.exponentialRampToValueAtTime(0.0001, t + 1.1);
+    sub.connect(subGain).connect(master);
+    sub.start(t + 0.4);
+    sub.stop(t + 1.2);
+  }
+
+  function brilliant(options) {
+    const pieceEl = options.squareEl?.querySelector(".piece");
+    if (reduced() || !pieceEl || !document.body.animate) return Promise.resolve();
+    const rect = options.squareEl.getBoundingClientRect();
+    const frameRect = options.boardFrame.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const layer = el("div", "mate-layer mate-brilliant", document.body);
+    const dim = el("div", "mate-vignette", layer);
+    dim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, fill: "forwards" });
+    const spot = el("div", "brilliant-spot", layer);
+    spot.style.left = `${cx}px`;
+    spot.style.top = `${cy}px`;
+    spot.animate(
+      [{ transform: "translate(-50%,-50%) scale(.2)", opacity: 0 },
+       { transform: "translate(-50%,-50%) scale(1)", opacity: 1, offset: 0.25 },
+       { transform: "translate(-50%,-50%) scale(1.1)", opacity: 1, offset: 0.8 },
+       { transform: "translate(-50%,-50%) scale(1.3)", opacity: 0 }],
+      { duration: 1900, easing: "ease-out", fill: "forwards" },
+    );
+    options.boardFrame.style.transformOrigin = `${cx - frameRect.left}px ${cy - frameRect.top}px`;
+    const zoomIn = options.boardFrame.animate(
+      [{ transform: "scale(1)" }, { transform: "scale(1.35)" }],
+      { duration: 420, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" },
+    );
+    pieceEl.style.visibility = "hidden";
+    const hero = cloneOf(pieceEl, rect, layer, "mate-piece brilliant-hero");
+    hero.animate(
+      [{ transform: "scale(1)" }, { transform: "scale(1.35) translateY(-6%)", offset: 0.3 },
+       { transform: "scale(1.2) translateY(-3%)", offset: 0.6 }, { transform: "scale(1)" }],
+      { duration: 1700, easing: "ease-out" },
+    );
+    if (options.sound) brilliantSound();
+    window.setTimeout(() => {
+      flash(layer, "#bff6ff", 240);
+      shake(options.boardFrame, 7, 320);
+      for (let i = 0; i < 18; i += 1) {
+        const star = el("div", "brilliant-star", layer);
+        const size = 8 + Math.random() * 14;
+        star.style.cssText += `width:${size}px;height:${size}px;left:${cx}px;top:${cy}px;`;
+        const angle = (i / 18) * Math.PI * 2 + Math.random() * 0.3;
+        const dist = 70 + Math.random() * 130;
+        star.animate(
+          [{ transform: "translate(-50%,-50%) scale(.2) rotate(0)", opacity: 1 },
+           { transform: `translate(calc(-50% + ${Math.cos(angle) * dist}px), calc(-50% + ${Math.sin(angle) * dist}px)) scale(1.2) rotate(180deg)`, opacity: 0 }],
+          { duration: 900 + Math.random() * 500, easing: "cubic-bezier(.1,.7,.3,1)", fill: "forwards" },
+        );
+      }
+      const wrap = el("div", "mate-banner brilliant-banner", layer);
+      wrap.style.top = `${Math.max(8, rect.top - rect.height * 2.2)}px`;
+      const word = el("div", "mate-word brilliant-word", wrap);
+      word.textContent = "!!";
+      const sub = el("div", "mate-sub", wrap);
+      sub.textContent = `Brilliant${options.san ? " · " + options.san : ""}`;
+      wrap.animate(
+        [{ opacity: 0, transform: "scale(3)" }, { opacity: 1, transform: "scale(1)", offset: 0.2 },
+         { opacity: 1, transform: "scale(1.04)", offset: 0.85 }, { opacity: 0, transform: "scale(1.1)" }],
+        { duration: 1500, easing: "cubic-bezier(.2,.9,.2,1)", fill: "forwards" },
+      );
+    }, 380);
+    return new Promise((resolve) => {
+      window.setTimeout(() => {
+        const zoomOut = options.boardFrame.animate(
+          [{ transform: "scale(1.35)" }, { transform: "scale(1)" }],
+          { duration: 400, easing: "ease-in-out", fill: "forwards" },
+        );
+        dim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: "forwards" });
+        zoomOut.finished.then(() => { zoomOut.cancel(); zoomIn.cancel(); }).catch(() => {});
+      }, 1700);
+      window.setTimeout(() => {
+        pieceEl.style.visibility = "";
+        layer.remove();
+        options.boardFrame.style.transformOrigin = "";
+        resolve();
+      }, 2150);
+    });
+  }
+
+  window.ChessMate = { play, brilliant, STYLES };
 })();
