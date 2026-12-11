@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 
 import chess
-from flask import Blueprint, Flask, current_app, g, jsonify, request, send_from_directory, session
+from flask import Blueprint, Flask, current_app, g, jsonify, redirect, request, send_from_directory, session
 from werkzeug.security import check_password_hash, generate_password_hash
 
 
@@ -1131,6 +1131,27 @@ def close_database(_error: BaseException | None) -> None:
 @bp.get("/")
 def lobby_page():
     return send_from_directory(ROOT / "public", "lobby.html")
+
+
+ANDROID_APK_NAME = "ChessLarp.apk"
+ANDROID_RELEASE_URL = (
+    "https://github.com/zand7077/zand-chess-website/releases/download/android-latest/ChessLarp.apk"
+)
+
+
+@bp.get("/download/android")
+def download_android():
+    """Serve the Android app from this server if present, else from GitHub."""
+    downloads = ROOT / "public" / "downloads"
+    if (downloads / ANDROID_APK_NAME).is_file():
+        return send_from_directory(
+            downloads,
+            ANDROID_APK_NAME,
+            as_attachment=True,
+            mimetype="application/vnd.android.package-archive",
+            max_age=300,
+        )
+    return redirect(os.environ.get("CHESS_ANDROID_APK_URL", ANDROID_RELEASE_URL), code=302)
 
 
 @bp.get("/play")

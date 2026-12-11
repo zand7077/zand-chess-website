@@ -1262,8 +1262,11 @@ document.querySelector("#account-switch").addEventListener("click", () => {
   document.querySelector("#password-input").autocomplete = isRegistering ? "new-password" : "current-password";
 });
 
-// The Android app has no "close browser" moment, so remember sign-ins there by default.
-if (/ChessLarpApp/.test(navigator.userAgent)) document.querySelector("#remember-input").checked = true;
+// Inside the Android app: remember sign-ins by default and hide the download card.
+if (/ChessLarpApp/.test(navigator.userAgent)) {
+  document.querySelector("#remember-input").checked = true;
+  document.querySelector("#app-download").hidden = true;
+}
 
 accountForm.addEventListener("submit", async (event) => {
   event.preventDefault();
