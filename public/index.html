@@ -85,12 +85,18 @@
         <section id="game-review-panel" class="game-review panel hidden">
           <div class="section-heading"><div><span class="eyebrow">STOCKFISH REVIEW</span><h2 id="review-move-title">Game review</h2></div></div>
           <p class="review-intro">Amber marks the played move, the green arrow shows an alternative, and red rings mark enemy pieces it attacks.</p>
+          <div id="review-summary" class="review-summary"></div>
           <button id="start-game-review" class="action-button secondary review-start" type="button">REVIEW GAME</button>
           <div id="review-controls" class="review-controls hidden">
             <div class="review-navigation">
               <button id="review-previous" class="action-button secondary" type="button" aria-label="Previous move">←</button>
               <span id="review-position" class="move-total">0 / 0 MOVES</span>
               <button id="review-next" class="action-button secondary" type="button" aria-label="Next move">→</button>
+            </div>
+            <div class="review-actions review-jumps">
+              <button id="review-prev-mistake" class="action-button secondary" type="button" title="Previous mistake">◀ Mistake</button>
+              <button id="review-next-mistake" class="action-button secondary" type="button" title="Next mistake">Mistake ▶</button>
+              <button id="review-replay-mate" class="action-button secondary hidden" type="button" title="Replay the checkmate">♚ Mate</button>
             </div>
             <div class="review-actions">
               <button id="review-play" class="action-button primary" type="button">Play</button>
@@ -215,6 +221,15 @@
           <input id="setting-sound" type="checkbox" checked>
         </label>
         <label class="setting-row">
+          <span><b>Checkmate effect</b><small>Finisher when a game ends in mate</small></span>
+          <select id="setting-mate">
+            <option value="shatter">Shatter</option>
+            <option value="fall">Topple</option>
+            <option value="glitch">Glitch</option>
+            <option value="off">Off</option>
+          </select>
+        </label>
+        <label class="setting-row">
           <span><b>Animations</b><small>Animate captures and move updates</small></span>
           <input id="setting-animations" type="checkbox" checked>
         </label>
@@ -235,6 +250,7 @@
     </div>
   </div>
   <script src="/bots.js?v=1" defer></script>
-  <script src="/app.js?v=bots-1" defer></script>
+  <script src="/mate.js?v=1" defer></script>
+  <script src="/app.js?v=mate-2" defer></script>
 </body>
 </html>

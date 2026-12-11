@@ -1,0 +1,300 @@
+// Checkmate finishers: a short cinematic when the game ends in mate.
+// Styles: "shatter" (king breaks into shards), "fall" (king topples over),
+// "glitch" (RGB-split glitch-out). Everything is drawn in a temporary overlay,
+// so the real board is never modified.
+(function () {
+  const STYLES = ["shatter", "fall", "glitch"];
+  const reduced = () =>
+    window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  let audio = null;
+  function audioContext() {
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      if (audio.state === "suspended") audio.resume();
+      return audio;
+    } catch (_error) {
+      return null;
+    }
+  }
+
+  function noise(ctx, seconds) {
+    const buffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * seconds), ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i += 1) data[i] = Math.random() * 2 - 1;
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    return source;
+  }
+
+  // Synthesised so no audio files are needed: a riser, a bass drop and a burst.
+  function playSound(style) {
+    const ctx = audioContext();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const master = ctx.createGain();
+    master.gain.value = 0.55;
+    master.connect(ctx.destination);
+
+    const boom = ctx.createOscillator();
+    const boomGain = ctx.createGain();
+    boom.type = "sine";
+    boom.frequency.setValueAtTime(130, t + 0.55);
+    boom.frequency.exponentialRampToValueAtTime(34, t + 1.4);
+    boomGain.gain.setValueAtTime(0.0001, t + 0.55);
+    boomGain.gain.exponentialRampToValueAtTime(1, t + 0.58);
+    boomGain.gain.exponentialRampToValueAtTime(0.0001, t + 1.6);
+    boom.connect(boomGain).connect(master);
+    boom.start(t + 0.55);
+    boom.stop(t + 1.7);
+
+    const burst = noise(ctx, 0.9);
+    const filter = ctx.createBiquadFilter();
+    const burstGain = ctx.createGain();
+    filter.type = style === "shatter" ? "highpass" : "lowpass";
+    filter.frequency.value = style === "shatter" ? 2500 : 900;
+    burstGain.gain.setValueAtTime(0.0001, t + 0.55);
+    burstGain.gain.exponentialRampToValueAtTime(style === "glitch" ? 0.5 : 0.8, t + 0.57);
+    burstGain.gain.exponentialRampToValueAtTime(0.0001, t + 1.2);
+    burst.connect(filter).connect(burstGain).connect(master);
+    burst.start(t + 0.55);
+
+    const riser = ctx.createOscillator();
+    const riserGain = ctx.createGain();
+    riser.type = "sawtooth";
+    riser.frequency.setValueAtTime(90, t);
+    riser.frequency.exponentialRampToValueAtTime(600, t + 0.55);
+    riserGain.gain.setValueAtTime(0.0001, t);
+    riserGain.gain.exponentialRampToValueAtTime(0.12, t + 0.5);
+    riserGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.56);
+    riser.connect(riserGain).connect(master);
+    riser.start(t);
+    riser.stop(t + 0.6);
+  }
+
+  function el(tag, className, parent) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (parent) parent.append(node);
+    return node;
+  }
+
+  function placed(rect, className, parent) {
+    const box = el("div", className, parent);
+    Object.assign(box.style, {
+      left: `${rect.left}px`, top: `${rect.top}px`,
+      width: `${rect.width}px`, height: `${rect.height}px`,
+    });
+    return box;
+  }
+
+  function cloneOf(pieceEl, rect, parent, className = "mate-piece") {
+    const box = placed(rect, className, parent);
+    box.append(pieceEl.cloneNode(true));
+    return box;
+  }
+
+  function banner(layer, winner, style) {
+    const wrap = el("div", `mate-banner mate-banner-${style}`, layer);
+    const word = el("div", "mate-word", wrap);
+    word.textContent = "CHECKMATE";
+    word.dataset.text = "CHECKMATE";
+    const sub = el("div", "mate-sub", wrap);
+    sub.textContent = `${winner} wins`;
+    return wrap;
+  }
+
+  function shake(target, strength, ms) {
+    if (!target.animate) return;
+    const frames = [];
+    for (let i = 0; i <= 12; i += 1) {
+      const decay = 1 - i / 12;
+      frames.push({
+        transform: i === 12 ? "translate(0,0)"
+          : `translate(${(Math.random() * 2 - 1) * strength * decay}px, ${(Math.random() * 2 - 1) * strength * decay}px)`,
+      });
+    }
+    target.animate(frames, { duration: ms, easing: "linear" });
+  }
+
+  function flash(layer, color, ms) {
+    const node = el("div", "mate-flash", layer);
+    node.style.background = color;
+    node.animate([{ opacity: 0.9 }, { opacity: 0 }], { duration: ms, easing: "ease-out", fill: "forwards" });
+  }
+
+  // ---- styles -------------------------------------------------------------
+
+  function shatter(ctx) {
+    const { layer, kingRect, kingEl, boardFrame } = ctx;
+    const king = cloneOf(kingEl, kingRect, layer);
+    king.animate(
+      [{ transform: "translate(0,0)" }, { transform: "translate(-2px,1px)" },
+       { transform: "translate(2px,-1px)" }, { transform: "translate(-3px,2px)" },
+       { transform: "translate(3px,-2px)" }, { transform: "translate(0,0) scale(1.08)" }],
+      { duration: 560, easing: "linear", fill: "forwards" },
+    );
+    const crack = placed(kingRect, "mate-crack", layer);
+    crack.animate([{ opacity: 0 }, { opacity: 0 }, { opacity: 1 }], { duration: 560, fill: "forwards" });
+    return new Promise((resolve) => {
+      window.setTimeout(() => {
+        king.remove();
+        crack.remove();
+        flash(layer, "#fff", 260);
+        shake(boardFrame, 14, 520);
+        const cols = 4;
+        const rows = 5;
+        const cx = kingRect.left + kingRect.width / 2;
+        const cy = kingRect.top + kingRect.height / 2;
+        for (let r = 0; r < rows; r += 1) {
+          for (let c = 0; c < cols; c += 1) {
+            const shard = cloneOf(kingEl, kingRect, layer, "mate-piece mate-shard");
+            const x0 = (c / cols) * 100;
+            const x1 = ((c + 1) / cols) * 100;
+            const y0 = (r / rows) * 100;
+            const y1 = ((r + 1) / rows) * 100;
+            const jitter = () => (Math.random() - 0.5) * 18;
+            shard.style.clipPath = `polygon(${x0 + jitter()}% ${y0 + jitter()}%, ${x1 + jitter()}% ${y0 + jitter()}%, ${x1 + jitter()}% ${y1 + jitter()}%, ${x0 + jitter()}% ${y1 + jitter()}%)`;
+            const px = kingRect.left + ((x0 + x1) / 200) * kingRect.width;
+            const py = kingRect.top + ((y0 + y1) / 200) * kingRect.height;
+            const dx = (px - cx) * (3 + Math.random() * 4) + (Math.random() - 0.5) * 80;
+            const dy = (py - cy) * (3 + Math.random() * 3) - 60 - Math.random() * 120;
+            const spin = (Math.random() - 0.5) * 720;
+            shard.animate(
+              [{ transform: "translate(0,0) rotate(0)", opacity: 1 },
+               { transform: `translate(${dx}px, ${dy}px) rotate(${spin / 2}deg)`, opacity: 1, offset: 0.45 },
+               { transform: `translate(${dx * 1.25}px, ${dy + 420}px) rotate(${spin}deg)`, opacity: 0 }],
+              { duration: 1300 + Math.random() * 500, easing: "cubic-bezier(.2,.7,.4,1)", fill: "forwards" },
+            );
+          }
+        }
+        resolve();
+      }, 560);
+    });
+  }
+
+  function fall(ctx) {
+    const { layer, kingRect, kingEl, boardFrame } = ctx;
+    const king = cloneOf(kingEl, kingRect, layer);
+    king.style.transformOrigin = "50% 92%";
+    const side = ctx.kingCol > 3 ? -1 : 1;
+    king.animate(
+      [{ transform: "rotate(0)" },
+       { transform: `rotate(${-6 * side}deg)`, offset: 0.35 },
+       { transform: `rotate(${95 * side}deg) translateY(4%)`, offset: 0.62, easing: "cubic-bezier(.5,0,1,.6)" },
+       { transform: `rotate(${80 * side}deg) translateY(4%)`, offset: 0.72 },
+       { transform: `rotate(${90 * side}deg) translateY(4%)`, offset: 0.8 },
+       { transform: `rotate(${90 * side}deg) translateY(4%)`, opacity: 1, offset: 1 }],
+      { duration: 1500, fill: "forwards" },
+    );
+    return new Promise((resolve) => {
+      window.setTimeout(() => {
+        shake(boardFrame, 10, 420);
+        flash(layer, "#ffffff", 180);
+        for (let i = 0; i < 14; i += 1) {
+          const dust = el("div", "mate-dust", layer);
+          const size = 8 + Math.random() * 16;
+          dust.style.cssText += `width:${size}px;height:${size}px;left:${kingRect.left + kingRect.width * (0.2 + Math.random() * 0.6)}px;top:${kingRect.top + kingRect.height * 0.9}px;`;
+          dust.animate(
+            [{ transform: "translate(0,0) scale(.4)", opacity: 0.8 },
+             { transform: `translate(${(Math.random() - 0.5) * 140}px, ${-20 - Math.random() * 50}px) scale(1.6)`, opacity: 0 }],
+            { duration: 800 + Math.random() * 400, easing: "ease-out", fill: "forwards" },
+          );
+        }
+        resolve();
+      }, 1000);
+    });
+  }
+
+  function glitch(ctx) {
+    const { layer, kingRect, kingEl, boardFrame } = ctx;
+    const red = cloneOf(kingEl, kingRect, layer, "mate-piece mate-ghost-red");
+    const cyan = cloneOf(kingEl, kingRect, layer, "mate-piece mate-ghost-cyan");
+    const base = cloneOf(kingEl, kingRect, layer);
+    const frames = [];
+    for (let i = 0; i < 14; i += 1) {
+      frames.push({
+        transform: `translate(${(Math.random() - 0.5) * 18}px, ${(Math.random() - 0.5) * 6}px) skewX(${(Math.random() - 0.5) * 20}deg)`,
+        clipPath: `inset(${Math.random() * 40}% 0 ${Math.random() * 40}% 0)`,
+      });
+    }
+    for (const node of [red, cyan, base]) {
+      node.animate(frames, { duration: 700, easing: "steps(1)", fill: "forwards" });
+    }
+    boardFrame.animate(
+      [{ filter: "none" }, { filter: "hue-rotate(90deg) saturate(2) contrast(1.4)" },
+       { filter: "invert(1)" }, { filter: "none" },
+       { filter: "hue-rotate(-60deg) contrast(1.5)" }, { filter: "none" }],
+      { duration: 700, easing: "steps(1)" },
+    );
+    const scan = el("div", "mate-scanlines", layer);
+    scan.animate([{ opacity: 0 }, { opacity: 1 }, { opacity: 1 }, { opacity: 0 }], { duration: 1800, fill: "forwards" });
+    return new Promise((resolve) => {
+      window.setTimeout(() => {
+        for (const node of [red, cyan, base]) {
+          node.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: "forwards" });
+        }
+        shake(boardFrame, 12, 360);
+        resolve();
+      }, 700);
+    });
+  }
+
+  const RUNNERS = { shatter, fall, glitch };
+
+  // options: {style, sound, winner, kingSquareEl, moverSquareEl, boardFrame}
+  // Resolves when the finisher is done so the caller can show the result.
+  function play(options) {
+    const style = STYLES.includes(options.style) ? options.style : "shatter";
+    const kingPiece = options.kingSquareEl?.querySelector(".piece");
+    if (reduced() || !kingPiece || !document.body.animate) return Promise.resolve();
+
+    const kingRect = options.kingSquareEl.getBoundingClientRect();
+    const frameRect = options.boardFrame.getBoundingClientRect();
+    const layer = el("div", `mate-layer mate-${style}`, document.body);
+    const vignette = el("div", "mate-vignette", layer);
+    vignette.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, fill: "forwards", easing: "ease-out" });
+
+    // Slow push-in on the mated king.
+    const originX = kingRect.left + kingRect.width / 2 - frameRect.left;
+    const originY = kingRect.top + kingRect.height / 2 - frameRect.top;
+    options.boardFrame.style.transformOrigin = `${originX}px ${originY}px`;
+    const zoomIn = options.boardFrame.animate(
+      [{ transform: "scale(1)" }, { transform: "scale(1.45)" }],
+      { duration: 560, easing: "cubic-bezier(.3,.1,.2,1)", fill: "forwards" },
+    );
+
+    // Hide the real king while its copy performs.
+    kingPiece.style.visibility = "hidden";
+    if (options.sound) playSound(style);
+
+    const col = options.kingCol ?? 4;
+    const ctx = { layer, kingRect, kingEl: kingPiece, boardFrame: options.boardFrame, kingCol: col };
+    const impact = RUNNERS[style](ctx);
+
+    return impact.then(() => new Promise((resolve) => {
+      const bannerEl = banner(layer, options.winner, style);
+      bannerEl.animate(
+        [{ opacity: 0, transform: "scale(2.6)" }, { opacity: 1, transform: "scale(1)", offset: 0.18 },
+         { opacity: 1, transform: "scale(1.04)", offset: 0.9 }, { opacity: 0, transform: "scale(1.1)" }],
+        { duration: 1900, easing: "cubic-bezier(.2,.9,.2,1)", fill: "forwards" },
+      );
+      window.setTimeout(() => {
+        const zoomOut = options.boardFrame.animate(
+          [{ transform: "scale(1.45)" }, { transform: "scale(1)" }],
+          { duration: 500, easing: "ease-in-out", fill: "forwards" },
+        );
+        zoomOut.finished.then(() => { zoomOut.cancel(); zoomIn.cancel(); }).catch(() => {});
+        vignette.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500, fill: "forwards" });
+      }, 1500);
+      window.setTimeout(() => {
+        kingPiece.style.visibility = "";
+        layer.remove();
+        options.boardFrame.style.transformOrigin = "";
+        resolve();
+      }, 2050);
+    }));
+  }
+
+  window.ChessMate = { play, STYLES };
+})();
