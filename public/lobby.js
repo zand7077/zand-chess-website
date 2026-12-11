@@ -1396,39 +1396,59 @@ document.addEventListener("keydown", (event) => {
 
 let matchmakingTimer = null;
 
+function stopMatchmakingTimer() {
+  if (matchmakingTimer) clearInterval(matchmakingTimer);
+  matchmakingTimer = null;
+}
+
+function goToMatch(result) {
+  stopMatchmakingTimer();
+  tell(`Matched with ${result.opponentName}.`);
+  window.location.href = `/play?room=${encodeURIComponent(result.roomCode)}`;
+}
+
+function searchingLabel(result) {
+  const parts = [`Searching · ±${result.rangeWidth}`];
+  if (result.othersSearching) parts.push(`${result.othersSearching} in queue`);
+  else if (typeof result.botInMs === "number" && result.botInMs > 0) {
+    parts.push(`bot in ${Math.ceil(result.botInMs / 1000)}s`);
+  }
+  return parts.join(" · ");
+}
+
+let matchmakingPolling = false;
 async function pollMatchmaking() {
+  if (matchmakingPolling) return;
+  matchmakingPolling = true;
   try {
     const result = await api("/api/matchmaking/status");
+    if (!matchmakingTimer) return;
+    const button = document.querySelector("#quick-match");
     if (result.status === "matched") {
-      clearInterval(matchmakingTimer);
-      matchmakingTimer = null;
-      tell(result.matchedBy === "bot"
-        ? `Matched with ${result.opponentName}.`
-        : `Matched with ${result.opponentName}.`);
-      window.location.href = `/play?room=${encodeURIComponent(result.roomCode)}`;
-      return;
-    }
-    if (result.status === "idle") {
-      clearInterval(matchmakingTimer);
-      matchmakingTimer = null;
-      const button = document.querySelector("#quick-match");
+      goToMatch(result);
+    } else if (result.status === "idle") {
+      stopMatchmakingTimer();
       button.textContent = "Quick match";
       button.disabled = false;
     } else {
-      const button = document.querySelector("#quick-match");
-      button.textContent = `Searching · ±${result.rangeWidth}`;
+      button.textContent = searchingLabel(result);
     }
   } catch (error) {
     tell(error.message);
+  } finally {
+    matchmakingPolling = false;
   }
 }
 
 document.querySelector("#quick-match").addEventListener("click", async (event) => {
   const button = event.currentTarget;
   if (matchmakingTimer) {
-    clearInterval(matchmakingTimer);
-    matchmakingTimer = null;
-    await api("/api/matchmaking/cancel", { method: "POST", body: "{}" });
+    stopMatchmakingTimer();
+    const cancelled = await api("/api/matchmaking/cancel", { method: "POST", body: "{}" });
+    if (cancelled.status === "matched") {
+      goToMatch(cancelled);
+      return;
+    }
     button.textContent = "Quick match";
     button.disabled = false;
     tell("Matchmaking cancelled.");
@@ -1448,8 +1468,8 @@ document.querySelector("#quick-match").addEventListener("click", async (event) =
       return;
     }
     button.disabled = false;
-    button.textContent = `Searching · ±${document.querySelector("#match-range").value}`;
-    matchmakingTimer = window.setInterval(pollMatchmaking, 1500);
+    button.textContent = searchingLabel(result);
+    matchmakingTimer = window.setInterval(pollMatchmaking, 1000);
   } catch (error) {
     tell(error.message);
     button.disabled = false;
@@ -1953,3 +1973,10 @@ api("/api/session")
   .catch((error) => tell(error.message));
 void loadLiveMatches();
 window.setInterval(loadLiveMatches, 5000);
+
+// Leave the queue when the page closes so nobody gets paired with an empty seat.
+window.addEventListener("pagehide", () => {
+  if (matchmakingTimer && navigator.sendBeacon) {
+    navigator.sendBeacon("/api/matchmaking/cancel", new Blob(["{}"], { type: "application/json" }));
+  }
+});

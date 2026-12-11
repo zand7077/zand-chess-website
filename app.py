@@ -6,7 +6,9 @@ import os
 import re
 import secrets
 import sqlite3
+import threading
 import time
+from collections import OrderedDict
 import bz2
 import io
 import zstandard
@@ -618,6 +620,17 @@ def initialize_database(backend: str, config: dict[str, Any]) -> None:
                     range_width INTEGER NOT NULL DEFAULT 100,
                     requested_at_ms INTEGER NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS matchmaking_tickets (
+                    user_id INTEGER PRIMARY KEY,
+                    time_control TEXT NOT NULL,
+                    rating INTEGER NOT NULL,
+                    range_width INTEGER NOT NULL DEFAULT 100,
+                    requested_at_ms INTEGER NOT NULL,
+                    last_seen_ms INTEGER NOT NULL,
+                    room_code TEXT,
+                    player_side TEXT,
+                    opponent_name TEXT
+                );
                 """
             )
             user_columns = {
@@ -824,6 +837,19 @@ def initialize_database(backend: str, config: dict[str, Any]) -> None:
                 requested_at_ms BIGINT NOT NULL
             )
             """,
+            """
+            CREATE TABLE IF NOT EXISTS matchmaking_tickets (
+                user_id BIGINT PRIMARY KEY,
+                time_control VARCHAR(24) NOT NULL,
+                rating INTEGER NOT NULL,
+                range_width INTEGER NOT NULL DEFAULT 100,
+                requested_at_ms BIGINT NOT NULL,
+                last_seen_ms BIGINT NOT NULL,
+                room_code VARCHAR(8),
+                player_side VARCHAR(1),
+                opponent_name VARCHAR(40)
+            )
+            """,
             "CREATE UNIQUE INDEX IF NOT EXISTS users_username_lower_unique ON users (LOWER(username))",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS rating INTEGER NOT NULL DEFAULT 800",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS bullet_rating INTEGER NOT NULL DEFAULT 800",
@@ -1008,6 +1034,19 @@ def initialize_database(backend: str, config: dict[str, Any]) -> None:
             rating INTEGER NOT NULL,
             range_width INTEGER NOT NULL DEFAULT 100,
             requested_at_ms BIGINT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS matchmaking_tickets (
+            user_id BIGINT PRIMARY KEY,
+            time_control VARCHAR(24) NOT NULL,
+            rating INTEGER NOT NULL,
+            range_width INTEGER NOT NULL DEFAULT 100,
+            requested_at_ms BIGINT NOT NULL,
+            last_seen_ms BIGINT NOT NULL,
+            room_code VARCHAR(8),
+            player_side VARCHAR(1),
+            opponent_name VARCHAR(40)
         )
         """,
     )
@@ -2088,68 +2127,61 @@ def rating_pool(time_control: str) -> str:
     return "rapid"
 
 
-@bp.post("/api/matchmaking/join")
-def join_matchmaking():
-    user = require_user()
-    if user is None:
-        return error("Sign in to use matchmaking.", 401)
-    selected = requested_time_control()
-    if selected is None:
-        return error("Choose a supported time control.")
-    time_control, settings = selected
-    pool = rating_pool(time_control)
-    requested_range = json_body().get("rangeWidth", 100)
-    if not isinstance(requested_range, int) or requested_range not in (100, 250, 500, 900):
-        requested_range = 100
-    account = database().execute(
-        f"SELECT {pool}_rating AS rating FROM users WHERE id = ?",
-        (user["id"],),
-    ).fetchone()
-    rating = account["rating"] if account else 800
-    now_ms = int(time.time() * 1000)
-    connection = database()
-    connection.execute("BEGIN IMMEDIATE")
-    connection.execute(
-        """
-        INSERT OR REPLACE INTO matchmaking_queue(
-            user_id, time_control, rating, range_width, requested_at_ms
-        ) VALUES (?, ?, ?, ?, ?)
-        """,
-        (user["id"], time_control, rating, requested_range, now_ms),
+MATCH_WIDEN_EVERY_MS = 4000
+MATCH_WIDEN_STEP = 100
+MATCH_MAX_WIDTH = 900
+MATCH_STALE_MS = 8000
+MATCH_BOT_FALLBACK_MS = 20000
+MATCH_RESULT_TTL_MS = 60000
+
+
+def ticket_width(ticket, now_ms: int) -> int:
+    elapsed = max(0, now_ms - int(ticket["requested_at_ms"]))
+    grown = int(ticket["range_width"]) + elapsed // MATCH_WIDEN_EVERY_MS * MATCH_WIDEN_STEP
+    return min(MATCH_MAX_WIDTH, max(int(ticket["range_width"]), grown))
+
+
+def matched_response(ticket, rating: int):
+    return jsonify(
+        status="matched",
+        matchedBy="player",
+        roomCode=ticket["room_code"],
+        playerSide=ticket["player_side"],
+        opponentName=ticket["opponent_name"] or "Opponent",
+        rating=rating,
     )
 
-    queue_rows = connection.execute(
+
+def find_opponent(connection: DatabaseConnection, ticket, now_ms: int):
+    """Pick the closest-rated, longest-waiting live ticket both players accept."""
+    my_width = ticket_width(ticket, now_ms)
+    candidates = connection.execute(
         """
         SELECT user_id, rating, range_width, requested_at_ms
-        FROM matchmaking_queue
-        WHERE time_control = ? AND user_id != ?
+        FROM matchmaking_tickets
+        WHERE time_control = ? AND user_id != ? AND room_code IS NULL
+          AND last_seen_ms >= ?
         """,
-        (time_control, user["id"]),
+        (ticket["time_control"], ticket["user_id"], now_ms - MATCH_STALE_MS),
     ).fetchall()
-    match = None
-    for row in queue_rows:
-        elapsed = max(0, now_ms - row["requested_at_ms"])
-        width = row["range_width"] + min(
-            900 - row["range_width"],
-            elapsed // 5000 * 100,
-        )
-        if abs(row["rating"] - rating) <= max(row["range_width"], width):
-            match = row
-            break
+    best = None
+    for row in candidates:
+        gap = abs(int(row["rating"]) - int(ticket["rating"]))
+        if gap > max(my_width, ticket_width(row, now_ms)):
+            continue
+        key = (gap, int(row["requested_at_ms"]))
+        if best is None or key < best[0]:
+            best = (key, row)
+    return best[1] if best else None
 
-    if match is None:
-        connection.commit()
-        return jsonify(status="searching", rating=rating, rangeWidth=requested_range)
 
-    connection.execute(
-        "DELETE FROM matchmaking_queue WHERE user_id IN (?, ?)",
-        (user["id"], match["user_id"]),
-    )
+def pair_players(connection: DatabaseConnection, ticket, opponent) -> tuple[str, str, str]:
+    settings = TIME_CONTROLS[ticket["time_control"]]
     code = new_room_code()
-    creator_side = "w" if secrets.randbelow(2) == 0 else "b"
-    white_user_id, black_user_id = (
-        (user["id"], match["user_id"]) if creator_side == "w"
-        else (match["user_id"], user["id"])
+    my_side = "w" if secrets.randbelow(2) == 0 else "b"
+    white_id, black_id = (
+        (ticket["user_id"], opponent["user_id"]) if my_side == "w"
+        else (opponent["user_id"], ticket["user_id"])
     )
     connection.execute(
         """
@@ -2161,22 +2193,79 @@ def join_matchmaking():
         VALUES (?, ?, ?, ?, '[]', '[]', 'active', ?, ?, ?, ?)
         """,
         (
-            code, white_user_id, black_user_id, creator_side,
-            time_control, int(settings["seconds"]) * 1000,
-            int(settings["seconds"]) * 1000, int(settings["increment"]),
+            code, white_id, black_id, my_side, ticket["time_control"],
+            int(settings["seconds"]) * 1000, int(settings["seconds"]) * 1000,
+            int(settings["increment"]),
         ),
     )
-    connection.commit()
-    opponent = database().execute(
-        "SELECT username FROM users WHERE id = ?",
-        (match["user_id"],),
+    names = {
+        row["id"]: row["username"]
+        for row in connection.execute(
+            "SELECT id, username FROM users WHERE id IN (?, ?)",
+            (ticket["user_id"], opponent["user_id"]),
+        ).fetchall()
+    }
+    # Leave a result on the waiting player's ticket so their next poll finds the game.
+    connection.execute(
+        "UPDATE matchmaking_tickets SET room_code = ?, player_side = ?, opponent_name = ? "
+        "WHERE user_id = ?",
+        (code, "b" if my_side == "w" else "w",
+         names.get(ticket["user_id"], "Opponent"), opponent["user_id"]),
+    )
+    connection.execute(
+        "DELETE FROM matchmaking_tickets WHERE user_id = ?", (ticket["user_id"],)
+    )
+    return code, my_side, names.get(opponent["user_id"], "Opponent")
+
+
+@bp.post("/api/matchmaking/join")
+def join_matchmaking():
+    user = require_user()
+    if user is None:
+        return error("Sign in to use matchmaking.", 401)
+    selected = requested_time_control()
+    if selected is None:
+        return error("Choose a supported time control.")
+    time_control, _settings = selected
+    pool = rating_pool(time_control)
+    requested_range = json_body().get("rangeWidth", 100)
+    if not isinstance(requested_range, int) or requested_range not in (100, 250, 500, 900):
+        requested_range = 100
+    connection = database()
+    account = connection.execute(
+        f"SELECT {pool}_rating AS rating FROM users WHERE id = ?",
+        (user["id"],),
     ).fetchone()
+    rating = account["rating"] if account else 800
+    now_ms = int(time.time() * 1000)
+    connection.execute("BEGIN IMMEDIATE")
+    connection.execute(
+        "DELETE FROM matchmaking_tickets WHERE user_id = ? OR last_seen_ms < ?",
+        (user["id"], now_ms - MATCH_RESULT_TTL_MS),
+    )
+    connection.execute(
+        """
+        INSERT INTO matchmaking_tickets(
+            user_id, time_control, rating, range_width, requested_at_ms, last_seen_ms
+        ) VALUES (?, ?, ?, ?, ?, ?)
+        """,
+        (user["id"], time_control, rating, requested_range, now_ms, now_ms),
+    )
+    ticket = connection.execute(
+        "SELECT * FROM matchmaking_tickets WHERE user_id = ?", (user["id"],)
+    ).fetchone()
+    opponent = find_opponent(connection, ticket, now_ms)
+    if opponent is None:
+        connection.commit()
+        return jsonify(
+            status="searching", rating=rating, rangeWidth=requested_range,
+            botInMs=MATCH_BOT_FALLBACK_MS,
+        )
+    code, side, opponent_name = pair_players(connection, ticket, opponent)
+    connection.commit()
     return jsonify(
-        status="matched",
-        roomCode=code,
-        playerSide=creator_side,
-        opponentName=opponent["username"] if opponent else "Opponent",
-        rating=rating,
+        status="matched", matchedBy="player", roomCode=code, playerSide=side,
+        opponentName=opponent_name, rating=rating,
     )
 
 
@@ -2186,27 +2275,43 @@ def matchmaking_status():
     if user is None:
         return error("Sign in to use matchmaking.", 401)
     connection = database()
-    queue = connection.execute(
-        "SELECT time_control, rating, range_width, requested_at_ms "
-        "FROM matchmaking_queue WHERE user_id = ?",
-        (user["id"],),
-    ).fetchone()
-    if queue is None:
-        return jsonify(status="idle")
     now_ms = int(time.time() * 1000)
-    elapsed = max(0, now_ms - queue["requested_at_ms"])
-    range_width = queue["range_width"] + min(
-        900 - queue["range_width"],
-        elapsed // 5000 * 100,
-    )
-    if elapsed >= 12000:
+    connection.execute("BEGIN IMMEDIATE")
+    ticket = connection.execute(
+        "SELECT * FROM matchmaking_tickets WHERE user_id = ?", (user["id"],)
+    ).fetchone()
+    if ticket is None:
+        connection.commit()
+        return jsonify(status="idle")
+    if ticket["room_code"]:
         connection.execute(
-            "DELETE FROM matchmaking_queue WHERE user_id = ?", (user["id"],)
+            "DELETE FROM matchmaking_tickets WHERE user_id = ?", (user["id"],)
         )
-        selected = TIME_CONTROLS[queue["time_control"]]
+        connection.commit()
+        return matched_response(ticket, ticket["rating"])
+
+    connection.execute(
+        "UPDATE matchmaking_tickets SET last_seen_ms = ? WHERE user_id = ?",
+        (now_ms, user["id"]),
+    )
+    opponent = find_opponent(connection, ticket, now_ms)
+    if opponent is not None:
+        code, side, opponent_name = pair_players(connection, ticket, opponent)
+        connection.commit()
+        return jsonify(
+            status="matched", matchedBy="player", roomCode=code, playerSide=side,
+            opponentName=opponent_name, rating=ticket["rating"],
+        )
+
+    elapsed = max(0, now_ms - int(ticket["requested_at_ms"]))
+    if elapsed >= MATCH_BOT_FALLBACK_MS:
+        connection.execute(
+            "DELETE FROM matchmaking_tickets WHERE user_id = ?", (user["id"],)
+        )
+        selected = TIME_CONTROLS[ticket["time_control"]]
         code = new_room_code()
-        bot_rating = min(BOT_ELOS, key=lambda elo: abs(elo - queue["rating"]))
-        database().execute(
+        bot_rating = min(BOT_ELOS, key=lambda elo: abs(elo - ticket["rating"]))
+        connection.execute(
             """
             INSERT INTO games(
                 room_code, white_user_id, creator_side, bot_elo,
@@ -2216,7 +2321,7 @@ def matchmaking_status():
             VALUES (?, ?, 'w', ?, '[]', '[]', 'active', ?, ?, ?, ?)
             """,
             (
-                code, user["id"], bot_rating, queue["time_control"],
+                code, user["id"], bot_rating, ticket["time_control"],
                 int(selected["seconds"]) * 1000,
                 int(selected["seconds"]) * 1000,
                 int(selected["increment"]),
@@ -2229,14 +2334,21 @@ def matchmaking_status():
             roomCode=code,
             playerSide="w",
             opponentName=bot_display_name(bot_rating),
-            rating=queue["rating"],
+            rating=ticket["rating"],
         )
-    connection.execute(
-        "UPDATE matchmaking_queue SET range_width = ? WHERE user_id = ?",
-        (range_width, user["id"]),
-    )
     connection.commit()
-    return jsonify(status="searching", rating=queue["rating"], rangeWidth=range_width)
+    waiting = connection.execute(
+        "SELECT COUNT(*) AS n FROM matchmaking_tickets WHERE time_control = ? "
+        "AND room_code IS NULL AND last_seen_ms >= ? AND user_id != ?",
+        (ticket["time_control"], now_ms - MATCH_STALE_MS, user["id"]),
+    ).fetchone()
+    return jsonify(
+        status="searching",
+        rating=ticket["rating"],
+        rangeWidth=ticket_width(ticket, now_ms),
+        botInMs=MATCH_BOT_FALLBACK_MS - elapsed,
+        othersSearching=int(waiting["n"]) if waiting else 0,
+    )
 
 
 @bp.post("/api/matchmaking/cancel")
@@ -2244,10 +2356,18 @@ def cancel_matchmaking():
     user = require_user()
     if user is None:
         return error("Sign in to use matchmaking.", 401)
-    database().execute(
-        "DELETE FROM matchmaking_queue WHERE user_id = ?", (user["id"],)
+    connection = database()
+    connection.execute("BEGIN IMMEDIATE")
+    ticket = connection.execute(
+        "SELECT * FROM matchmaking_tickets WHERE user_id = ?", (user["id"],)
+    ).fetchone()
+    connection.execute(
+        "DELETE FROM matchmaking_tickets WHERE user_id = ?", (user["id"],)
     )
-    database().commit()
+    connection.commit()
+    if ticket is not None and ticket["room_code"]:
+        # Someone paired with us just before we cancelled; send them to the game.
+        return matched_response(ticket, ticket["rating"])
     return jsonify(status="idle")
 
 
@@ -2550,16 +2670,49 @@ def _history_entry(
     }
 
 
-def room_board(room: sqlite3.Row) -> tuple[chess.Board, list[dict[str, Any]]]:
-    moves = json.loads(room["moves_json"])
-    grades = json.loads(room["grades_json"])
-    board = chess.Board()
-    history = []
-    for index, uci in enumerate(moves):
-        move = chess.Move.from_uci(uci)
-        grade = grades[index] if index < len(grades) else {}
-        history.append(_history_entry(board, move, grade))
+_REPLAY_CACHE: "OrderedDict[tuple[str, ...], tuple[chess.Board, list[dict[str, Any]]]]" = OrderedDict()
+_REPLAY_CACHE_LOCK = threading.Lock()
+_REPLAY_CACHE_SIZE = 512
+
+
+def _replay_moves(moves: tuple[str, ...]) -> tuple[chess.Board, list[dict[str, Any]]]:
+    """Replay a game once and reuse it; a new move only replays the last ply."""
+    with _REPLAY_CACHE_LOCK:
+        cached = _REPLAY_CACHE.get(moves)
+        if cached is not None:
+            _REPLAY_CACHE.move_to_end(moves)
+            return cached
+        previous = _REPLAY_CACHE.get(moves[:-1]) if moves else None
+    if previous is not None:
+        board = previous[0].copy()
+        history = list(previous[1])
+        history.append(_history_entry(board, chess.Move.from_uci(moves[-1]), {}))
+    else:
+        board = chess.Board()
+        history = [
+            _history_entry(board, chess.Move.from_uci(uci), {}) for uci in moves
+        ]
+    with _REPLAY_CACHE_LOCK:
+        _REPLAY_CACHE[moves] = (board, history)
+        while len(_REPLAY_CACHE) > _REPLAY_CACHE_SIZE:
+            _REPLAY_CACHE.popitem(last=False)
     return board, history
+
+
+def room_board(room: sqlite3.Row) -> tuple[chess.Board, list[dict[str, Any]]]:
+    moves = tuple(json.loads(room["moves_json"]))
+    grades = json.loads(room["grades_json"])
+    board, base_history = _replay_moves(moves)
+    history = []
+    for index, entry in enumerate(base_history):
+        grade = grades[index] if index < len(grades) else {}
+        history.append({
+            **entry,
+            "grade": grade.get("grade"),
+            "centipawnLoss": grade.get("centipawnLoss"),
+            "bestMoveSan": grade.get("bestMoveSan"),
+        })
+    return board.copy(), history
 
 
 def position_score(board: chess.Board, perspective: chess.Color) -> float:
