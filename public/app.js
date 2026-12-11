@@ -286,35 +286,18 @@ async function playBotMove() {
   state.botThinking = true;
   const fen = state.game.fen;
   const elo = state.game.botElo;
-  const botName = state.game.blackName || "Your opponent";
   try {
+    const persona = botPersona();
+    if (persona && Math.random() < 0.35) botSay(BotPersonas.pick(persona.thinking));
+    else botTyping();
     const coachDelay = elo === 200 ? 1800 : elo === 400 ? 2200 :
       elo === 1000 ? 1400 : elo === 1200 ? 1900 :
       elo === 1600 ? 1050 : 1600;
-    await new Promise((resolve) => window.setTimeout(resolve, coachDelay));
-    if (state.game?.fen !== fen || state.game?.over) return;
-    const [positionScore, bestMove] = await Promise.all([
-      stockfishScore(fen),
+    const [bestMove] = await Promise.all([
       stockfishBestMove(fen, elo),
+      new Promise((resolve) => window.setTimeout(resolve, coachDelay)),
     ]);
-    if (state.game.fen !== fen || state.game.over) return;
-    const positionValue = positionScore.mate !== null
-      ? (positionScore.mate > 0 ? "mate is near" : "a forced mate is close")
-      : `${positionScore.value >= 0 ? "+" : ""}${(positionScore.value / 100).toFixed(1)} evaluation`;
-    const moveTarget = bestMove ? `${bestMove.slice(0, 2)} to ${bestMove.slice(2, 4)}` : "a safe square";
-    if (elo === 400) {
-      showBotSpeech(botName, `The position is ${positionValue}. Before moving, ask which piece is exposed and whether checks or captures change the board.`);
-    } else if (elo === 1200) {
-      showBotSpeech(botName, `The key plan is around ${moveTarget}. The evaluation is ${positionValue}; improve your worst-placed piece and protect king safety.`);
-    } else if (elo === 1800) {
-      showBotSpeech(botName, `Current assessment: ${positionValue}. My strongest candidate is ${moveTarget}. Calculate checks and captures before choosing.`);
-    } else if (elo === 200) {
-      showBotSpeech(botName, "I am choosing a simple move. Look for captures and keep your king safe.");
-    } else if (elo === 1000) {
-      showBotSpeech(botName, `The position is ${positionValue}. I am weighing ${moveTarget} and the reply it allows.`);
-    } else {
-      showBotSpeech(botName, `Calculation in progress: ${positionValue}. Candidate move ${moveTarget}.`);
-    }
+    if (state.game?.fen !== fen || state.game?.over) return;
     const move = elo === 200 && state.game.legalMoves.length > 1 && Math.random() < 0.75
       ? state.game.legalMoves[Math.floor(Math.random() * state.game.legalMoves.length)]
       : {
@@ -332,26 +315,7 @@ async function playBotMove() {
       }),
     });
     await updateGame(next, true);
-    const afterScore = await stockfishScore(next.fen).catch(() => null);
-    const afterValue = afterScore && afterScore.mate !== null
-      ? (afterScore.mate > 0 ? "a mating attack is close" : "the defence is under mate pressure")
-      : afterScore
-        ? `${afterScore.value >= 0 ? "+" : ""}${(afterScore.value / 100).toFixed(1)}`
-        : "unclear";
-    const playedSan = next.lastMove?.san || `${move.from}-${move.to}`;
-    if (elo === 400) {
-      showBotSpeech(botName, `I played ${playedSan}. The new evaluation is ${afterValue}. Find the biggest threat before your move.`);
-    } else if (elo === 1200) {
-      showBotSpeech(botName, `${playedSan} improves activity. Now the position is ${afterValue}; look for your safest active plan.`);
-    } else if (elo === 1800) {
-      showBotSpeech(botName, `After ${playedSan}, the position is ${afterValue}. Your reply must handle both captures and checks.`);
-    } else if (elo === 200) {
-      showBotSpeech(botName, `I played ${playedSan}. Take your time and check every capture.`);
-    } else if (elo === 1000) {
-      showBotSpeech(botName, `${playedSan} is the move. The position is ${afterValue}; choose the strongest reply.`);
-    } else {
-      showBotSpeech(botName, `I played ${playedSan}. The position remains ${afterValue}.`);
-    }
+    botCommentOnOwnMove(next);
     void analyzeLastMove(beforeFen, next, next.history.length).catch((error) => {
       if (error.status !== 409) showToast(error.message);
     });
@@ -372,9 +336,9 @@ function pieceSkinClass(color) {
   const skin = color === "w" && state.trySkin?.type === "piece"
     ? state.trySkin.id
     : state.game?.[`${side}PieceSkin`] || "neo";
-  if (skin === "neo") return `skin-${side}-neo`;
-  if (skin === "classic") return "";
-  return skin === "classic" ? "" : `skin-${side}-${skin}`;
+  // Neo is the default set; the retired "classic" set also maps to it.
+  if (!skin || skin === "neo" || skin === "classic") return `skin-${side}-neo`;
+  return `skin-${side}-${skin}`;
 }
 
 function squareCoords(name) {
@@ -1364,6 +1328,7 @@ function renderTurn() {
     state.isSpectator ? "BLACK" : "OPPONENT";
   document.querySelector("#white-name").textContent = state.game.whiteName.toUpperCase();
   document.querySelector("#black-name").textContent = state.game.blackName.toUpperCase();
+  renderBotIdentity();
   document.querySelector("#white-rating").textContent = `${state.game.whiteRating} ELO`;
   document.querySelector("#black-rating").textContent = `${state.game.blackRating} ELO`;
   document.querySelector("#room-label").textContent =
@@ -1393,18 +1358,170 @@ function renderTurn() {
   document.querySelector("#check-banner").classList.toggle("hidden", !state.game.check || state.game.over);
 }
 
-function showBotSpeech(botName, message) {
-  if (!state.game?.botElo) return;
-  const bubble = document.querySelector("#black-chat-bubble");
-  bubble.classList.remove("hidden", "typing");
-  bubble.textContent = message;
-  bubble.setAttribute("aria-label", `${botName}: ${message}`);
-  window.clearTimeout(showBotSpeech.timer);
-  showBotSpeech.timer = window.setTimeout(() => bubble.classList.add("hidden"), 4200);
+/* ---------- Bot & coach dialogue ---------- */
+const botTalk = { queue: [], timer: null, showingUntil: 0, greetedRoom: null, endedRoom: null, reactedPly: 0, lastTipPly: -10 };
+
+function botPersona() {
+  const elo = state.game?.botElo;
+  if (elo === null || elo === undefined || state.isSpectator || state.isSkinPreview) return null;
+  return window.BotPersonas?.get(elo) || null;
+}
+
+function botBubble() {
+  return document.querySelector("#black-chat-bubble");
+}
+
+function renderBotBubble(text, typing = false) {
+  const persona = botPersona();
+  const bubble = botBubble();
+  if (!persona || !bubble) return;
+  bubble.classList.add("bot-speech");
+  bubble.classList.toggle("coach-speech", persona.role === "coach");
+  bubble.classList.toggle("typing", typing);
+  bubble.classList.remove("hidden", "bot-speech-pop");
+  bubble.replaceChildren();
+  const name = document.createElement("strong");
+  name.className = "bot-speech-name";
+  name.textContent = persona.name;
+  bubble.append(name);
+  if (typing) {
+    const dots = document.createElement("span");
+    dots.className = "typing-dots";
+    dots.setAttribute("aria-hidden", "true");
+    for (let index = 0; index < 3; index += 1) dots.append(document.createElement("i"));
+    bubble.append(dots);
+    bubble.setAttribute("aria-label", `${persona.name} is thinking`);
+  } else {
+    const body = document.createElement("span");
+    body.textContent = text;
+    bubble.append(body);
+    bubble.setAttribute("aria-label", `${persona.name}: ${text}`);
+    void bubble.offsetWidth;
+    bubble.classList.add("bot-speech-pop");
+  }
+}
+
+function botTyping() {
+  if (botTalk.queue.length || Date.now() < botTalk.showingUntil) return;
+  renderBotBubble("", true);
+}
+
+function botSay(text, { urgent = false } = {}) {
+  if (!text || !botPersona()) return;
+  if (urgent) botTalk.queue = [];
+  botTalk.queue.push(text);
+  if (urgent || Date.now() >= botTalk.showingUntil) showNextBotLine(true);
+}
+
+function showNextBotLine(force = false) {
+  if (!force && Date.now() < botTalk.showingUntil) return;
+  window.clearTimeout(botTalk.timer);
+  const text = botTalk.queue.shift();
+  if (!text) {
+    botTalk.timer = window.setTimeout(() => {
+      if (!botTalk.queue.length && Date.now() >= botTalk.showingUntil) botBubble()?.classList.add("hidden");
+    }, 400);
+    return;
+  }
+  renderBotBubble(text);
+  const minimum = 2600;
+  const duration = Math.min(8000, Math.max(minimum, 1800 + text.length * 45));
+  botTalk.showingUntil = Date.now() + minimum;
+  botTalk.timer = window.setTimeout(() => {
+    botTalk.showingUntil = 0;
+    if (botTalk.queue.length) showNextBotLine(true);
+    else botBubble()?.classList.add("hidden");
+  }, duration);
+}
+
+function botCommentOnOwnMove(next) {
+  const persona = botPersona();
+  const move = next.lastMove;
+  if (!persona || !move || next.over) return;
+  const { pick } = BotPersonas;
+  if (move.check || next.check) { botSay(pick(persona.check)); return; }
+  if (move.captured) { botSay(pick(persona.capture)); return; }
+  const ply = next.history.length;
+  if (persona.role === "coach" && persona.tips && ply - botTalk.lastTipPly >= 8 && Math.random() < 0.45) {
+    botTalk.lastTipPly = ply;
+    botSay(`Tip: ${pick(persona.tips)}`);
+    return;
+  }
+  if (Math.random() < (persona.role === "coach" ? 0.7 : 0.4)) botSay(pick(persona.move));
+}
+
+function botReactToUpdate(previousHistory, previousOver, next) {
+  const persona = botPersona();
+  if (!persona) return;
+  const { pick } = BotPersonas;
+  if (botTalk.greetedRoom !== next.roomCode) {
+    botTalk.greetedRoom = next.roomCode;
+    botTalk.reactedPly = next.history.length;
+    if (!next.over && next.history.length <= 1) botSay(pick(persona.greeting));
+  }
+  // React to the player's newest graded move.
+  for (let index = next.history.length - 1; index >= 0 && index >= botTalk.reactedPly - 2; index -= 1) {
+    const move = next.history[index];
+    if (move.color !== next.playerSide || !move.grade || previousHistory[index]?.grade) continue;
+    if (index + 1 <= botTalk.reactedPly && previousHistory[index]?.grade) continue;
+    botTalk.reactedPly = Math.max(botTalk.reactedPly, index + 1);
+    const grade = move.grade;
+    const bad = ["Blunder", "Grave error", "Missed win", "Mistake"].includes(grade);
+    const great = ["Brilliant", "Great", "Best"].includes(grade);
+    if (persona.role === "coach") {
+      if (bad) {
+        const better = move.bestMoveSan && move.bestMoveSan !== move.san ? ` ${move.bestMoveSan} was stronger.` : "";
+        botSay(`${move.san} was a ${grade.toLowerCase()}.${better} ${grade === "Missed win" ? "There was a winning idea there — look for forcing moves." : "Check what your move left undefended."}`, { urgent: true });
+      } else if (grade === "Inaccuracy") {
+        botSay(`${move.san} is a little inaccurate${move.bestMoveSan ? ` — ${move.bestMoveSan} was more precise` : ""}.`);
+      } else if (great) {
+        botSay(`${move.san} — ${grade === "Brilliant" ? "brilliant!" : grade === "Great" ? "great find!" : "that's the best move."} Exactly what I'd have played.`);
+      }
+    } else if (bad && Math.random() < 0.7) {
+      botSay(pick(persona.userBlunder));
+    } else if (great && Math.random() < 0.55) {
+      botSay(pick(persona.userGood));
+    } else if (move.captured && Math.random() < 0.4) {
+      botSay(pick(persona.userCapture));
+    }
+    break;
+  }
+  if (next.over && !previousOver && botTalk.endedRoom !== next.roomCode) {
+    botTalk.endedRoom = next.roomCode;
+    const result = String(next.result || "");
+    const playerWon = result.startsWith(next.playerSide === "w" ? "White" : "Black");
+    const line = result.startsWith("Draw") ? pick(persona.draw)
+      : playerWon ? pick(persona.loss) : pick(persona.win);
+    botSay(line, { urgent: true });
+  }
+}
+
+function renderBotIdentity() {
+  const persona = botPersona();
+  const strip = document.querySelector("#black-name").closest(".player-strip");
+  const avatar = strip.querySelector(".player-avatar");
+  if (!persona) {
+    if (avatar.classList.contains("bot-avatar-img")) {
+      avatar.classList.remove("bot-avatar-img");
+      avatar.textContent = "♚";
+    }
+    return;
+  }
+  document.querySelector("#black-name").textContent = persona.name.toUpperCase();
+  if (!avatar.classList.contains("bot-avatar-img")) {
+    avatar.classList.add("bot-avatar-img");
+    const img = document.createElement("img");
+    img.src = BotPersonas.avatarUrl(persona);
+    img.alt = persona.name;
+    avatar.replaceChildren(img);
+  }
+  strip.querySelector(".player-meta small").textContent =
+    persona.role === "coach" ? `COACH · ${persona.level.toUpperCase()}` : `BOT · ${persona.level.toUpperCase()}`;
 }
 
 function renderChatBubbles() {
   for (const side of ["w", "b"]) {
+    if (side === "b" && botPersona()) continue;
     const bubble = document.querySelector(`#${side === "w" ? "white" : "black"}-chat-bubble`);
     const typing = Boolean(state.chatTyping[side]);
     const latest = [...state.chatMessages].reverse().find((entry) => entry.side === side);
@@ -1646,6 +1763,7 @@ async function updateGame(next, animate = false) {
     state.reviewPly = null;
   }
   render();
+  botReactToUpdate(previousHistory, previousGameOver, next);
   if (!previousGameOver && next.over && next.coinsEarned > 0) {
     showToast(`You earned ${next.coinsEarned} coins!`);
   }

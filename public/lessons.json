@@ -1,0 +1,303 @@
+{
+  "courses": [
+    {
+      "id": "openings",
+      "title": "Opening principles",
+      "level": "Beginner",
+      "icon": "♜",
+      "summary": "Claim the centre, develop quickly and get your king safe.",
+      "lessons": [
+        {
+          "id": "centre",
+          "title": "Fight for the centre",
+          "steps": [
+            {
+              "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+              "text": "The four centre squares — d4, e4, d5 and e5 — are the most valuable on the board. Pieces placed there reach the most squares. Start the game by putting a pawn in the centre.",
+              "task": { "moves": ["e2e4", "d2d4"], "hint": ["e2", "d2"] },
+              "success": "A centre pawn opens lines for your queen and bishops, too.",
+              "reply": "e7e5"
+            },
+            {
+              "fen": "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq e6 0 2",
+              "text": "Black claimed the centre as well. Now develop a knight toward the middle. Nf3 brings a piece into play and attacks the pawn on e5 at the same time.",
+              "task": { "moves": ["g1f3"], "hint": ["g1", "f3"] },
+              "success": "Developing with a threat gains time — Black has to defend e5.",
+              "reply": "b8c6"
+            },
+            {
+              "fen": "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3",
+              "text": "Next, develop a bishop to an active diagonal. Bc4 aims at Black's weakest square, f7. Bb5 pressures the knight that defends e5. Both are good.",
+              "task": { "moves": ["f1c4", "f1b5"], "hint": ["f1"] },
+              "success": "Knights and bishops out early, centre pawns in front — that's a healthy opening."
+            }
+          ]
+        },
+        {
+          "id": "castle",
+          "title": "Castle early",
+          "steps": [
+            {
+              "fen": "r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4",
+              "text": "Your knight and bishop have left the back rank, so the path between king and rook is clear. Castle kingside: move the king two squares toward the rook.",
+              "task": { "moves": ["e1g1"], "hint": ["e1", "g1"] },
+              "success": "Castling tucks the king behind pawns and brings the rook toward the centre in one move."
+            },
+            {
+              "fen": "r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQ1RK1 b kq - 5 4",
+              "text": "Compare the two kings. Yours is safe on g1; Black's king is still in the middle where open lines can reach it. Try to castle within the first ten moves of most games."
+            }
+          ]
+        },
+        {
+          "id": "early-queen",
+          "title": "Don't rush the queen",
+          "steps": [
+            {
+              "fen": "r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3",
+              "orientation": "b",
+              "text": "You are Black. White brought the queen out early and threatens Qxf7, which would be checkmate (Scholar's Mate). Find a move that stops it.",
+              "task": { "moves": ["g7g6", "d8e7", "d8f6"], "hint": ["f7"] },
+              "success": "Threat parried. An early queen can be chased around by your developing pieces.",
+              "reply": "h5f3"
+            },
+            {
+              "fen": "r1bqkbnr/pppp1p1p/2n3p1/4p3/2B1P3/5Q2/PPPP1PPP/RNB1K1NR b KQkq - 1 4",
+              "orientation": "b",
+              "text": "The queen moved to f3 and attacks f7 again. Block the line and develop a piece in one move.",
+              "task": { "moves": ["g8f6"], "hint": ["g8", "f6"] },
+              "success": "Nf6 defends, develops and prepares to castle. White's queen has wasted time."
+            }
+          ]
+        },
+        {
+          "id": "scholars-mate",
+          "title": "Spot Scholar's Mate",
+          "steps": [
+            {
+              "fen": "r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4",
+              "text": "Now you're on the other side. Black's last move, Nf6, attacked your queen but forgot about f7. The bishop on c4 and queen on h5 both aim there. Deliver checkmate.",
+              "task": { "mate": true, "hint": ["h5", "f7"] },
+              "success": "Checkmate! f7 is only defended by the king early in the game — always check it."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tactics",
+      "title": "Pattern tactics",
+      "level": "Intermediate",
+      "icon": "♞",
+      "summary": "Forks, pins, skewers and the tricks that win material.",
+      "lessons": [
+        {
+          "id": "fork",
+          "title": "The knight fork",
+          "steps": [
+            {
+              "fen": "6k1/3q1p1p/6p1/8/4N3/8/5PPP/6K1 w - - 0 1",
+              "text": "A fork attacks two things at once. Find the knight jump that checks the king and hits the queen.",
+              "task": { "moves": ["e4f6"], "hint": ["e4", "f6"] },
+              "success": "Check! Black must deal with the king first…",
+              "reply": "auto"
+            },
+            {
+              "fen": "auto",
+              "text": "…which leaves the queen hanging. Take it.",
+              "task": { "moves": ["f6d7"], "hint": ["f6", "d7"] },
+              "success": "Queen won. Look for squares where a knight attacks the king and a big piece together."
+            }
+          ]
+        },
+        {
+          "id": "pin",
+          "title": "The pin",
+          "steps": [
+            {
+              "fen": "r1bqkbnr/ppp2ppp/2np4/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 4",
+              "text": "A pin attacks a piece that can't move without exposing something more valuable behind it. The d7 square is empty, so the knight on c6 and the king on e8 are on the same diagonal. Pin the knight.",
+              "task": { "moves": ["f1b5"], "hint": ["f1", "b5"] },
+              "success": "The knight on c6 is pinned — if it moves, your bishop would be giving check, so it can't."
+            }
+          ]
+        },
+        {
+          "id": "skewer",
+          "title": "The skewer",
+          "steps": [
+            {
+              "fen": "4q3/8/8/4k3/8/8/8/R5K1 w - - 0 1",
+              "text": "A skewer is a pin in reverse: you attack a valuable piece, and when it moves, you win the piece behind it. The black king and queen share the e-file. Check along it.",
+              "task": { "moves": ["a1e1"], "hint": ["a1", "e1"] },
+              "success": "The king has to step off the file…",
+              "reply": "auto"
+            },
+            {
+              "fen": "auto",
+              "text": "…and the queen is left behind. Collect it.",
+              "task": { "moves": ["e1e8"], "hint": ["e1", "e8"] },
+              "success": "Skewered! Lines with a king in front of a queen or rook are always worth checking."
+            }
+          ]
+        },
+        {
+          "id": "back-rank",
+          "title": "Back-rank mate",
+          "steps": [
+            {
+              "fen": "6k1/5ppp/8/8/8/8/8/3R2K1 w - - 0 1",
+              "text": "Black's king is boxed in by its own pawns. A rook or queen on the back rank is checkmate. Find it.",
+              "task": { "mate": true, "hint": ["d1", "d8"] },
+              "success": "Back-rank mate. In your own games, give your king an escape square (like h3 or g3) once things calm down."
+            }
+          ]
+        },
+        {
+          "id": "discovered",
+          "title": "Discovered attack",
+          "steps": [
+            {
+              "fen": "3k3q/8/8/4N3/8/8/1B6/6K1 w - - 0 1",
+              "text": "Your bishop on b2 is aimed at the queen on h8, but your own knight is in the way. Move the knight with check — the bishop's attack is uncovered at the same time.",
+              "task": { "moves": ["e5f7", "e5c6"], "hint": ["e5"] },
+              "success": "Double trouble: the knight checks the king while the bishop now attacks the queen.",
+              "reply": "auto"
+            },
+            {
+              "fen": "auto",
+              "text": "Black had to answer the check. Take the queen.",
+              "task": { "moves": ["b2h8"], "hint": ["b2", "h8"] },
+              "success": "Discovered attacks are powerful because the opponent can only answer one of the two threats."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "strategy",
+      "title": "Positional play",
+      "level": "Intermediate",
+      "icon": "♟",
+      "summary": "Open files, outposts and passed pawns.",
+      "lessons": [
+        {
+          "id": "open-files",
+          "title": "Rooks on open files",
+          "steps": [
+            {
+              "fen": "r4rk1/ppp2ppp/8/8/8/8/PPP2PPP/R4RK1 w - - 0 1",
+              "text": "Rooks need open lines. The d- and e-files have no pawns at all. Put a rook on one of them before Black does.",
+              "task": { "moves": ["a1d1", "a1e1", "f1d1", "f1e1"], "hint": ["d1", "e1"] },
+              "success": "Your rook now controls the whole file and can invade on the seventh rank later."
+            }
+          ]
+        },
+        {
+          "id": "outpost",
+          "title": "Knight outposts",
+          "steps": [
+            {
+              "fen": "6k1/pp3ppp/3p4/4p3/4P3/2N5/PPP2PPP/6K1 w - - 0 1",
+              "text": "An outpost is a square in enemy territory that no enemy pawn can ever attack. Black has no c-pawn, and the e-pawn has moved past, so d5 is a perfect home for your knight. It's even supported by your e4 pawn.",
+              "task": { "moves": ["c3d5"], "hint": ["c3", "d5"] },
+              "success": "A knight on an outpost is often as strong as a rook — it can't be chased away."
+            }
+          ]
+        },
+        {
+          "id": "passed-pawn",
+          "title": "Passed pawns must be pushed",
+          "steps": [
+            {
+              "fen": "8/5k2/8/1P6/8/8/5K2/8 w - - 0 1",
+              "text": "Your b-pawn is passed: no black pawn can stop it. The black king is too far away to catch it. Push!",
+              "task": { "moves": ["b5b6"], "hint": ["b5", "b6"] },
+              "success": "Keep going.",
+              "reply": "auto"
+            },
+            {
+              "fen": "auto",
+              "text": "The king is still too slow. Another step.",
+              "task": { "moves": ["b6b7"], "hint": ["b6", "b7"] },
+              "success": "One more and it promotes.",
+              "reply": "auto"
+            },
+            {
+              "fen": "auto",
+              "text": "Promote the pawn to a queen.",
+              "task": { "moves": ["b7b8q"], "hint": ["b7", "b8"] },
+              "success": "A new queen! In endgames, a passed pawn is often worth more than a piece."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "endgames",
+      "title": "Winning endgames",
+      "level": "Advanced",
+      "icon": "♚",
+      "summary": "Basic checkmates and racing pawns.",
+      "lessons": [
+        {
+          "id": "queen-mate",
+          "title": "Queen and king mate",
+          "steps": [
+            {
+              "fen": "k7/8/1K6/8/8/8/7Q/8 w - - 0 1",
+              "text": "The final pattern of every king-and-queen win: your king takes away the escape squares and the queen checks along the edge. Deliver mate.",
+              "task": { "mate": true, "hint": ["h2"] },
+              "success": "Checkmate. Push the king to the edge with your queen, then bring your own king close."
+            }
+          ]
+        },
+        {
+          "id": "rook-mate",
+          "title": "Rook and king mate",
+          "steps": [
+            {
+              "fen": "6k1/8/6K1/8/8/8/8/R7 w - - 0 1",
+              "text": "With a rook it's the same idea. Your king on g6 guards f7, g7 and h7. The rook just needs to check along the back rank.",
+              "task": { "mate": true, "hint": ["a1", "a8"] },
+              "success": "Checkmate. Kings facing each other with the rook on the edge — remember this picture."
+            }
+          ]
+        },
+        {
+          "id": "ladder-mate",
+          "title": "Two-rook ladder",
+          "steps": [
+            {
+              "fen": "6k1/R7/8/8/8/8/8/1R4K1 w - - 0 1",
+              "text": "Two rooks work like a ladder: one cuts off a rank, the other checks on the next. The rook on a7 seals the seventh rank. Mate on the eighth.",
+              "task": { "mate": true, "hint": ["b1", "b8"] },
+              "success": "Ladder mate! The rooks don't even need help from the king."
+            }
+          ]
+        },
+        {
+          "id": "square-rule",
+          "title": "The rule of the square",
+          "steps": [
+            {
+              "fen": "8/8/8/4k3/P7/8/8/7K b - - 0 1",
+              "orientation": "b",
+              "text": "You are Black. Can your king catch the a-pawn? Imagine a square from the pawn to its promotion rank (a4–d4–d8–a8). If your king can step inside it, you catch the pawn. Step in.",
+              "task": { "moves": ["e5d4", "e5d5", "e5d6"], "hint": ["e5"] },
+              "success": "You're inside the square — the pawn can run, but your king will get there first.",
+              "reply": "a4a5"
+            },
+            {
+              "fen": "auto",
+              "orientation": "b",
+              "text": "Keep chasing toward the corner.",
+              "task": { "approach": "a8", "hint": ["a8"] },
+              "success": "The king arrives in time. Counting the square saves a lot of calculation."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

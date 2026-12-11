@@ -1,0 +1,1187 @@
+[
+ {
+  "id": "offline-m1-001",
+  "title": "Mate in 1",
+  "theme": "Mate in 1",
+  "difficulty": "Easy",
+  "rating": 1048,
+  "fen": "2b4r/1pbp4/2pkppP1/8/2QPP1n1/5N1R/5P2/3K1B2 w - - 0 26",
+  "solutionMoves": [
+   "c4c5"
+  ],
+  "solution": "c4c5",
+  "hint": "Every check is worth a look \u2014 which one leaves the king no escape?",
+  "setupFen": "2b4r/1pbp4/2pkppPn/8/2QPP1P1/5N1R/5P2/3K1B2 b - - 0 25",
+  "setupMove": "h6g4"
+ },
+ {
+  "id": "offline-m1-002",
+  "title": "Mate in 1",
+  "theme": "Mate in 1",
+  "difficulty": "Easy",
+  "rating": 832,
+  "fen": "rn2k1nQ/p1pqp3/6p1/1p3pPp/2p5/PP6/4PP1P/1NB1K1NR w Kq - 0 13",
+  "solutionMoves": [
+   "h8g8"
+  ],
+  "solution": "h8g8",
+  "hint": "Every check is worth a look \u2014 which one leaves the king no escape?",
+  "setupFen": "rn2k1nQ/p1pqp3/6p1/1p1p1pPp/2R5/PP6/4PP1P/1NB1K1NR b Kq - 0 12",
+  "setupMove": "d5c4"
+ },
+ {
+  "id": "offline-m1-003",
+  "title": "Mate in 1",
+  "theme": "Mate in 1",
+  "difficulty": "Easy",
+  "rating": 992,
+  "fen": "1n3k1r/p1pp1p1p/5Kp1/8/8/8/PP1Pq2P/R1B4Q b - - 3 19",
+  "solutionMoves": [
+   "e2e7"
+  ],
+  "solution": "e2e7",
+  "hint": "Every check is worth a look \u2014 which one leaves the king no escape?",
+  "setupFen": "Qn3k1r/p1pp1p1p/5Kp1/8/8/8/PP1Pq2P/R1B5 w - - 2 19",
+  "setupMove": "a8h1"
+ },
+ {
+  "id": "offline-m1-004",
+  "title": "Mate in 1",
+  "theme": "Mate in 1",
+  "difficulty": "Easy",
+  "rating": 976,
+  "fen": "q1b2bnr/1p3pp1/3kp2p/3p4/P4P1P/6P1/1PQ1P3/2RK1BNR w - - 0 15",
+  "solutionMoves": [
+   "c2c7"
+  ],
+  "solution": "c2c7",
+  "hint": "Every check is worth a look \u2014 which one leaves the king no escape?",
+  "setupFen": "N1b2bnr/1p3pp1/3kp2p/q2p4/P4P1P/6P1/1PQ1P3/2RK1BNR b - - 1 14",
+  "setupMove": "a5a8"
+ },
+ {
+  "id": "offline-m1-005",
+  "title": "Mate in 1",
+  "theme": "Mate in 1",
+  "difficulty": "Easy",
+  "rating": 752,
+  "fen": "6k1/7p/4pp1b/6pK/7Q/5P1q/3PN3/8 b - - 1 40",
+  "solutionMoves": [
+   "h3h4"
+  ],
+  "solution": "h3h4",
+  "hint": "Every check is worth a look \u2014 which one leaves the king no escape?",
+  "setupFen": "6k1/7p/4pp1b/6pK/2Q5/5P1q/3PN3/8 w - - 0 40",
+  "setupMove": "c4h4"
+ },
+ {
+  "id": "offline-m1-006",
+  "title": "Mate in 1",
+  "theme": "Mate in 1",
+  "difficulty": "Easy",
+  "rating": 912,
+  "fen": "r1bqk1n1/pppp1ppr/4p2p/8/2P3P1/P4P2/R2PP2P/2BQKBNR b Kq - 0 8",
+  "solutionMoves": [
+   "d8h4"
+  ],
+  "solution": "d8h4",
+  "hint": "Every check is worth a look \u2014 which one leaves the king no escape?",
+  "setupFen": "r1bqk1n1/pppp1ppr/4p2p/8/2P3P1/b4P2/RP1PP2P/2BQKBNR w Kq - 0 8",
+  "setupMove": "b2a3"
+ },
+ {
+  "id": "offline-m1-007",
+  "title": "Mate in 1",
+  "theme": "Mate in 1",
+  "difficulty": "Easy",
+  "rating": 920,
+  "fen": "r1bqk1n1/p1pp1ppr/1p2p2p/8/P1P3P1/5P2/R2PP2P/2BQKBNR b Kq - 0 9",
+  "solutionMoves": [
+   "d8h4"
+  ],
+  "solution": "d8h4",
+  "hint": "Every check is worth a look \u2014 which one leaves the king no escape?",
+  "setupFen": "r1bqk1n1/p1pp1ppr/1p2p2p/8/2P3P1/P4P2/R2PP2P/2BQKBNR w Kq - 0 9",
+  "setupMove": "a3a4"
+ },
+ {
+  "id": "offline-m1-008",
+  "title": "Mate in 1",
+  "theme": "Mate in 1",
+  "difficulty": "Easy",
+  "rating": 872,
+  "fen": "4kbnr/4p1p1/1p1pq2p/5p2/3P4/5PPP/PBr1BK2/RN1N2R1 b k - 2 17",
+  "solutionMoves": [
+   "e6e2"
+  ],
+  "solution": "e6e2",
+  "hint": "Every check is worth a look \u2014 which one leaves the king no escape?",
+  "setupFen": "4kbnr/4p1p1/1p1pq2p/5p2/3P4/5PPP/PBr2K2/RN1N1BR1 w k - 1 17",
+  "setupMove": "f1e2"
+ },
+ {
+  "id": "offline-m1-009",
+  "title": "Mate in 1",
+  "theme": "Mate in 1",
+  "difficulty": "Easy",
+  "rating": 960,
+  "fen": "r5r1/1b3p2/1p6/3p1k2/P2P1N1Q/P6P/2P2P2/4KB2 w - - 2 29",
+  "solutionMoves": [
+   "f1d3"
+  ],
+  "solution": "f1d3",
+  "hint": "Every check is worth a look \u2014 which one leaves the king no escape?",
+  "setupFen": "r5r1/1b3p2/1p4k1/3p4/P2P1N1Q/P6P/2P2P2/4KB2 b - - 1 28",
+  "setupMove": "g6f5"
+ },
+ {
+  "id": "offline-m1-010",
+  "title": "Mate in 1",
+  "theme": "Mate in 1",
+  "difficulty": "Easy",
+  "rating": 944,
+  "fen": "1q6/3k1p2/4p2p/p7/K7/8/PP1P2N1/2R2B2 b - - 2 27",
+  "solutionMoves": [
+   "b8b4"
+  ],
+  "solution": "b8b4",
+  "hint": "Every check is worth a look \u2014 which one leaves the king no escape?",
+  "setupFen": "1q6/3k1p2/4p2p/p7/8/1K6/PP1P2N1/2R2B2 w - - 1 27",
+  "setupMove": "b3a4"
+ },
+ {
+  "id": "offline-m1-011",
+  "title": "Mate in 1",
+  "theme": "Mate in 1",
+  "difficulty": "Easy",
+  "rating": 1056,
+  "fen": "1n2k2r/rq1p2Q1/b4p2/pp2n3/4P3/BPP5/P1RNK2P/R3N3 w - - 3 39",
+  "solutionMoves": [
+   "g7e7"
+  ],
+  "solution": "g7e7",
+  "hint": "Every check is worth a look \u2014 which one leaves the king no escape?",
+  "setupFen": "1n2k3/rq1p2Q1/b4p2/pp2n3/4P2r/BPP5/P1RNK2P/R3N3 b - - 2 38",
+  "setupMove": "h4h8"
+ },
+ {
+  "id": "offline-m1-012",
+  "title": "Mate in 1",
+  "theme": "Mate in 1",
+  "difficulty": "Easy",
+  "rating": 1040,
+  "fen": "r1bq1k2/2p4R/1p1ppp2/7Q/1b1P4/8/PPP2Pr1/R1BK4 w - - 2 19",
+  "solutionMoves": [
+   "h5f7"
+  ],
+  "solution": "h5f7",
+  "hint": "Every check is worth a look \u2014 which one leaves the king no escape?",
+  "setupFen": "r1bqk3/2p4R/1p1ppp2/7Q/1b1P4/8/PPP2Pr1/R1BK4 b - - 1 18",
+  "setupMove": "e8f8"
+ },
+ {
+  "id": "offline-m1-013",
+  "title": "Mate in 1",
+  "theme": "Mate in 1",
+  "difficulty": "Easy",
+  "rating": 1040,
+  "fen": "r1bq3R/2p3k1/1p1ppp2/7Q/1b1P4/8/PPP2Pr1/R1BK4 w - - 4 20",
+  "solutionMoves": [
+   "h5h7"
+  ],
+  "solution": "h5h7",
+  "hint": "Every check is worth a look \u2014 which one leaves the king no escape?",
+  "setupFen": "r1bq1k1R/2p5/1p1ppp2/7Q/1b1P4/8/PPP2Pr1/R1BK4 b - - 3 19",
+  "setupMove": "f8g7"
+ },
+ {
+  "id": "offline-m1-014",
+  "title": "Mate in 1",
+  "theme": "Mate in 1",
+  "difficulty": "Easy",
+  "rating": 1064,
+  "fen": "q4bnr/4p1pp/p3Qp2/2k5/P4P2/1rP2N2/1P1P3P/RNB2K1R w - - 2 17",
+  "solutionMoves": [
+   "d2d4"
+  ],
+  "solution": "d2d4",
+  "hint": "Every check is worth a look \u2014 which one leaves the king no escape?",
+  "setupFen": "q4bnr/4p1pp/p1k1Qp2/8/P4P2/1rP2N2/1P1P3P/RNB2K1R b - - 1 16",
+  "setupMove": "c6c5"
+ },
+ {
+  "id": "offline-m1-015",
+  "title": "Mate in 1",
+  "theme": "Mate in 1",
+  "difficulty": "Easy",
+  "rating": 1048,
+  "fen": "rnb1kbnB/pp3p1p/3pp3/2p5/5q1P/NP3N2/P1PPP1P1/R2QKB1R b KQq - 0 8",
+  "solutionMoves": [
+   "f4g3"
+  ],
+  "solution": "f4g3",
+  "hint": "Every check is worth a look \u2014 which one leaves the king no escape?",
+  "setupFen": "rnb1kbnr/pp3pBp/3pp3/2p5/5q1P/NP3N2/P1PPP1P1/R2QKB1R w KQkq - 0 8",
+  "setupMove": "g7h8"
+ },
+ {
+  "id": "offline-m1-016",
+  "title": "Mate in 1",
+  "theme": "Mate in 1",
+  "difficulty": "Easy",
+  "rating": 1096,
+  "fen": "r2r4/8/4Q1pk/pb3p1p/1n1P3P/1Pq1P1P1/3N1P2/1KBR4 b - - 4 38",
+  "solutionMoves": [
+   "b5d3"
+  ],
+  "solution": "b5d3",
+  "hint": "Every check is worth a look \u2014 which one leaves the king no escape?",
+  "setupFen": "r2r4/8/4Q1pk/pb3p1p/1n1P3P/1Pq1P1P1/3N1P2/K1BR4 w - - 3 38",
+  "setupMove": "a1b1"
+ },
+ {
+  "id": "offline-m1-017",
+  "title": "Mate in 1",
+  "theme": "Mate in 1",
+  "difficulty": "Easy",
+  "rating": 984,
+  "fen": "r1b2bnr/pppnpp1p/6p1/k3p3/8/1QN4P/PPPP1PP1/R1B1K1NR w KQ - 0 12",
+  "solutionMoves": [
+   "b3b5"
+  ],
+  "solution": "b3b5",
+  "hint": "Every check is worth a look \u2014 which one leaves the king no escape?",
+  "setupFen": "r1b2bnr/pppnpppp/8/k3p3/8/1QN4P/PPPP1PP1/R1B1K1NR b KQ - 2 11",
+  "setupMove": "g7g6"
+ },
+ {
+  "id": "offline-m1-018",
+  "title": "Mate in 1",
+  "theme": "Mate in 1",
+  "difficulty": "Easy",
+  "rating": 992,
+  "fen": "1n3b2/8/qp1p1k2/p1p1pb2/P6P/R1P1P3/1P1P1P2/1NBK2NR b - - 7 28",
+  "solutionMoves": [
+   "a6f1"
+  ],
+  "solution": "a6f1",
+  "hint": "Every check is worth a look \u2014 which one leaves the king no escape?",
+  "setupFen": "1n3b2/8/qp1p1k2/p1p1pb2/P6P/R1P1P3/1PKP1P2/1NB3NR w - - 6 28",
+  "setupMove": "c2d1"
+ },
+ {
+  "id": "offline-m1-019",
+  "title": "Mate in 1",
+  "theme": "Mate in 1",
+  "difficulty": "Easy",
+  "rating": 864,
+  "fen": "r1bqk2r/2pppp1p/1p4p1/p5N1/3nP3/3P1QP1/PPP2PBP/RN1K3R w kq - 1 11",
+  "solutionMoves": [
+   "f3f7"
+  ],
+  "solution": "f3f7",
+  "hint": "Every check is worth a look \u2014 which one leaves the king no escape?",
+  "setupFen": "r1bqk2r/2pppp1p/1pn3p1/p5N1/4P3/3P1QP1/PPP2PBP/RN1K3R b kq - 0 10",
+  "setupMove": "c6d4"
+ },
+ {
+  "id": "offline-m1-020",
+  "title": "Mate in 1",
+  "theme": "Mate in 1",
+  "difficulty": "Easy",
+  "rating": 864,
+  "fen": "1r6/3Qnkpp/1p2pp2/3p3P/5P2/2P3RK/3Pq1P1/8 b - - 1 27",
+  "solutionMoves": [
+   "e2h5"
+  ],
+  "solution": "e2h5",
+  "hint": "Every check is worth a look \u2014 which one leaves the king no escape?",
+  "setupFen": "1r6/3Qnkpp/1p2pp2/3p3P/5PK1/2P3R1/3Pq1P1/8 w - - 0 27",
+  "setupMove": "g4h3"
+ },
+ {
+  "id": "offline-m1-021",
+  "title": "Mate in 1",
+  "theme": "Mate in 1",
+  "difficulty": "Easy",
+  "rating": 1008,
+  "fen": "7r/k7/3p4/p1p1p3/P1P5/3Pb3/6Q1/1R1K4 w - - 0 45",
+  "solutionMoves": [
+   "g2b7"
+  ],
+  "solution": "g2b7",
+  "hint": "Every check is worth a look \u2014 which one leaves the king no escape?",
+  "setupFen": "7r/k7/1p1p4/P1p1p3/P1P5/3Pb3/6Q1/1R1K4 b - - 0 44",
+  "setupMove": "b6a5"
+ },
+ {
+  "id": "offline-m1-022",
+  "title": "Mate in 1",
+  "theme": "Mate in 1",
+  "difficulty": "Easy",
+  "rating": 976,
+  "fen": "7r/6Q1/k2p4/p1p1p3/P1P5/3Pb3/8/1R1K4 w - - 2 46",
+  "solutionMoves": [
+   "g7b7"
+  ],
+  "solution": "g7b7",
+  "hint": "Every check is worth a look \u2014 which one leaves the king no escape?",
+  "setupFen": "7r/k5Q1/3p4/p1p1p3/P1P5/3Pb3/8/1R1K4 b - - 1 45",
+  "setupMove": "a7a6"
+ },
+ {
+  "id": "offline-m1-023",
+  "title": "Mate in 1",
+  "theme": "Mate in 1",
+  "difficulty": "Easy",
+  "rating": 808,
+  "fen": "5Qn1/p5pr/5pk1/3pp2p/4P3/1P2K2N/P1qP1P1P/RN6 b - - 0 18",
+  "solutionMoves": [
+   "c2e4"
+  ],
+  "solution": "c2e4",
+  "hint": "Every check is worth a look \u2014 which one leaves the king no escape?",
+  "setupFen": "1Q3bn1/p5pr/5pk1/3pp2p/4P3/1P2K2N/P1qP1P1P/RN6 w - - 0 18",
+  "setupMove": "b8f8"
+ },
+ {
+  "id": "offline-m1-024",
+  "title": "Mate in 1",
+  "theme": "Mate in 1",
+  "difficulty": "Easy",
+  "rating": 896,
+  "fen": "6Q1/p5pr/5pk1/4p2p/4p3/1P2K2N/P1qP1P1P/RN6 b - - 0 19",
+  "solutionMoves": [
+   "c2d3"
+  ],
+  "solution": "c2d3",
+  "hint": "Every check is worth a look \u2014 which one leaves the king no escape?",
+  "setupFen": "5Qn1/p5pr/5pk1/4p2p/4p3/1P2K2N/P1qP1P1P/RN6 w - - 0 19",
+  "setupMove": "f8g8"
+ },
+ {
+  "id": "offline-m1-025",
+  "title": "Mate in 1",
+  "theme": "Mate in 1",
+  "difficulty": "Easy",
+  "rating": 928,
+  "fen": "6Q1/p5pr/6k1/4pp1p/4p3/1P2K2N/P1qP1P1P/RN6 w - - 0 20",
+  "solutionMoves": [
+   "g8e6"
+  ],
+  "solution": "g8e6",
+  "hint": "Every check is worth a look \u2014 which one leaves the king no escape?",
+  "setupFen": "6Q1/p5pr/5pk1/4p2p/4p3/1P2K2N/P1qP1P1P/RN6 b - - 0 19",
+  "setupMove": "f6f5"
+ },
+ {
+  "id": "offline-m1-026",
+  "title": "Mate in 1",
+  "theme": "Mate in 1",
+  "difficulty": "Easy",
+  "rating": 888,
+  "fen": "5Q2/p5pr/6k1/4pp1p/4p3/1P2K2N/P1qP1P1P/RN6 b - - 1 20",
+  "solutionMoves": [
+   "c2d3"
+  ],
+  "solution": "c2d3",
+  "hint": "Every check is worth a look \u2014 which one leaves the king no escape?",
+  "setupFen": "6Q1/p5pr/6k1/4pp1p/4p3/1P2K2N/P1qP1P1P/RN6 w - - 0 20",
+  "setupMove": "g8f8"
+ },
+ {
+  "id": "offline-m1-027",
+  "title": "Mate in 1",
+  "theme": "Mate in 1",
+  "difficulty": "Easy",
+  "rating": 888,
+  "fen": "5Q2/p5pr/q5k1/4pp1p/4p3/1P2K2N/P2P1P1P/RN6 b - - 5 22",
+  "solutionMoves": [
+   "a6d3"
+  ],
+  "solution": "a6d3",
+  "hint": "Every check is worth a look \u2014 which one leaves the king no escape?",
+  "setupFen": "6Q1/p5pr/q5k1/4pp1p/4p3/1P2K2N/P2P1P1P/RN6 w - - 4 22",
+  "setupMove": "g8f8"
+ },
+ {
+  "id": "offline-m1-028",
+  "title": "Mate in 1",
+  "theme": "Mate in 1",
+  "difficulty": "Easy",
+  "rating": 912,
+  "fen": "r4b1r/2pqp1pp/kp1p1p2/1N1Q4/p1PP1P2/3P4/PP2K2P/R1B3NR w - - 6 19",
+  "solutionMoves": [
+   "d5a8"
+  ],
+  "solution": "d5a8",
+  "hint": "Every check is worth a look \u2014 which one leaves the king no escape?",
+  "setupFen": "r2q1b1r/2p1p1pp/kp1p1p2/1N1Q4/p1PP1P2/3P4/PP2K2P/R1B3NR b - - 5 18",
+  "setupMove": "d8d7"
+ },
+ {
+  "id": "offline-m1-029",
+  "title": "Mate in 1",
+  "theme": "Mate in 1",
+  "difficulty": "Easy",
+  "rating": 920,
+  "fen": "r1b1k1nr/npqp3p/5p2/2p2K1P/1pP5/3P4/P2NPP2/R3QB1R b kq - 2 17",
+  "solutionMoves": [
+   "d7d5"
+  ],
+  "solution": "d7d5",
+  "hint": "Every check is worth a look \u2014 which one leaves the king no escape?",
+  "setupFen": "r1b1k1nr/npqp3p/5p2/2p4P/1pP2K2/3P4/P2NPP2/R3QB1R w kq - 1 17",
+  "setupMove": "f4f5"
+ },
+ {
+  "id": "offline-m1-030",
+  "title": "Mate in 1",
+  "theme": "Mate in 1",
+  "difficulty": "Easy",
+  "rating": 904,
+  "fen": "8/8/2Q2p2/2p2kr1/1p6/3P1K2/P3P3/8 w - - 13 50",
+  "solutionMoves": [
+   "c6e4"
+  ],
+  "solution": "c6e4",
+  "hint": "Every check is worth a look \u2014 which one leaves the king no escape?",
+  "setupFen": "8/8/2Q1kp2/2p3r1/1p6/3P1K2/P3P3/8 b - - 12 49",
+  "setupMove": "e6f5"
+ },
+ {
+  "id": "offline-m1-031",
+  "title": "Mate in 1",
+  "theme": "Mate in 1",
+  "difficulty": "Easy",
+  "rating": 968,
+  "fen": "2bqk3/r1ppp1Q1/pp4p1/5p2/2P4r/6P1/3PPK2/1N3BR1 w - - 0 18",
+  "solutionMoves": [
+   "g7g8"
+  ],
+  "solution": "g7g8",
+  "hint": "Every check is worth a look \u2014 which one leaves the king no escape?",
+  "setupFen": "2bqk3/r1ppp1Q1/pp4pr/5p2/2P4P/6P1/3PPK2/1N3BR1 b - - 2 17",
+  "setupMove": "h6h4"
+ },
+ {
+  "id": "offline-m1-032",
+  "title": "Mate in 1",
+  "theme": "Mate in 1",
+  "difficulty": "Easy",
+  "rating": 1000,
+  "fen": "2bqk3/r1ppp1Q1/1p4p1/p4p2/2P4P/8/3PPK2/1N3BR1 w - - 0 19",
+  "solutionMoves": [
+   "g7g8"
+  ],
+  "solution": "g7g8",
+  "hint": "Every check is worth a look \u2014 which one leaves the king no escape?",
+  "setupFen": "2bqk3/r1ppp1Q1/pp4p1/5p2/2P4P/8/3PPK2/1N3BR1 b - - 0 18",
+  "setupMove": "a6a5"
+ },
+ {
+  "id": "offline-m1-033",
+  "title": "Mate in 1",
+  "theme": "Mate in 1",
+  "difficulty": "Easy",
+  "rating": 1016,
+  "fen": "r7/p1p1kpQ1/np2b3/q6p/P6N/K2P4/2P1P1P1/5B1R b - - 4 19",
+  "solutionMoves": [
+   "a5b4"
+  ],
+  "solution": "a5b4",
+  "hint": "Every check is worth a look \u2014 which one leaves the king no escape?",
+  "setupFen": "r7/p1p1kpQ1/np2b3/q6p/P6N/1K1P4/2P1P1P1/5B1R w - - 3 19",
+  "setupMove": "b3a3"
+ },
+ {
+  "id": "offline-m1-034",
+  "title": "Mate in 1",
+  "theme": "Mate in 1",
+  "difficulty": "Easy",
+  "rating": 968,
+  "fen": "1r5Q/p2k1p2/np2b3/q1p5/P6N/K2P2P1/2P1P3/5B1R b - - 0 23",
+  "solutionMoves": [
+   "a5b4"
+  ],
+  "solution": "a5b4",
+  "hint": "Every check is worth a look \u2014 which one leaves the king no escape?",
+  "setupFen": "1r5Q/p2k1p2/np2b3/q1p5/P6N/K2P4/2P1P1P1/5B1R w - - 3 23",
+  "setupMove": "g2g3"
+ },
+ {
+  "id": "offline-m1-035",
+  "title": "Mate in 1",
+  "theme": "Mate in 1",
+  "difficulty": "Easy",
+  "rating": 1032,
+  "fen": "r1bqkbnr/p2pp2p/5p2/p1pQ4/6p1/P1P1P3/1P1P1PPP/RNB1K1NR w KQkq - 0 8",
+  "solutionMoves": [
+   "d5h5"
+  ],
+  "solution": "d5h5",
+  "hint": "Every check is worth a look \u2014 which one leaves the king no escape?",
+  "setupFen": "r1bqkbnr/p2pp2p/p4p2/2pQ4/6p1/P1P1P3/1P1P1PPP/RNB1K1NR b KQkq - 1 7",
+  "setupMove": "a6a5"
+ },
+ {
+  "id": "offline-m1-036",
+  "title": "Mate in 1",
+  "theme": "Mate in 1",
+  "difficulty": "Easy",
+  "rating": 1008,
+  "fen": "r2qkbnr/p2pp2p/b4p2/p1pQ4/2P3p1/P3P3/1P1P1PPP/RNB1K1NR w KQkq - 1 9",
+  "solutionMoves": [
+   "d5h5"
+  ],
+  "solution": "d5h5",
+  "hint": "Every check is worth a look \u2014 which one leaves the king no escape?",
+  "setupFen": "r1bqkbnr/p2pp2p/5p2/p1pQ4/2P3p1/P3P3/1P1P1PPP/RNB1K1NR b KQkq - 0 8",
+  "setupMove": "c8a6"
+ },
+ {
+  "id": "offline-m1-037",
+  "title": "Mate in 1",
+  "theme": "Mate in 1",
+  "difficulty": "Easy",
+  "rating": 1032,
+  "fen": "rn1qkbnr/1b1pp1p1/5p1p/p1P5/8/3BP2N/PPP2PPP/RN1QK2R w KQkq - 0 8",
+  "solutionMoves": [
+   "d3g6"
+  ],
+  "solution": "d3g6",
+  "hint": "Every check is worth a look \u2014 which one leaves the king no escape?",
+  "setupFen": "rn1qkbnr/1b1pppp1/7p/p1P5/8/3BP2N/PPP2PPP/RN1QK2R b KQkq - 2 7",
+  "setupMove": "f7f6"
+ },
+ {
+  "id": "offline-m1-038",
+  "title": "Mate in 1",
+  "theme": "Mate in 1",
+  "difficulty": "Easy",
+  "rating": 1032,
+  "fen": "rn1qkbnr/3pp1p1/5p1p/p1P5/8/3BP2N/PPPK1PbP/RN1Q3R w kq - 0 9",
+  "solutionMoves": [
+   "d3g6"
+  ],
+  "solution": "d3g6",
+  "hint": "Every check is worth a look \u2014 which one leaves the king no escape?",
+  "setupFen": "rn1qkbnr/1b1pp1p1/5p1p/p1P5/8/3BP2N/PPPK1PPP/RN1Q3R b kq - 1 8",
+  "setupMove": "b7g2"
+ },
+ {
+  "id": "offline-m1-039",
+  "title": "Mate in 1",
+  "theme": "Mate in 1",
+  "difficulty": "Easy",
+  "rating": 952,
+  "fen": "1rbqk3/1p1ppp2/2p5/p1n3p1/2P3P1/1PQ5/P2PPP2/R1B1KB2 w Q - 1 15",
+  "solutionMoves": [
+   "c3h8"
+  ],
+  "solution": "c3h8",
+  "hint": "Every check is worth a look \u2014 which one leaves the king no escape?",
+  "setupFen": "r1bqk3/1p1ppp2/2p5/p1n3p1/2P3P1/1PQ5/P2PPP2/R1B1KB2 b Qq - 0 14",
+  "setupMove": "a8b8"
+ },
+ {
+  "id": "offline-m1-040",
+  "title": "Mate in 1",
+  "theme": "Mate in 1",
+  "difficulty": "Easy",
+  "rating": 952,
+  "fen": "1rbqk3/1p1ppp2/2p5/p5p1/2P3P1/PnQ5/3PPP2/R1B1KB2 w Q - 0 16",
+  "solutionMoves": [
+   "c3h8"
+  ],
+  "solution": "c3h8",
+  "hint": "Every check is worth a look \u2014 which one leaves the king no escape?",
+  "setupFen": "1rbqk3/1p1ppp2/2p5/p1n3p1/2P3P1/PPQ5/3PPP2/R1B1KB2 b Q - 0 15",
+  "setupMove": "c5b3"
+ },
+ {
+  "id": "offline-m1-041",
+  "title": "Mate in 1",
+  "theme": "Mate in 1",
+  "difficulty": "Easy",
+  "rating": 928,
+  "fen": "1rb1k3/1pqppp2/8/p1p3p1/2P3P1/P6Q/3PPP2/R1B1KB2 w Q - 0 18",
+  "solutionMoves": [
+   "h3h8"
+  ],
+  "solution": "h3h8",
+  "hint": "Every check is worth a look \u2014 which one leaves the king no escape?",
+  "setupFen": "1rb1k3/1pqppp2/2p5/p5p1/2P3P1/P6Q/3PPP2/R1B1KB2 b Q - 2 17",
+  "setupMove": "c6c5"
+ },
+ {
+  "id": "offline-m1-042",
+  "title": "Mate in 1",
+  "theme": "Mate in 1",
+  "difficulty": "Easy",
+  "rating": 936,
+  "fen": "1rbk4/1pqppp2/8/p1p3p1/2P3P1/P7/3PPP2/R1B1KB1Q w Q - 2 19",
+  "solutionMoves": [
+   "h1h8"
+  ],
+  "solution": "h1h8",
+  "hint": "Every check is worth a look \u2014 which one leaves the king no escape?",
+  "setupFen": "1rb1k3/1pqppp2/8/p1p3p1/2P3P1/P7/3PPP2/R1B1KB1Q b Q - 1 18",
+  "setupMove": "e8d8"
+ },
+ {
+  "id": "offline-m1-043",
+  "title": "Mate in 1",
+  "theme": "Mate in 1",
+  "difficulty": "Easy",
+  "rating": 1024,
+  "fen": "1rb5/1p1ppp2/1q2k3/p1p3p1/2P3P1/P4P2/1B1PP2Q/R3KB2 w Q - 3 23",
+  "solutionMoves": [
+   "h2e5"
+  ],
+  "solution": "h2e5",
+  "hint": "Every check is worth a look \u2014 which one leaves the king no escape?",
+  "setupFen": "1rb5/1p1ppp2/1q1k4/p1p3p1/2P3P1/P4P2/1B1PP2Q/R3KB2 b Q - 2 22",
+  "setupMove": "d6e6"
+ },
+ {
+  "id": "offline-m1-044",
+  "title": "Mate in 1",
+  "theme": "Mate in 1",
+  "difficulty": "Easy",
+  "rating": 936,
+  "fen": "8/1Q1pp3/4kp2/p1p3p1/2P3P1/q4P2/3PPK2/5B2 w - - 0 27",
+  "solutionMoves": [
+   "b7d5"
+  ],
+  "solution": "b7d5",
+  "hint": "Every check is worth a look \u2014 which one leaves the king no escape?",
+  "setupFen": "8/1Q1ppp2/4k3/p1p3p1/2P3P1/q4P2/3PPK2/5B2 b - - 0 26",
+  "setupMove": "f7f6"
+ },
+ {
+  "id": "offline-m1-045",
+  "title": "Mate in 1",
+  "theme": "Mate in 1",
+  "difficulty": "Easy",
+  "rating": 912,
+  "fen": "rnb5/ppp2pp1/1k1pp3/6p1/QPP3P1/N2P1P1r/7P/4K2R w - - 2 22",
+  "solutionMoves": [
+   "a4b5"
+  ],
+  "solution": "a4b5",
+  "hint": "Every check is worth a look \u2014 which one leaves the king no escape?",
+  "setupFen": "rnb5/ppp2pp1/2kpp3/6p1/QPP3P1/N2P1P1r/7P/4K2R b - - 1 21",
+  "setupMove": "c6b6"
+ },
+ {
+  "id": "offline-m2-046",
+  "title": "Mate in 2",
+  "theme": "Mate in 2",
+  "difficulty": "Medium",
+  "rating": 1282,
+  "fen": "rnB4r/1p5p/p1p2ppn/2qpp1k1/1P6/N1BPPPP1/P6P/R2QK1NR w KQ - 1 23",
+  "solutionMoves": [
+   "f3f4",
+   "e5f4",
+   "g1h3"
+  ],
+  "solution": "f3f4 e5f4 g1h3",
+  "hint": "Look for a forcing first move that leaves the king no good defence.",
+  "setupFen": "rnB4r/1p5p/p1pq1ppn/3pp1k1/1P6/N1BPPPP1/P6P/R2QK1NR b KQ - 0 22",
+  "setupMove": "d6c5"
+ },
+ {
+  "id": "offline-m2-047",
+  "title": "Mate in 2",
+  "theme": "Mate in 2",
+  "difficulty": "Easy",
+  "rating": 1198,
+  "fen": "rnbq1br1/p1ppp1k1/1p3p1p/8/P1Q1P3/2N2P2/1PPP1P1P/R1B1K2R w KQ - 4 10",
+  "solutionMoves": [
+   "h1g1",
+   "g7h8",
+   "c4g8"
+  ],
+  "solution": "h1g1 g7h8 c4g8",
+  "hint": "Look for a forcing first move that leaves the king no good defence.",
+  "setupFen": "rnbq1br1/p1pppk2/1p3p1p/8/P1Q1P3/2N2P2/1PPP1P1P/R1B1K2R b KQ - 3 9",
+  "setupMove": "f7g7"
+ },
+ {
+  "id": "offline-m2-048",
+  "title": "Mate in 2",
+  "theme": "Mate in 2",
+  "difficulty": "Easy",
+  "rating": 1160,
+  "fen": "6k1/7p/4pp1b/6pK/2Q5/5P1P/3PN3/7q b - - 0 39",
+  "solutionMoves": [
+   "h1h3",
+   "c4h4",
+   "h3h4"
+  ],
+  "solution": "h1h3 c4h4 h3h4",
+  "hint": "Look for a forcing first move that leaves the king no good defence.",
+  "setupFen": "6k1/7p/4pp1b/6pn/2Q3K1/5P1P/3PN3/7q w - - 0 39",
+  "setupMove": "g4h5"
+ },
+ {
+  "id": "offline-m2-049",
+  "title": "Mate in 2",
+  "theme": "Mate in 2",
+  "difficulty": "Medium",
+  "rating": 1218,
+  "fen": "rnq4r/p1p5/1p1p1p1b/3kp1p1/P5B1/4P1P1/1PPPQP2/RNB1K3 w Q - 4 17",
+  "solutionMoves": [
+   "e2b5",
+   "d5e4",
+   "b5c4"
+  ],
+  "solution": "e2b5 d5e4 b5c4",
+  "hint": "Look for a forcing first move that leaves the king no good defence.",
+  "setupFen": "rnq4r/p1p5/1p1pkp1b/4p1p1/P5B1/4P1P1/1PPPQP2/RNB1K3 b Q - 3 16",
+  "setupMove": "e6d5"
+ },
+ {
+  "id": "offline-m2-050",
+  "title": "Mate in 2",
+  "theme": "Mate in 2",
+  "difficulty": "Medium",
+  "rating": 1628,
+  "fen": "r3k1n1/2ppq3/1pn5/p4p1K/P7/2NP4/RP2P3/3QN3 b - - 4 24",
+  "solutionMoves": [
+   "e7g7",
+   "h5h4",
+   "g7g4"
+  ],
+  "solution": "e7g7 h5h4 g7g4",
+  "hint": "Look for a forcing first move that leaves the king no good defence.",
+  "setupFen": "r3k1n1/2ppq3/1pn5/p4p2/P6K/2NP4/RP2P3/3QN3 w - - 3 24",
+  "setupMove": "h4h5"
+ },
+ {
+  "id": "offline-m2-051",
+  "title": "Mate in 2",
+  "theme": "Mate in 2",
+  "difficulty": "Easy",
+  "rating": 1186,
+  "fen": "rnb1kb2/3pp3/2p4n/B4pN1/3P1K2/1P2P3/P1P1N1qP/1RQ4R b - - 0 20",
+  "solutionMoves": [
+   "g2g4",
+   "f4e5",
+   "f8g7"
+  ],
+  "solution": "g2g4 f4e5 f8g7",
+  "hint": "Look for a forcing first move that leaves the king no good defence.",
+  "setupFen": "rnb1kb2/3pp3/2p4n/p4pN1/3P1K2/1P2P3/P1PBN1qP/1RQ4R w - - 0 20",
+  "setupMove": "d2a5"
+ },
+ {
+  "id": "offline-m2-052",
+  "title": "Mate in 2",
+  "theme": "Mate in 2",
+  "difficulty": "Medium",
+  "rating": 1294,
+  "fen": "1nb1kb2/3pp3/2p4n/r4pK1/3P4/1P2PN2/P1P1q2P/1RQ4R b - - 1 22",
+  "solutionMoves": [
+   "e2g2",
+   "g5h5",
+   "g2g4"
+  ],
+  "solution": "e2g2 g5h5 g2g4",
+  "hint": "Look for a forcing first move that leaves the king no good defence.",
+  "setupFen": "1nb1kb2/3pp3/2p4n/r4p2/3P1K2/1P2PN2/P1P1q2P/1RQ4R w - - 0 22",
+  "setupMove": "f4g5"
+ },
+ {
+  "id": "offline-m2-053",
+  "title": "Mate in 2",
+  "theme": "Mate in 2",
+  "difficulty": "Medium",
+  "rating": 1274,
+  "fen": "2b1kb2/3pp3/n1p4n/4K3/2PP4/1P2PN2/r3q2P/1RQ4R b - - 2 25",
+  "solutionMoves": [
+   "e2f3",
+   "h1g1",
+   "h6f7"
+  ],
+  "solution": "e2f3 h1g1 h6f7",
+  "hint": "Look for a forcing first move that leaves the king no good defence.",
+  "setupFen": "2b1kb2/3pp3/n1p4n/8/2PP1K2/1P2PN2/r3q2P/1RQ4R w - - 1 25",
+  "setupMove": "f4e5"
+ },
+ {
+  "id": "offline-m2-054",
+  "title": "Mate in 2",
+  "theme": "Mate in 2",
+  "difficulty": "Medium",
+  "rating": 1261,
+  "fen": "2b1kb2/3pp3/n7/r2P4/2K1P3/1P6/5q1R/1RQ5 b - - 0 31",
+  "solutionMoves": [
+   "a5c5",
+   "c4d3",
+   "a6b4"
+  ],
+  "solution": "a5c5 c4d3 a6b4",
+  "hint": "Look for a forcing first move that leaves the king no good defence.",
+  "setupFen": "2b1kb2/3pp3/n7/r2P4/2K1P3/1P6/5q1n/1RQ4R w - - 0 31",
+  "setupMove": "h1h2"
+ },
+ {
+  "id": "offline-m2-055",
+  "title": "Mate in 2",
+  "theme": "Mate in 2",
+  "difficulty": "Easy",
+  "rating": 1181,
+  "fen": "1r6/3k1p2/4p2p/p7/4q3/2K5/PP1P2N1/R1B2B2 b - - 1 23",
+  "solutionMoves": [
+   "b8c8",
+   "c3b3",
+   "e4b4"
+  ],
+  "solution": "b8c8 c3b3 e4b4",
+  "hint": "Look for a forcing first move that leaves the king no good defence.",
+  "setupFen": "1r6/3k1p2/4p2p/p7/4q3/8/PPKP2N1/R1B2B2 w - - 0 23",
+  "setupMove": "c2c3"
+ },
+ {
+  "id": "offline-m2-056",
+  "title": "Mate in 2",
+  "theme": "Mate in 2",
+  "difficulty": "Medium",
+  "rating": 1226,
+  "fen": "r1bR4/2p3k1/1p1ppp2/7Q/1b1P4/8/PPP2r2/R1BK4 w - - 0 21",
+  "solutionMoves": [
+   "h5h6",
+   "g7f7",
+   "h6h7"
+  ],
+  "solution": "h5h6 g7f7 h6h7",
+  "hint": "Look for a forcing first move that leaves the king no good defence.",
+  "setupFen": "r1bR4/2p3k1/1p1ppp2/7Q/1b1P4/8/PPP2Pr1/R1BK4 b - - 0 20",
+  "setupMove": "g2f2"
+ },
+ {
+  "id": "offline-m2-057",
+  "title": "Mate in 2",
+  "theme": "Mate in 2",
+  "difficulty": "Medium",
+  "rating": 1296,
+  "fen": "r2qk3/pppn2b1/3pPp2/8/1P4P1/2PQ4/R6R/1N2K3 w q - 1 22",
+  "solutionMoves": [
+   "d3g6",
+   "e8f8",
+   "g6f7"
+  ],
+  "solution": "d3g6 e8f8 g6f7",
+  "hint": "Look for a forcing first move that leaves the king no good defence.",
+  "setupFen": "r1q1k3/pppn2b1/3pPp2/8/1P4P1/2PQ4/R6R/1N2K3 b q - 0 21",
+  "setupMove": "c8d8"
+ },
+ {
+  "id": "offline-m2-058",
+  "title": "Mate in 2",
+  "theme": "Mate in 2",
+  "difficulty": "Easy",
+  "rating": 1155,
+  "fen": "5r2/r5k1/4Q1p1/q4p1p/3P1P1P/1P2P1P1/1K2b3/1NR5 b - - 0 46",
+  "solutionMoves": [
+   "a5a1",
+   "b2c2",
+   "a7a2"
+  ],
+  "solution": "a5a1 b2c2 a7a2",
+  "hint": "Look for a forcing first move that leaves the king no good defence.",
+  "setupFen": "5r2/r5k1/4Q1p1/q4p1p/3P3P/1P2P1P1/1K2bP2/1NR5 w - - 4 46",
+  "setupMove": "f2f4"
+ },
+ {
+  "id": "offline-m2-059",
+  "title": "Mate in 2",
+  "theme": "Mate in 2",
+  "difficulty": "Medium",
+  "rating": 1239,
+  "fen": "r7/5p1p/3p4/p1p1p1k1/2P1P2R/P5K1/2N5/5R2 w - - 0 47",
+  "solutionMoves": [
+   "h4g4",
+   "g5h6",
+   "f1h1"
+  ],
+  "solution": "h4g4 g5h6 f1h1",
+  "hint": "Look for a forcing first move that leaves the king no good defence.",
+  "setupFen": "r7/5p1p/3p2k1/p1p1p1P1/2P1P2R/P5K1/2N5/5R2 b - - 0 46",
+  "setupMove": "g6g5"
+ },
+ {
+  "id": "offline-m2-060",
+  "title": "Mate in 2",
+  "theme": "Mate in 2",
+  "difficulty": "Medium",
+  "rating": 1212,
+  "fen": "3q1bnr/2k1pp2/rp1p4/p5p1/Q1P3b1/5B2/PP1PPP2/RNB1K1R1 w Q - 0 13",
+  "solutionMoves": [
+   "a4c6",
+   "c7b8",
+   "c6b7"
+  ],
+  "solution": "a4c6 c7b8 c6b7",
+  "hint": "Look for a forcing first move that leaves the king no good defence.",
+  "setupFen": "2bq1bnr/2k1pp2/rp1p4/p5p1/Q1P3P1/5B2/PP1PPP2/RNB1K1R1 b Q - 2 12",
+  "setupMove": "c8g4"
+ },
+ {
+  "id": "offline-m2-061",
+  "title": "Mate in 2",
+  "theme": "Mate in 2",
+  "difficulty": "Medium",
+  "rating": 1549,
+  "fen": "3kr3/4p3/4K2p/7p/5P1P/3r4/Bb4PR/6N1 b - - 4 34",
+  "solutionMoves": [
+   "e8f8",
+   "h2h3",
+   "f8f6"
+  ],
+  "solution": "e8f8 h2h3 f8f6",
+  "hint": "Look for a forcing first move that leaves the king no good defence.",
+  "setupFen": "3kr3/4p3/4K2p/3B3p/5P1P/3r4/1b4PR/6N1 w - - 3 34",
+  "setupMove": "d5a2"
+ },
+ {
+  "id": "offline-m2-062",
+  "title": "Mate in 2",
+  "theme": "Mate in 2",
+  "difficulty": "Medium",
+  "rating": 1563,
+  "fen": "3kr3/4p3/4K2p/3B3p/5P1P/8/1b1r2PR/6N1 b - - 6 35",
+  "solutionMoves": [
+   "e8f8",
+   "d5a8",
+   "f8f6"
+  ],
+  "solution": "e8f8 d5a8 f8f6",
+  "hint": "Look for a forcing first move that leaves the king no good defence.",
+  "setupFen": "3kr3/4p3/4K2p/7p/5P1P/8/Bb1r2PR/6N1 w - - 5 35",
+  "setupMove": "a2d5"
+ },
+ {
+  "id": "offline-m2-063",
+  "title": "Mate in 2",
+  "theme": "Mate in 2",
+  "difficulty": "Medium",
+  "rating": 1207,
+  "fen": "rnb4r/ppp2pp1/2kpp3/6p1/1PP3P1/N2P1P1B/3K3P/3Q3R w - - 4 20",
+  "solutionMoves": [
+   "d1a4",
+   "c6b6",
+   "a4b5"
+  ],
+  "solution": "d1a4 c6b6 a4b5",
+  "hint": "Look for a forcing first move that leaves the king no good defence.",
+  "setupFen": "rnb2r2/ppp2pp1/2kpp3/6p1/1PP3P1/N2P1P1B/3K3P/3Q3R b - - 3 19",
+  "setupMove": "f8h8"
+ },
+ {
+  "id": "offline-m2-064",
+  "title": "Mate in 2",
+  "theme": "Mate in 2",
+  "difficulty": "Easy",
+  "rating": 1180,
+  "fen": "rnb5/ppp2pp1/2kpp3/6p1/1PP3P1/N2P1P1r/7P/3QK2R w - - 0 21",
+  "solutionMoves": [
+   "d1a4",
+   "c6b6",
+   "a4b5"
+  ],
+  "solution": "d1a4 c6b6 a4b5",
+  "hint": "Look for a forcing first move that leaves the king no good defence.",
+  "setupFen": "rnb4r/ppp2pp1/2kpp3/6p1/1PP3P1/N2P1P1B/7P/3QK2R b - - 5 20",
+  "setupMove": "h8h3"
+ },
+ {
+  "id": "offline-m2-065",
+  "title": "Mate in 2",
+  "theme": "Mate in 2",
+  "difficulty": "Medium",
+  "rating": 1245,
+  "fen": "Q5nr/p5pp/1p3k2/5p2/q7/3PbPP1/1P5P/1R2KBNR b - - 1 18",
+  "solutionMoves": [
+   "a4b4",
+   "e1e2",
+   "b4d2"
+  ],
+  "solution": "a4b4 e1e2 b4d2",
+  "hint": "Look for a forcing first move that leaves the king no good defence.",
+  "setupFen": "Q5nr/p5pp/1p3k2/5p2/q7/3PbPP1/1P3K1P/1R3BNR w - - 0 18",
+  "setupMove": "f2e1"
+ },
+ {
+  "id": "offline-m2-066",
+  "title": "Mate in 2",
+  "theme": "Mate in 2",
+  "difficulty": "Medium",
+  "rating": 1260,
+  "fen": "1r2Q3/4k2p/4p3/5p1p/3q4/K7/P3P1P1/5BR1 b - - 0 29",
+  "solutionMoves": [
+   "e7e8",
+   "g1h1",
+   "d4a7"
+  ],
+  "solution": "e7e8 g1h1 d4a7",
+  "hint": "Look for a forcing first move that leaves the king no good defence.",
+  "setupFen": "1r2r3/4k2p/2Q1p3/5p1p/3q4/K7/P3P1P1/5BR1 w - - 2 29",
+  "setupMove": "c6e8"
+ },
+ {
+  "id": "offline-m2-067",
+  "title": "Mate in 2",
+  "theme": "Mate in 2",
+  "difficulty": "Medium",
+  "rating": 1274,
+  "fen": "4k3/1rp2pp1/4p3/3p2Q1/8/q6P/2K1B3/4b1NR b - - 19 31",
+  "solutionMoves": [
+   "a3b3",
+   "c2c1",
+   "b3b1"
+  ],
+  "solution": "a3b3 c2c1 b3b1",
+  "hint": "Look for a forcing first move that leaves the king no good defence.",
+  "setupFen": "4k3/1rp2pp1/4p3/3p2Q1/8/q6P/4B3/1K2b1NR w - - 18 31",
+  "setupMove": "b1c2"
+ },
+ {
+  "id": "offline-m2-068",
+  "title": "Mate in 2",
+  "theme": "Mate in 2",
+  "difficulty": "Easy",
+  "rating": 1199,
+  "fen": "2br2k1/2pp2pn/rpn1p3/7B/pPP1Pq2/2KP4/P1QN2P1/R1B3R1 b - - 2 22",
+  "solutionMoves": [
+   "f4e5",
+   "d3d4",
+   "e5d4"
+  ],
+  "solution": "f4e5 d3d4 e5d4",
+  "hint": "Look for a forcing first move that leaves the king no good defence.",
+  "setupFen": "2br2k1/2pp2pn/rpn1p3/7B/pPPKPq2/3P4/P1QN2P1/R1B3R1 w - - 1 22",
+  "setupMove": "d4c3"
+ },
+ {
+  "id": "offline-m2-069",
+  "title": "Mate in 2",
+  "theme": "Mate in 2",
+  "difficulty": "Medium",
+  "rating": 1242,
+  "fen": "2k2b1r/6pp/1Qp5/p4pn1/P4N2/1P6/8/4RK2 w - - 0 51",
+  "solutionMoves": [
+   "e1e8",
+   "c8d7",
+   "b6d8"
+  ],
+  "solution": "e1e8 c8d7 b6d8",
+  "hint": "Look for a forcing first move that leaves the king no good defence.",
+  "setupFen": "2k2b1r/6pp/1Qp2p2/p5n1/P4N2/1P6/8/4RK2 b - - 0 50",
+  "setupMove": "f6f5"
+ },
+ {
+  "id": "offline-m2-070",
+  "title": "Mate in 2",
+  "theme": "Mate in 2",
+  "difficulty": "Medium",
+  "rating": 1273,
+  "fen": "r1kq1bnr/p4Qp1/2pp3p/2p5/8/8/PPPP1PPP/R1B1KB1R w KQ - 1 14",
+  "solutionMoves": [
+   "f1a6",
+   "c8b8",
+   "f7b7"
+  ],
+  "solution": "f1a6 c8b8 f7b7",
+  "hint": "Look for a forcing first move that leaves the king no good defence.",
+  "setupFen": "r2q1bnr/p2k1Qp1/2pp3p/2p5/8/8/PPPP1PPP/R1B1KB1R b KQ - 0 13",
+  "setupMove": "d7c8"
+ },
+ {
+  "id": "offline-m2-071",
+  "title": "Mate in 2",
+  "theme": "Mate in 2",
+  "difficulty": "Medium",
+  "rating": 1209,
+  "fen": "2rqkbnr/2ppp1p1/1p5p/5p2/5P2/1P1P4/P1P3PP/R1BQKBNR w KQk - 0 9",
+  "solutionMoves": [
+   "d1h5",
+   "g7g6",
+   "h5g6"
+  ],
+  "solution": "d1h5 g7g6 h5g6",
+  "hint": "Look for a forcing first move that leaves the king no good defence.",
+  "setupFen": "2rqkbnr/2ppp1pp/1p6/5p2/5P2/1P1P4/P1P3PP/R1BQKBNR b KQk - 0 8",
+  "setupMove": "h7h6"
+ },
+ {
+  "id": "offline-m2-072",
+  "title": "Mate in 2",
+  "theme": "Mate in 2",
+  "difficulty": "Medium",
+  "rating": 1231,
+  "fen": "3rqbr1/4p2k/1p5p/2p1Qp2/7K/PP1P4/2P3PP/2R2B1R b - - 17 26",
+  "solutionMoves": [
+   "g8g4",
+   "h4h3",
+   "e8h5"
+  ],
+  "solution": "g8g4 h4h3 e8h5",
+  "hint": "Look for a forcing first move that leaves the king no good defence.",
+  "setupFen": "3rqbr1/4p2k/1p5p/2p2p2/7K/PP1P4/2P1Q1PP/2R2B1R w - - 16 26",
+  "setupMove": "e2e5"
+ },
+ {
+  "id": "offline-m2-073",
+  "title": "Mate in 2",
+  "theme": "Mate in 2",
+  "difficulty": "Medium",
+  "rating": 1220,
+  "fen": "rn3Q2/2pk2p1/p1r5/4p2B/2P1P2P/8/P7/R3K3 w - - 3 40",
+  "solutionMoves": [
+   "a1d1",
+   "d7e6",
+   "f8f7"
+  ],
+  "solution": "a1d1 d7e6 f8f7",
+  "hint": "Look for a forcing first move that leaves the king no good defence.",
+  "setupFen": "rn1k1Q2/2p3p1/p1r5/4p2B/2P1P2P/8/P7/R3K3 b - - 2 39",
+  "setupMove": "d8d7"
+ },
+ {
+  "id": "offline-m2-074",
+  "title": "Mate in 2",
+  "theme": "Mate in 2",
+  "difficulty": "Medium",
+  "rating": 1254,
+  "fen": "B2qkbr1/Q4p2/3p3p/2p1p1p1/2P5/4P3/PP1PN2n/RNB1K3 w Q - 1 17",
+  "solutionMoves": [
+   "a8c6",
+   "d8d7",
+   "a7d7"
+  ],
+  "solution": "a8c6 d8d7 a7d7",
+  "hint": "Look for a forcing first move that leaves the king no good defence.",
+  "setupFen": "B2q1br1/Q3kp2/3p3p/2p1p1p1/2P5/4P3/PP1PN2n/RNB1K3 b Q - 0 16",
+  "setupMove": "e7e8"
+ },
+ {
+  "id": "offline-m2-075",
+  "title": "Mate in 2",
+  "theme": "Mate in 2",
+  "difficulty": "Medium",
+  "rating": 1259,
+  "fen": "r1q1kbnr/ppp1ppp1/8/3QN2p/RP6/2P5/4PPPP/1NB1KB1R w K - 1 12",
+  "solutionMoves": [
+   "d5f7",
+   "e8d8",
+   "f7f8"
+  ],
+  "solution": "d5f7 e8d8 f7f8",
+  "hint": "Look for a forcing first move that leaves the king no good defence.",
+  "setupFen": "r1qk1bnr/ppp1ppp1/8/3QN2p/RP6/2P5/4PPPP/1NB1KB1R b K - 0 11",
+  "setupMove": "d8e8"
+ }
+]

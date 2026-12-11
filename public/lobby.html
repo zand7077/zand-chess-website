@@ -5,8 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#e8e5de">
   <title>Chess | Play with friends</title>
-  <link rel="stylesheet" href="/lobby.css?v=warm-layout-2">
-  <script src="/lobby.js?v=warm-layout-2" defer></script>
+  <link rel="stylesheet" href="/lobby.css?v=neo-puzzles-1">
+  <link rel="stylesheet" href="/miniboard.css?v=1">
+  <script src="/vendor/chess.js?v=0.12.1" defer></script>
+  <script src="/miniboard.js?v=1" defer></script>
+  <script src="/bots.js?v=1" defer></script>
+  <script src="/lobby.js?v=neo-puzzles-1" defer></script>
 </head>
 <body>
   <main class="lobby-shell">
@@ -157,92 +161,142 @@
         <div><span class="eyebrow">TACTICS TRAINER</span><h1 id="puzzles-title">Puzzles</h1></div>
         <p class="muted">Find the strongest move and improve pattern recognition.</p>
       </header>
-      <section id="puzzle-mode-grid" class="puzzle-mode-grid">
-        <button type="button" class="puzzle-mode-card" data-puzzle-mode="rated">
-          <span class="puzzle-mode-icon">♞</span>
-          <span><b>Rated Puzzles</b><small>Solve puzzles near your rating</small></span>
-          <strong id="rated-puzzle-count">500+</strong>
-        </button>
-        <button type="button" class="puzzle-mode-card" data-puzzle-mode="daily">
-          <span class="puzzle-mode-icon">▣</span>
-          <span><b>Daily Puzzle</b><small>One new challenge every day</small></span>
-          <strong>Today</strong>
-        </button>
-        <button type="button" class="puzzle-mode-card" data-puzzle-mode="rush">
-          <span class="puzzle-mode-icon">⚡</span>
-          <span><b>Puzzle Rush</b><small>5 minutes, 3 strikes</small></span>
-          <strong>Rush</strong>
-        </button>
-        <button type="button" class="puzzle-mode-card" data-puzzle-mode="path">
-          <span class="puzzle-mode-icon">⌁</span>
-          <span><b>Learning Path</b><small>Progress through tactical themes</small></span>
-          <strong>Road</strong>
-        </button>
-      </section>
-      <section id="puzzle-rush-banner" class="puzzle-rush-banner hidden" aria-label="Puzzle Rush">
-        <div>
-          <span class="eyebrow">PUZZLE RUSH</span>
-          <strong id="puzzle-rush-score">0 solved</strong>
-        </div>
-        <div class="puzzle-rush-clock"><span id="puzzle-rush-time">5:00</span><small>5 minutes</small></div>
-        <div class="puzzle-rush-strikes"><span>STRIKES</span><b id="puzzle-rush-strikes">○ ○ ○</b></div>
-        <button id="puzzle-rush-start" class="button primary" type="button">Start rush</button>
-      </section>
-      <section id="puzzle-profile" class="puzzle-profile hidden">
+      <section id="puzzle-profile" class="puzzle-profile">
         <div><span class="eyebrow">PUZZLE RATING</span><strong id="puzzle-profile-rating">800</strong></div>
         <div><span class="eyebrow">SOLVED</span><strong id="puzzle-profile-solved">0</strong></div>
         <div><span class="eyebrow">DAILY STREAK</span><strong id="puzzle-profile-streak">0</strong></div>
       </section>
-      <section id="puzzle-path" class="puzzle-path hidden" aria-label="Puzzle progression path"></section>
-      <div id="puzzle-layout" class="puzzle-layout hidden">
-        <section id="puzzle-workspace" class="puzzle-workspace hidden" aria-live="polite">
-          <div class="puzzle-workspace-heading">
-            <div><span id="puzzle-theme" class="eyebrow"></span><h2 id="puzzle-name" class="puzzle-name"></h2><strong id="puzzle-side" class="puzzle-side"></strong><span id="puzzle-piece-set" class="puzzle-piece-set">Neo pieces</span></div>
-            <span id="puzzle-rating" class="puzzle-rating"></span>
+      <section id="puzzle-mode-grid" class="puzzle-mode-grid">
+        <button type="button" class="puzzle-mode-card" data-puzzle-mode="rated">
+          <span class="puzzle-mode-icon" aria-hidden="true">♞</span>
+          <span><b>Rated Puzzles</b><small>Puzzles picked near your rating</small></span>
+          <strong id="rated-puzzle-count">Play</strong>
+        </button>
+        <button type="button" class="puzzle-mode-card" data-puzzle-mode="daily">
+          <span class="puzzle-mode-icon" aria-hidden="true">▣</span>
+          <span><b>Daily Puzzle</b><small>One new challenge every day</small></span>
+          <strong>Today</strong>
+        </button>
+        <button type="button" class="puzzle-mode-card" data-puzzle-mode="rush">
+          <span class="puzzle-mode-icon" aria-hidden="true">⚡</span>
+          <span><b>Puzzle Rush</b><small>5 minutes, 3 strikes, rising difficulty</small></span>
+          <strong>Rush</strong>
+        </button>
+      </section>
+      <div id="puzzle-layout" class="pz-layout hidden">
+        <div class="pz-board-column">
+          <div class="mb-frame"><div id="puzzle-board" aria-label="Puzzle board"></div></div>
+        </div>
+        <aside class="pz-panel" aria-live="polite">
+          <div class="pz-panel-top">
+            <span id="puzzle-mode-label" class="eyebrow">RATED PUZZLE</span>
+            <span id="puzzle-rating" class="pz-rating"></span>
           </div>
-          <div id="puzzle-board" class="puzzle-board" aria-label="Puzzle board"></div>
-          <p id="puzzle-status" class="puzzle-status">Find the best move.</p>
-          <div class="puzzle-answer">
-            <button id="puzzle-hint" class="button puzzle-hint-button" type="button"><span aria-hidden="true">💡</span> Hint</button>
-            <button id="puzzle-retry" class="button puzzle-retry-button" type="button"><span aria-hidden="true">↺</span> Retry</button>
-            <button id="puzzle-next" class="button primary" type="button" disabled>Next puzzle</button>
-            <button id="puzzle-back" class="button quiet puzzle-modes-button" type="button">Modes</button>
-            <input id="puzzle-move" class="visually-hidden" maxlength="5" autocomplete="off" tabindex="-1">
+          <div id="puzzle-rush-banner" class="pz-rush hidden" aria-label="Puzzle Rush">
+            <div><span class="eyebrow">SOLVED</span><strong id="puzzle-rush-score">0</strong></div>
+            <div><span class="eyebrow">TIME</span><strong id="puzzle-rush-time">5:00</strong></div>
+            <div><span class="eyebrow">STRIKES</span><strong id="puzzle-rush-strikes" class="pz-strikes">○ ○ ○</strong></div>
           </div>
-        </section>
+          <div id="puzzle-feedback" class="pz-feedback" data-state="turn">
+            <span id="puzzle-feedback-icon" class="pz-feedback-icon" aria-hidden="true"></span>
+            <div>
+              <strong id="puzzle-side" class="pz-feedback-title">White to move</strong>
+              <p id="puzzle-status" class="pz-feedback-text">Find the best move for White.</p>
+            </div>
+          </div>
+          <div id="puzzle-result" class="pz-result hidden">
+            <span id="puzzle-rating-delta" class="pz-delta"></span>
+            <span id="puzzle-theme" class="pz-theme"></span>
+          </div>
+          <div class="pz-actions">
+            <div class="pz-tools">
+              <button id="puzzle-hint" class="button pz-tool" type="button"><span aria-hidden="true">💡</span> Hint</button>
+              <button id="puzzle-retry" class="button pz-tool" type="button"><span aria-hidden="true">↺</span> Retry</button>
+              <button id="puzzle-solution" class="button pz-tool" type="button"><span aria-hidden="true">👁</span> Solution</button>
+            </div>
+            <button id="puzzle-rush-start" class="button primary pz-next hidden" type="button">Start rush</button>
+            <button id="puzzle-next" class="button primary pz-next" type="button">Next puzzle</button>
+            <button id="puzzle-back" class="button quiet pz-back" type="button">← All puzzle modes</button>
+          </div>
+        </aside>
       </div>
     </section>
     <section id="lessons-panel" class="lessons-panel hidden" aria-labelledby="lessons-title">
       <header class="lessons-heading">
         <div><span class="eyebrow">LEARN CHESS</span><h1 id="lessons-title">Lessons</h1></div>
-        <p class="muted">Structured courses for openings, tactics, strategy, and endgames.</p>
+        <p class="muted">Short interactive lessons on openings, tactics, strategy and endgames.</p>
       </header>
-      <div class="lesson-course-grid">
-        <button class="lesson-course-card" type="button" data-course="openings"><span class="lesson-course-icon">♜</span><span><b>Opening principles</b><small>12 lessons · Beginner</small></span></button>
-        <button class="lesson-course-card" type="button" data-course="tactics"><span class="lesson-course-icon">♞</span><span><b>Pattern tactics</b><small>18 lessons · Intermediate</small></span></button>
-        <button class="lesson-course-card" type="button" data-course="strategy"><span class="lesson-course-icon">♟</span><span><b>Positional play</b><small>15 lessons · Intermediate</small></span></button>
-        <button class="lesson-course-card" type="button" data-course="endgames"><span class="lesson-course-icon">♚</span><span><b>Winning endgames</b><small>20 lessons · Advanced</small></span></button>
-      </div>
-      <div id="lesson-workspace" class="lesson-workspace hidden">
-        <span class="eyebrow" id="lesson-course-label"></span><h2 id="lesson-course-title"></h2>
-        <div class="lesson-steps" id="lesson-steps"></div>
+      <div id="lesson-course-grid" class="lesson-course-grid"></div>
+      <section id="lesson-course" class="ls-course hidden" aria-labelledby="lesson-course-title">
+        <button id="lesson-course-back" class="text-button ls-crumb" type="button">← All courses</button>
+        <div class="ls-course-head">
+          <span id="lesson-course-icon" class="lesson-course-icon" aria-hidden="true"></span>
+          <div>
+            <span class="eyebrow" id="lesson-course-label"></span>
+            <h2 id="lesson-course-title"></h2>
+            <p id="lesson-course-summary" class="muted"></p>
+          </div>
+          <div class="ls-progress"><div class="ls-progress-bar"><i id="lesson-course-bar"></i></div><small id="lesson-course-count"></small></div>
+        </div>
+        <ol id="lesson-list" class="ls-list"></ol>
+      </section>
+      <div id="lesson-player" class="pz-layout hidden">
+        <div class="pz-board-column">
+          <div class="mb-frame"><div id="lesson-board" aria-label="Lesson board"></div></div>
+        </div>
+        <aside class="pz-panel" aria-live="polite">
+          <div class="pz-panel-top">
+            <span id="lesson-player-course" class="eyebrow"></span>
+            <span id="lesson-step-count" class="pz-rating"></span>
+          </div>
+          <h2 id="lesson-player-title" class="ls-player-title"></h2>
+          <div class="ls-steps" id="lesson-step-dots" aria-hidden="true"></div>
+          <p id="lesson-text" class="ls-text"></p>
+          <div id="lesson-feedback" class="pz-feedback hidden" data-state="turn">
+            <span id="lesson-feedback-icon" class="pz-feedback-icon" aria-hidden="true"></span>
+            <div><strong id="lesson-feedback-title" class="pz-feedback-title"></strong><p id="lesson-feedback-text" class="pz-feedback-text"></p></div>
+          </div>
+          <div class="pz-actions">
+            <div class="pz-tools ls-tools">
+              <button id="lesson-hint" class="button pz-tool" type="button"><span aria-hidden="true">💡</span> Hint</button>
+              <button id="lesson-reset" class="button pz-tool" type="button"><span aria-hidden="true">↺</span> Reset</button>
+            </div>
+            <button id="lesson-next" class="button primary pz-next" type="button">Continue</button>
+            <button id="lesson-exit" class="button quiet pz-back" type="button">← Back to course</button>
+          </div>
+        </aside>
       </div>
     </section>
     <section id="bots-panel" class="bots-panel hidden" aria-labelledby="bots-title">
-      <header class="bots-heading"><div><span class="eyebrow">PRACTICE</span><h1 id="bots-title">Bots & Coaches</h1></div><p class="muted">Choose an opponent or coach for a slower, instructional game.</p></header>
-      <div class="opponent-group-heading"><span>CHESS BOTS</span><small>Fast opponents for practice and matches</small></div>
-      <div class="bot-roster" role="radiogroup" aria-label="Choose a chess bot">
-        <label class="bot-option"><input type="radio" name="bot-opponent" value="200" checked><span class="bot-option-card"><span class="bot-avatar bot-avatar-ben">BE</span><span class="bot-option-name">Ben</span><span class="bot-option-rating">200 Elo · Beginner</span></span></label>
-        <label class="bot-option"><input type="radio" name="bot-opponent" value="1000"><span class="bot-option-card"><span class="bot-avatar bot-avatar-mia">MI</span><span class="bot-option-name">Mia</span><span class="bot-option-rating">1000 Elo · Intermediate</span></span></label>
-        <label class="bot-option"><input type="radio" name="bot-opponent" value="1600"><span class="bot-option-card"><span class="bot-avatar bot-avatar-karti">KA</span><span class="bot-option-name">Karti</span><span class="bot-option-rating">1600 Elo · Tactical</span></span></label>
+      <header class="bots-heading"><div><span class="eyebrow">PRACTICE</span><h1 id="bots-title">Bots &amp; Coaches</h1></div><p class="muted">Play a character bot, or pick a coach who talks you through the game.</p></header>
+      <div class="bt-layout">
+        <div class="bt-roster-column">
+          <div class="opponent-group-heading"><span>CHESS BOTS</span><small>Characters with their own style</small></div>
+          <div id="bot-roster" class="bt-roster" role="radiogroup" aria-label="Choose a chess bot"></div>
+          <div class="opponent-group-heading coach-group-heading"><span>COACHES</span><small>Tips and feedback on your moves</small></div>
+          <div id="coach-roster" class="bt-roster" role="radiogroup" aria-label="Choose a chess coach"></div>
+        </div>
+        <aside class="bt-detail" aria-live="polite">
+          <div class="bt-detail-top">
+            <img id="bot-detail-avatar" class="bt-detail-avatar" src="/avatars/ben.svg" alt="" width="112" height="112">
+            <div class="bt-bubble"><span id="bot-detail-greeting"></span></div>
+          </div>
+          <div class="bt-detail-name">
+            <h2 id="bot-detail-name">Ben</h2>
+            <span id="bot-detail-rating" class="bt-pill">200</span>
+          </div>
+          <div class="bt-tags"><span id="bot-detail-role" class="bt-tag"></span><span id="bot-detail-style" class="bt-tag"></span></div>
+          <p id="bot-detail-bio" class="bt-bio"></p>
+          <label class="bt-time">Time control
+            <select id="bot-time-control">
+              <option value="blitz_5_0">5+0 · Blitz</option>
+              <option value="rapid_10_0" selected>10+0 · Rapid</option>
+              <option value="rapid_15_10">15+10 · Rapid</option>
+            </select>
+          </label>
+          <button id="play-bot" class="button primary bt-play" type="button">Play Ben</button>
+        </aside>
       </div>
-      <div class="opponent-group-heading coach-group-heading"><span>COACHES</span><small>Guided play with position suggestions</small></div>
-      <div class="bot-roster coach-roster" role="radiogroup" aria-label="Choose a chess coach">
-        <label class="bot-option coach-option"><input type="radio" name="bot-opponent" value="400"><span class="bot-option-card"><span class="bot-avatar bot-avatar-rowan">RR</span><span class="bot-option-name">Coach Rowan</span><span class="bot-option-rating">400 Elo · Fundamentals</span></span></label>
-        <label class="bot-option coach-option"><input type="radio" name="bot-opponent" value="1200"><span class="bot-option-card"><span class="bot-avatar bot-avatar-ava">AC</span><span class="bot-option-name">Coach Ava</span><span class="bot-option-rating">1200 Elo · Strategy</span></span></label>
-        <label class="bot-option coach-option"><input type="radio" name="bot-opponent" value="1800"><span class="bot-option-card"><span class="bot-avatar bot-avatar-magnus">CM</span><span class="bot-option-name">Coach Magnus</span><span class="bot-option-rating">1800 Elo · Advanced</span></span></label>
-      </div>
-      <button id="play-bot" class="button primary bot-play-button" type="button">Play selected bot</button>
     </section>
     <section id="global-chat-panel" class="global-chat-panel hidden"
       aria-labelledby="global-chat-title">
