@@ -698,3 +698,6 @@ body.dark-mode .action-button { border-color: #46443f; color: #f1f0ed; backgroun
 body.dark-mode .action-button.secondary:hover { border-color: #c98a76; color: #f3c4b3; }
 body.dark-mode .action-button.primary { border-color: #81b64c; color: #182014; background: #81b64c; box-shadow: 0 3px 0 #568a35; }
 body.dark-mode .forfeit-button, body.dark-mode .close-room-button { border-color: #6b3a33; color: #f0b3a8; background: #3d2723; }
+
+.brand-mark.brand-icon { padding: 0; overflow: hidden; border: 0 !important; background: transparent !important; box-shadow: 0 3px 8px #30323733; }
+.brand-mark.brand-icon img { display: block; width: 100%; height: 100%; }

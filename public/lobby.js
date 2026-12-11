@@ -1262,6 +1262,9 @@ document.querySelector("#account-switch").addEventListener("click", () => {
   document.querySelector("#password-input").autocomplete = isRegistering ? "new-password" : "current-password";
 });
 
+// The Android app has no "close browser" moment, so remember sign-ins there by default.
+if (/ChessLarpApp/.test(navigator.userAgent)) document.querySelector("#remember-input").checked = true;
+
 accountForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const buttonElement = document.querySelector("#account-submit");
@@ -1273,6 +1276,7 @@ accountForm.addEventListener("submit", async (event) => {
       body: JSON.stringify({
         username: document.querySelector("#username-input").value.trim(),
         password: document.querySelector("#password-input").value,
+        remember: document.querySelector("#remember-input").checked,
       }),
     });
     document.querySelector("#password-input").value = "";

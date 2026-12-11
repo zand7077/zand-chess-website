@@ -6,3 +6,4 @@ __pycache__/
 node_modules/
 Palindrome code 2025.py
 test_*.py
+.secret_key

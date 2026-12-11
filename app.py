@@ -13,7 +13,7 @@ import zstandard
 import chess.pgn
 import urllib.request
 import urllib.error
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -397,6 +397,39 @@ def connect_database(backend: str, config: dict[str, Any]) -> DatabaseConnection
     raise RuntimeError(f"Unsupported database backend: {backend}")
 
 
+REMEMBER_ME_LIFETIME = timedelta(days=30)
+
+
+def persistent_secret_key() -> str:
+    """Return CHESS_SECRET_KEY, or a key saved next to the app.
+
+    Without a stable key every restart invalidates all session cookies, which
+    signs everyone out (and would make "Keep me signed in" useless)."""
+    configured = os.environ.get("CHESS_SECRET_KEY")
+    if configured:
+        return configured
+    key_path = Path(os.environ.get("CHESS_SECRET_KEY_FILE", ROOT / ".secret_key"))
+    try:
+        existing = key_path.read_text(encoding="utf-8").strip()
+        if len(existing) >= 32:
+            return existing
+    except OSError:
+        pass
+    key = secrets.token_hex(32)
+    try:
+        key_path.write_text(key, encoding="utf-8")
+        key_path.chmod(0o600)
+    except OSError:
+        pass  # Read-only filesystem: fall back to a per-process key.
+    return key
+
+
+def start_session(user_id: int, remember: bool) -> None:
+    session.clear()
+    session.permanent = remember
+    session["user_id"] = user_id
+
+
 def create_app(
     database_path: str | Path | None = None,
     secret_key: str | None = None,
@@ -406,7 +439,8 @@ def create_app(
     if secure_cookies is None:
         secure_cookies = os.environ.get("CHESS_ENV", "").lower() == "production"
     app.config.update(
-        SECRET_KEY=secret_key or os.environ.get("CHESS_SECRET_KEY") or secrets.token_hex(32),
+        SECRET_KEY=secret_key or persistent_secret_key(),
+        PERMANENT_SESSION_LIFETIME=REMEMBER_ME_LIFETIME,
         MAX_CONTENT_LENGTH=8 * 1024,
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
@@ -1774,8 +1808,7 @@ def register():
     ).fetchone()
     if user is None:
         raise RuntimeError("The newly created account could not be loaded.")
-    session.clear()
-    session["user_id"] = user["id"]
+    start_session(user["id"], body.get("remember") is True)
     return jsonify(user=user_json(user)), 201
 
 
@@ -1792,8 +1825,7 @@ def login():
     ).fetchone()
     if user is None or not check_password_hash(user["password_hash"], password):
         return error("Username or password is incorrect.", 401)
-    session.clear()
-    session["user_id"] = user["id"]
+    start_session(user["id"], body.get("remember") is True)
     return jsonify(user=user_json(user))
 
 
