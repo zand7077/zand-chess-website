@@ -523,7 +523,7 @@
   // into a purple sphere that fires a beam through the king and erases it.
   // INTRO is the opening: white flash, ink burst, purple speed-line tunnel.
   const INTRO = 2400;
-  const HOL = { orbs: INTRO + 500, merge: INTRO + 1900, fire: INTRO + 2350, end: INTRO + 3200 };
+  const HOL = { orbs: INTRO + 300, merge: INTRO + 2700, fire: INTRO + 3150, end: INTRO + 4000 };
 
   function hollowSound(ctx, now, fired) {
     const master = ctx.createGain();
@@ -543,6 +543,16 @@
       osc.start(now + HOL.orbs / 1000);
       osc.stop(now + HOL.fire / 1000 + 0.1);
     });
+    // Energy crackle as the two orbs spiral around each other.
+    const crackle = noise(ctx, (HOL.merge - HOL.orbs) / 1000);
+    const crackleFilter = ctx.createBiquadFilter();
+    const crackleGain = ctx.createGain();
+    crackleFilter.type = "highpass";
+    crackleFilter.frequency.value = 4500;
+    crackleGain.gain.setValueAtTime(0.0001, now + HOL.orbs / 1000);
+    crackleGain.gain.exponentialRampToValueAtTime(0.35, now + HOL.merge / 1000);
+    crackle.connect(crackleFilter).connect(crackleGain).connect(master);
+    crackle.start(now + HOL.orbs / 1000);
     // Merge: a deep thump and rising whine while the purple charges.
     const merge = HOL.merge / 1000;
     const thump = ctx.createOscillator();
@@ -627,6 +637,17 @@
     }
   }
 
+  // Stylised hand sign: index and middle fingers crossed (our own line art).
+  const HAND_SVG = `<svg viewBox="0 0 200 280" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <g fill="#fdfbff" stroke="#1b1740" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M58 150C46 188 52 236 80 258c26 18 62 8 74-20 12-28 8-66-2-88z"/>
+      <path d="M60 156C38 150 28 170 38 188c8 14 22 12 28-2" />
+      <path d="M62 190C44 186 36 204 46 218c8 12 22 8 26-4"/>
+      <path d="M150 174c26-4 38 16 22 30-10 10-24 4-24-4"/>
+      <g class="hol-finger" style="transform-origin:88px 160px"><rect x="74" y="18" width="28" height="146" rx="14"/><path d="M78 60h20M78 100h20" stroke-width="2.5"/></g>
+      <g class="hol-finger" style="transform-origin:114px 160px"><rect x="100" y="8" width="28" height="156" rx="14"/><path d="M104 52h20M104 94h20" stroke-width="2.5"/></g>
+    </g></svg>`;
+
   function hollow(ctx, fired = false) {
     const { layer, kingRect, kingEl, boardFrame } = ctx;
     const cx = kingRect.left + kingRect.width / 2;
@@ -641,17 +662,29 @@
     // behind the king, then a purple speed-line tunnel ending in a white-out.
     const T0 = INTRO;
     const intro = el("div", "hol-intro", layer);
+    const BURST = 1200; // the white-out explodes into the speed lines here
     const whiteSheet = el("div", "hol-sheet", intro);
-    whiteSheet.animate([{ opacity: 1 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], { duration: 1200, fill: "forwards" });
+    whiteSheet.animate([{ opacity: 1 }, { opacity: 1, offset: BURST / (BURST + 150) }, { opacity: 0 }], { duration: BURST + 150, fill: "forwards" });
+    // The hand sign: two fingers crossed, held in the white.
+    const handSize = sq * 5.2;
+    const hand = el("div", "hol-hand", intro);
+    Object.assign(hand.style, { width: `${handSize * 0.72}px`, height: `${handSize}px`, left: `${cx - handSize * 0.36}px`, top: `${cy - handSize * 0.55}px` });
+    hand.innerHTML = HAND_SVG;
+    hand.animate([{ opacity: 0, transform: "translateY(24px) scale(.92)" }, { opacity: 1, transform: "translateY(0) scale(1)", offset: 0.3 },
+      { opacity: 1, transform: "translateY(-4px) scale(1.04)", offset: 0.92 }, { opacity: 0, transform: "translateY(-8px) scale(1.2)" }],
+      { duration: BURST + 120, delay: 100, easing: "cubic-bezier(.2,.8,.2,1)", fill: "both" });
+    const fingers = hand.querySelectorAll(".hol-finger");
+    fingers[0]?.animate([{ transform: "rotate(0deg)" }, { transform: "rotate(13deg)", offset: 0.55 }, { transform: "rotate(13deg)" }], { duration: 900, delay: 450, fill: "both", easing: "ease-in-out" });
+    fingers[1]?.animate([{ transform: "rotate(0deg)" }, { transform: "rotate(-13deg)", offset: 0.55 }, { transform: "rotate(-13deg)" }], { duration: 900, delay: 450, fill: "both", easing: "ease-in-out" });
+    // White-out explodes outward into a dense, bright tunnel of speed lines.
     const tunnel = el("div", "hol-tunnel", intro);
-    tunnel.animate([{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1, offset: 0.46 }, { opacity: 1, offset: 0.92 }, { opacity: 0 }], { duration: T0, fill: "forwards" });
-    streamLines(tunnel, cx, cy, sq, Math.max(vw, vh) * 0.75, 170, ["#ffffff", "#d9a6ff", "#9b4dff", "#ff3a8a", "#ff4a4a"]);
-    const introInk = el("div", "hol-ink-burst", intro);
-    const introSize = Math.max(vw, vh) * 1.3;
-    Object.assign(introInk.style, { width: `${introSize}px`, height: `${introSize}px`, left: `${cx - introSize / 2}px`, top: `${cy - introSize / 2}px` });
-    introInk.innerHTML = inkBlobSvg("#04000a", 44);
-    introInk.animate([{ transform: "scale(.04) rotate(0)", opacity: 1 }, { transform: "scale(.8) rotate(5deg)", opacity: 1, offset: 0.4 }, { transform: "scale(1) rotate(7deg)", opacity: 1, offset: 0.9 }, { transform: "scale(1.1)", opacity: 0 }],
-      { duration: 1300, delay: 450, easing: "cubic-bezier(.1,.9,.2,1)", fill: "both" });
+    tunnel.animate([{ opacity: 0 }, { opacity: 0, offset: BURST / T0 }, { opacity: 1, offset: (BURST + 80) / T0 }, { opacity: 1, offset: 0.94 }, { opacity: 0 }], { duration: T0, fill: "forwards" });
+    streamLines(tunnel, cx, cy, sq, Math.max(vw, vh) * 0.8, 460, ["#ffffff", "#f0d4ff", "#c77dff", "#a24dff", "#ff4fa8", "#ff5a5a", "#7aa8ff"]);
+    const burst = el("div", "hol-burst", intro);
+    Object.assign(burst.style, { left: `${cx}px`, top: `${cy}px` });
+    burst.animate([{ transform: "translate(-50%,-50%) scale(.05)", opacity: 1 }, { transform: "translate(-50%,-50%) scale(1)", opacity: 0 }],
+      { duration: 520, delay: BURST - 40, easing: "cubic-bezier(.1,.8,.2,1)", fill: "both" });
+    window.setTimeout(() => shake(boardFrame, 12, 350), BURST);
     window.setTimeout(() => { flash(layer, "#ffffff", 380); shake(boardFrame, 10, 300); }, T0 - 120);
     window.setTimeout(() => intro.remove(), T0 + 40);
 
@@ -724,9 +757,9 @@
     line2.textContent = "I alone am the honored one.";
     line2.style.top = `${Math.min(vh * 0.8, cy + sq * 2.2) + 46}px`;
     line1.animate([{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "translateY(0)", offset: 0.2 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }],
-      { duration: 1900, delay: T0 + 150, fill: "both" });
+      { duration: 2500, delay: T0 + 150, fill: "both" });
     line2.animate([{ opacity: 0, transform: "translateY(10px) scale(.96)" }, { opacity: 1, transform: "translateY(0) scale(1)", offset: 0.15 }, { opacity: 1, offset: 0.85 }, { opacity: 0 }],
-      { duration: 1900, delay: T0 + 850, fill: "both" });
+      { duration: 2700, delay: T0 + 800, fill: "both" });
 
     // Where the two orbs meet. In the nuke version that is the king itself; in
     // the fired version it is out to the side, and the purple is launched at the king.
@@ -738,27 +771,62 @@
 
     // The king stands still, lit from the sides.
     const king = cloneOf(kingEl, kingRect, layer, "mate-piece hol-king");
+    king.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250, delay: 1150, fill: "both" });
 
-    // Blue (left) and red (right) orbs drift in, circling as they close.
+    // Blue (left) and red (right) orbs drift in, then spiral around each other
+    // faster and tighter, crackling, until they overlap and fuse.
     const orbSize = sq * 1.5;
-    const orb = (cls, side) => {
+    const mkOrb = (cls) => {
       const node = el("div", `hol-orb ${cls}`, layer);
       Object.assign(node.style, { width: `${orbSize}px`, height: `${orbSize}px`, left: `${px - orbSize / 2}px`, top: `${py - orbSize / 2}px` });
-      const start = side * sq * 4.2;
-      const frames = [];
-      const steps = 24;
-      for (let i = 0; i <= steps; i += 1) {
-        const t = i / steps;
-        const dist = start * (1 - t);
-        const swirl = Math.sin(t * Math.PI * 2) * sq * 0.9 * (1 - t);
-        frames.push({ transform: `translate(${dist}px, ${swirl * side}px) scale(${0.55 + t * 0.5})`, opacity: Math.min(1, t * 5) });
-      }
-      node.animate(frames, { duration: HOL.merge - HOL.orbs, delay: HOL.orbs, easing: "cubic-bezier(.5,0,.8,.6)", fill: "both" });
-      window.setTimeout(() => node.remove(), HOL.merge + 20);
       return node;
     };
-    orb("hol-blue", -1);
-    orb("hol-red", 1);
+    const blue = mkOrb("hol-blue");
+    const red = mkOrb("hol-red");
+    const arc = el("div", "hol-arc", layer);
+    Object.assign(arc.style, { left: `${px}px`, top: `${py}px` });
+    const orbitMs = HOL.merge - HOL.orbs;
+    const orbitStart = performance.now() + HOL.orbs;
+    const place = (node, base, t) => {
+      const r = sq * 4.4 * Math.pow(1 - t, 1.5) + sq * 0.28 * t;
+      const th = base + 0.5 * Math.PI * t + 5.5 * Math.PI * Math.pow(t, 2.3);
+      const x = r * Math.cos(th);
+      const y = r * Math.sin(th) * 0.85;
+      const sc = 0.5 + 0.95 * t + (t > 0.9 ? (t - 0.9) * 4 : 0);
+      node.style.transform = `translate(${x}px, ${y}px) scale(${sc})`;
+      node.style.opacity = String(Math.min(1, t * 6));
+      return { x, y };
+    };
+    const tick = (now) => {
+      if (!layer.isConnected) return;
+      const t = Math.min(1, Math.max(0, (now - orbitStart) / orbitMs));
+      if (now >= orbitStart + orbitMs) { blue.remove(); red.remove(); arc.remove(); return; }
+      const a1 = place(blue, Math.PI, t);
+      const a2 = place(red, 0, t);
+      if (t > 0.45) {
+        const dx = a2.x - a1.x;
+        const dy = a2.y - a1.y;
+        arc.style.width = `${Math.hypot(dx, dy)}px`;
+        arc.style.transform = `translate(${a1.x}px, ${a1.y}px) rotate(${Math.atan2(dy, dx)}rad)`;
+        arc.style.opacity = String((0.35 + Math.random() * 0.65) * Math.min(1, (t - 0.45) * 4));
+        arc.style.height = `${2 + Math.random() * 4 * t}px`;
+      } else {
+        arc.style.opacity = "0";
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+    // Pulses and rising tremors as they get closer.
+    [0.5, 0.68, 0.82, 0.93].forEach((frac, i) => {
+      window.setTimeout(() => {
+        const pulse = el("div", "hol-pulse", layer);
+        Object.assign(pulse.style, { left: `${px}px`, top: `${py}px` });
+        pulse.animate([{ transform: "translate(-50%,-50%) scale(.2)", opacity: 0.9 }, { transform: "translate(-50%,-50%) scale(1)", opacity: 0 }],
+          { duration: 700, easing: "ease-out", fill: "forwards" });
+        window.setTimeout(() => pulse.remove(), 720);
+        shake(boardFrame, 2 + i * 2.5, 240);
+      }, HOL.orbs + orbitMs * frac);
+    });
 
     return new Promise((resolve) => {
       // Merge: the purple sphere ignites and grows, then holds and charges.
