@@ -793,7 +793,12 @@ body.dark-mode .forfeit-button, body.dark-mode .close-room-button { border-color
 .mate-banner-malevolent .mate-sub { color: #f4dede; }
 
 /* Hollow Mate: the honored-one checkmate finisher */
-.hol-sky { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, #123a8a 0%, #07163a 45%, #01040e 100%); }
+.hol-sky { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, #1b3fa8 0%, #0d1d5a 35%, #070a24 65%, #02030c 100%); }
+.hol-galaxy { position: fixed; border-radius: 50%; background: radial-gradient(circle, #fff 0%, #cfe6ffcc 4%, #0000 14%), repeating-conic-gradient(from 0deg at 50% 50%, #8fbfff66 0deg 14deg, #0000 14deg 60deg, #d59bff55 60deg 80deg, #0000 80deg 120deg); -webkit-mask-image: radial-gradient(circle, #000 0%, #0009 34%, #0000 62%); mask-image: radial-gradient(circle, #000 0%, #0009 34%, #0000 62%); filter: blur(16px); mix-blend-mode: screen; }
+.hol-cloud { position: fixed; border-radius: 50%; filter: blur(30px); mix-blend-mode: screen; }
+.hol-shooting { position: fixed; width: 130px; height: 2px; background: linear-gradient(90deg, #fff0, #fff); box-shadow: 0 0 10px 2px #9cc8ff; transform-origin: 0 50%; opacity: 0; }
+.hol-trail { position: fixed; background: linear-gradient(90deg, #0000, #7a2cff 40%, #e2b8ff); filter: blur(3px); box-shadow: 0 0 40px 12px #9b4dff99; opacity: 0; }
+.hol-blast { position: fixed; width: 80vmax; height: 80vmax; border-radius: 50%; background: radial-gradient(circle, #fff 0%, #d5a8ff 20%, #8a3cff 45%, #0000 70%); }
 .hol-star { position: fixed; border-radius: 50%; background: #dff0ff; box-shadow: 0 0 6px 1px #9cc8ff; opacity: 0; }
 .hol-line { position: fixed; left: 0; right: 0; text-align: center; font: 500 clamp(16px, 3.4vw, 30px)/1.2 "Georgia", "Times New Roman", serif; letter-spacing: .06em; color: #eaf3ff; text-shadow: 0 0 14px #5da8ff, 0 2px 8px #000; opacity: 0; }
 .hol-line-big { font-weight: 700; font-size: clamp(20px, 4.6vw, 42px); font-style: italic; }

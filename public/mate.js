@@ -3,7 +3,7 @@
 // "glitch" (RGB-split glitch-out). Everything is drawn in a temporary overlay,
 // so the real board is never modified.
 (function () {
-  const STYLES = ["edit", "shatter", "fall", "glitch", "malevolent", "hollow"];
+  const STYLES = ["edit", "shatter", "fall", "glitch", "malevolent", "hollow", "hollow-fired"];
   const reduced = () =>
     window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -34,7 +34,7 @@
     const now = ctx.currentTime;
     // The drop lands after the three beat hits in the edit style.
     if (style === "malevolent") { malevolentSound(ctx, now); return; }
-    if (style === "hollow") { hollowSound(ctx, now); return; }
+    if (style === "hollow" || style === "hollow-fired") { hollowSound(ctx, now, style === "hollow-fired"); return; }
     const t = now + (style === "edit" ? 1.09 : 0);
     if (style === "edit") {
       // Three punchy hits on the beat, then the drop.
@@ -140,7 +140,7 @@
   function banner(layer, winner, style) {
     const wrap = el("div", `mate-banner mate-banner-${style}`, layer);
     const word = el("div", "mate-word", wrap);
-    word.textContent = style === "malevolent" ? "MALEVOLENT MATE" : style === "hollow" ? "HOLLOW MATE" : "CHECKMATE";
+    word.textContent = style === "malevolent" ? "MALEVOLENT MATE" : style === "hollow" || style === "hollow-fired" ? "HOLLOW MATE" : "CHECKMATE";
     word.dataset.text = word.textContent;
     const sub = el("div", "mate-sub", wrap);
     sub.textContent = `${winner} wins`;
@@ -523,7 +523,7 @@
   // into a purple sphere that fires a beam through the king and erases it.
   const HOL = { orbs: 700, merge: 1800, fire: 2250, end: 3000 };
 
-  function hollowSound(ctx, now) {
+  function hollowSound(ctx, now, fired) {
     const master = ctx.createGain();
     master.gain.value = 0.6;
     master.connect(ctx.destination);
@@ -566,7 +566,7 @@
     whine.start(now + merge);
     whine.stop(now + HOL.fire / 1000 + 0.05);
     // Fire: a huge low boom plus a long rushing roar.
-    const fire = HOL.fire / 1000;
+    const fire = HOL.fire / 1000 + (fired ? 0.26 : 0);
     const boom = ctx.createOscillator();
     const boomGain = ctx.createGain();
     boom.type = "sine";
@@ -591,7 +591,7 @@
     roar.start(now + fire);
   }
 
-  function hollow(ctx) {
+  function hollow(ctx, fired = false) {
     const { layer, kingRect, kingEl, boardFrame } = ctx;
     const cx = kingRect.left + kingRect.width / 2;
     const cy = kingRect.top + kingRect.height / 2;
@@ -599,15 +599,32 @@
     const vh = window.innerHeight;
     const sq = kingRect.width;
 
-    // Calm blue cosmos with drifting stars.
+    // Unlimited-void cosmos: deep blue-violet sky, nebula clouds, a slowly
+    // turning galaxy and shooting stars over a field of twinkling stars.
     const sky = el("div", "hol-sky", layer);
     sky.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, fill: "forwards" });
-    for (let i = 0; i < 70; i += 1) {
+    const galaxySize = Math.max(vw, vh) * 1.3;
+    const galaxy = el("div", "hol-galaxy", layer);
+    Object.assign(galaxy.style, { width: `${galaxySize}px`, height: `${galaxySize}px`, left: `${vw / 2 - galaxySize / 2}px`, top: `${vh * 0.45 - galaxySize / 2}px` });
+    galaxy.animate([{ transform: "rotate(0deg) scale(.9)", opacity: 0 }, { opacity: 0.85, offset: 0.2 }, { transform: "rotate(50deg) scale(1.05)", opacity: 0.85 }], { duration: 3600, fill: "forwards" });
+    [["#ff4fd8", 0.18, 0.3], ["#3fa8ff", 0.82, 0.6], ["#7a4dff", 0.5, 0.85], ["#00e0ff", 0.25, 0.8]].forEach(([color, x, y], i) => {
+      const cloud = el("div", "hol-cloud", layer);
+      const size = Math.max(vw, vh) * 0.6;
+      Object.assign(cloud.style, { background: `radial-gradient(circle, ${color}66 0%, ${color}22 45%, #0000 70%)`, width: `${size}px`, height: `${size}px`, left: `${vw * x - size / 2}px`, top: `${vh * y - size / 2}px` });
+      cloud.animate([{ transform: "translate(0,0) scale(.9)", opacity: 0 }, { opacity: 1, offset: 0.25 }, { transform: `translate(${(i % 2 ? -1 : 1) * 60}px, ${(i % 2 ? 1 : -1) * 40}px) scale(1.15)`, opacity: 1 }], { duration: 3600, fill: "forwards" });
+    });
+    for (let i = 0; i < 110; i += 1) {
       const star = el("div", "hol-star", layer);
       const size = 1 + Math.random() * 3;
       Object.assign(star.style, { left: `${Math.random() * vw}px`, top: `${Math.random() * vh}px`, width: `${size}px`, height: `${size}px` });
       star.animate([{ opacity: 0 }, { opacity: 0.4 + Math.random() * 0.6 }, { opacity: 0.2 }],
         { duration: 700 + Math.random() * 900, delay: Math.random() * 600, fill: "both", iterations: 3, direction: "alternate" });
+    }
+    for (let i = 0; i < 4; i += 1) {
+      const streak = el("div", "hol-shooting", layer);
+      Object.assign(streak.style, { left: `${vw * (0.1 + Math.random() * 0.6)}px`, top: `${vh * (0.05 + Math.random() * 0.4)}px` });
+      streak.animate([{ transform: "rotate(28deg) translateX(0)", opacity: 0 }, { opacity: 1, offset: 0.2 }, { transform: "rotate(28deg) translateX(420px)", opacity: 0 }],
+        { duration: 700, delay: 500 + i * 650 + Math.random() * 300, fill: "both" });
     }
 
     // The spoken line, in two beats.
@@ -622,6 +639,14 @@
     line2.animate([{ opacity: 0, transform: "translateY(10px) scale(.96)" }, { opacity: 1, transform: "translateY(0) scale(1)", offset: 0.15 }, { opacity: 1, offset: 0.85 }, { opacity: 0 }],
       { duration: 1550, delay: 850, fill: "both" });
 
+    // Where the two orbs meet. In the nuke version that is the king itself; in
+    // the fired version it is out to the side, and the purple is launched at the king.
+    const side = cx > vw / 2 ? -1 : 1;
+    const px = fired ? Math.min(vw - sq, Math.max(sq, cx + side * sq * 5.5)) : cx;
+    const py = fired ? Math.max(sq, cy - sq * 1.6) : cy;
+    const aim = Math.atan2(cy - py, cx - px);
+    const range = Math.hypot(cx - px, cy - py);
+
     // The king stands still, lit from the sides.
     const king = cloneOf(kingEl, kingRect, layer, "mate-piece hol-king");
 
@@ -629,7 +654,7 @@
     const orbSize = sq * 1.5;
     const orb = (cls, side) => {
       const node = el("div", `hol-orb ${cls}`, layer);
-      Object.assign(node.style, { width: `${orbSize}px`, height: `${orbSize}px`, left: `${cx - orbSize / 2}px`, top: `${cy - orbSize / 2}px` });
+      Object.assign(node.style, { width: `${orbSize}px`, height: `${orbSize}px`, left: `${px - orbSize / 2}px`, top: `${py - orbSize / 2}px` });
       const start = side * sq * 4.2;
       const frames = [];
       const steps = 24;
@@ -652,15 +677,15 @@
         flash(layer, "#ffffff", 220);
         shake(boardFrame, 8, 300);
         const ring = el("div", "hol-ring", layer);
-        Object.assign(ring.style, { left: `${cx}px`, top: `${cy}px` });
+        Object.assign(ring.style, { left: `${px}px`, top: `${py}px` });
         ring.animate([{ transform: "translate(-50%,-50%) scale(0)", opacity: 1 }, { transform: "translate(-50%,-50%) scale(1)", opacity: 0 }],
           { duration: 650, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" });
-        const big = sq * 3.6;
+        const big = sq * (fired ? 2.4 : 3.6);
         const purple = el("div", "hol-purple", layer);
-        Object.assign(purple.style, { width: `${big}px`, height: `${big}px`, left: `${cx - big / 2}px`, top: `${cy - big / 2}px` });
+        Object.assign(purple.style, { width: `${big}px`, height: `${big}px`, left: `${px - big / 2}px`, top: `${py - big / 2}px` });
         purple.animate(
           [{ transform: "scale(.2)", opacity: 0 }, { transform: "scale(1)", opacity: 1, offset: 0.2 },
-           { transform: "scale(1.08)", opacity: 1, offset: 0.7 }, { transform: "scale(1.5)", opacity: 1 }],
+           { transform: "scale(1.08)", opacity: 1, offset: 0.7 }, { transform: `scale(${fired ? 1.2 : 1.5})`, opacity: 1 }],
           { duration: HOL.fire - HOL.merge, easing: "ease-out", fill: "forwards" },
         );
         // Orbiting debris being pulled in.
@@ -668,7 +693,7 @@
           const bit = el("div", "hol-bit", layer);
           const a = (i / 14) * Math.PI * 2;
           const r = sq * (2 + Math.random() * 1.6);
-          Object.assign(bit.style, { left: `${cx}px`, top: `${cy}px` });
+          Object.assign(bit.style, { left: `${px}px`, top: `${py}px` });
           bit.animate(
             [{ transform: `translate(${Math.cos(a) * r}px, ${Math.sin(a) * r}px) scale(1)`, opacity: 0.9 },
              { transform: `translate(${Math.cos(a + 1.6) * r * 0.5}px, ${Math.sin(a + 1.6) * r * 0.5}px) scale(.6)`, opacity: 0.9, offset: 0.6 },
@@ -683,23 +708,40 @@
 
         // Fire: a beam through the king, the king is erased into particles.
         window.setTimeout(() => {
+          const launch = fired ? 260 : 0;
+          if (fired) {
+            // The sphere is hurled at the king, trailing a streak of purple light.
+            const trail = el("div", "hol-trail", layer);
+            Object.assign(trail.style, { left: `${px}px`, top: `${py - sq * 0.4}px`, width: `${range}px`, height: `${sq * 0.8}px`, transformOrigin: "0 50%" });
+            trail.animate(
+              [{ transform: `rotate(${aim}rad) scaleX(0)`, opacity: 1 }, { transform: `rotate(${aim}rad) scaleX(1)`, opacity: 1, offset: 0.8 }, { transform: `rotate(${aim}rad) scaleX(1)`, opacity: 0 }],
+              { duration: launch + 200, easing: "ease-in", fill: "forwards" },
+            );
+            purple.animate(
+              [{ transform: "scale(1.2)" }, { transform: `translate(${Math.cos(aim) * -sq * 0.3}px, ${Math.sin(aim) * -sq * 0.3}px) scale(1.05)`, offset: 0.12 },
+               { transform: `translate(${cx - px}px, ${cy - py}px) scale(.9)` }],
+              { duration: launch, easing: "cubic-bezier(.5,0,1,.6)", fill: "forwards" },
+            );
+          }
+          window.setTimeout(() => {
           king.remove();
           purple.remove();
           flash(layer, "#e6d0ff", 320);
           shake(boardFrame, 20, 700);
           const thick = sq * 1.7;
+          const ang = fired ? (aim * 180) / Math.PI : 0;
           const beam = el("div", "hol-beam", layer);
-          Object.assign(beam.style, { left: "-5%", width: "110%", height: `${thick}px`, top: `${cy - thick / 2}px` });
+          Object.assign(beam.style, { left: "-60%", width: "220%", height: `${thick}px`, top: `${cy - thick / 2}px`, transformOrigin: `${cx + vw * 0.6}px 50%` });
           beam.animate(
-            [{ transform: "scaleY(.05)", opacity: 1, transformOrigin: `${cx}px 50%` },
-             { transform: "scaleY(1.15)", opacity: 1, offset: 0.12 },
-             { transform: "scaleY(1)", opacity: 1, offset: 0.55 },
-             { transform: "scaleY(.05)", opacity: 0 }],
+            [{ transform: `rotate(${ang}deg) scaleY(.05)`, opacity: 1 },
+             { transform: `rotate(${ang}deg) scaleY(1.15)`, opacity: 1, offset: 0.12 },
+             { transform: `rotate(${ang}deg) scaleY(1)`, opacity: 1, offset: 0.55 },
+             { transform: `rotate(${ang}deg) scaleY(.05)`, opacity: 0 }],
             { duration: 900, easing: "ease-out", fill: "forwards" },
           );
           const core = el("div", "hol-beam-core", layer);
-          Object.assign(core.style, { left: "-5%", width: "110%", height: `${thick * 0.45}px`, top: `${cy - thick * 0.225}px` });
-          core.animate([{ transform: "scaleY(.05)", opacity: 1 }, { transform: "scaleY(1)", opacity: 1, offset: 0.12 }, { transform: "scaleY(.05)", opacity: 0 }],
+          Object.assign(core.style, { left: "-60%", width: "220%", height: `${thick * 0.45}px`, top: `${cy - thick * 0.225}px`, transformOrigin: `${cx + vw * 0.6}px 50%` });
+          core.animate([{ transform: `rotate(${ang}deg) scaleY(.05)`, opacity: 1 }, { transform: `rotate(${ang}deg) scaleY(1)`, opacity: 1, offset: 0.12 }, { transform: `rotate(${ang}deg) scaleY(.05)`, opacity: 0 }],
             { duration: 850, easing: "ease-out", fill: "forwards" });
           // Disintegrate the king into columns that blow away along the beam.
           const cols = 10;
@@ -708,7 +750,7 @@
             for (let c = 0; c < cols; c += 1) {
               const bit = cloneOf(kingEl, kingRect, layer, "mate-piece hol-dust");
               bit.style.clipPath = `inset(${(r / rows) * 100}% ${100 - ((c + 1) / cols) * 100}% ${100 - ((r + 1) / rows) * 100}% ${(c / cols) * 100}%)`;
-              const dir = c < cols / 2 ? -1 : 1;
+              const dir = fired ? Math.sign(Math.cos(aim)) || 1 : c < cols / 2 ? -1 : 1;
               const dist = (200 + Math.random() * 700) * dir;
               bit.animate(
                 [{ transform: "translate(0,0)", opacity: 1 }, { transform: `translate(${dist * 0.4}px, ${(Math.random() - 0.5) * 60}px) scale(.9)`, opacity: 1, offset: 0.35 },
@@ -718,7 +760,15 @@
             }
           }
           [sky].forEach((node) => node.animate([{ opacity: 1 }, { opacity: 0.35 }], { duration: 900, fill: "forwards" }));
+          if (fired) {
+            // Impact blast: a purple sphere of erasure swells out from the king.
+            const blast = el("div", "hol-blast", layer);
+            Object.assign(blast.style, { left: `${cx}px`, top: `${cy}px` });
+            blast.animate([{ transform: "translate(-50%,-50%) scale(0)", opacity: 1 }, { transform: "translate(-50%,-50%) scale(1)", opacity: 0 }],
+              { duration: 700, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" });
+          }
           resolve();
+          }, launch);
         }, HOL.fire - HOL.merge);
       }, HOL.merge);
     });
@@ -791,7 +841,7 @@
     });
   }
 
-  const RUNNERS = { edit, shatter, fall, glitch, malevolent, hollow };
+  const RUNNERS = { edit, shatter, fall, glitch, malevolent, hollow, "hollow-fired": (ctx) => hollow(ctx, true) };
 
   // options: {style, sound, winner, kingSquareEl, moverSquareEl, boardFrame}
   // Resolves when the finisher is done so the caller can show the result.
