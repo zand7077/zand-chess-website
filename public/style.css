@@ -753,3 +753,17 @@ body.dark-mode .forfeit-button, body.dark-mode .close-room-button { border-color
 .brilliant-star { position: fixed; background: #dffcff; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); filter: drop-shadow(0 0 6px #7ff0ff); }
 .brilliant-banner .brilliant-word { color: #e8fdff; text-shadow: 0 4px 0 #1f8fa8, 0 0 40px #7ff0ffcc; }
 .brilliant-banner .mate-sub { color: #bff6ff; }
+/* ---- Brilliant edit ---- */
+.brilliant-dim { position: absolute; inset: 0; background: #000000d9; opacity: 0; }
+.brilliant-stage { position: absolute; inset: 0; will-change: transform; }
+.brilliant-glow { position: fixed; border-radius: 6px; opacity: 0; filter: blur(3px); mix-blend-mode: screen; }
+.brilliant-badge { position: fixed; display: grid; place-items: center; border-radius: 50%; color: #fff; font-weight: 900; font-family: "Segoe UI", system-ui, sans-serif; box-shadow: 0 0 18px #18d8e0aa; z-index: 3; }
+.brilliant-badge-big { width: 32vmin; height: 32vmin; font-size: 20vmin; right: 4vmin; top: 6vmin; background: #18b8b8; }
+.brilliant-arrow { position: fixed; left: 0; top: 0; pointer-events: none; overflow: visible; }
+.brilliant-arrow line { stroke: #0a0a0a; }
+.brilliant-arrow polygon { fill: #0a0a0a; }
+.brilliant-arrow { filter: drop-shadow(0 0 3px #fff) drop-shadow(0 0 10px #fff8); }
+.brilliant-streak { position: fixed; width: 180px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, #fff0, #fff); filter: blur(2px); }
+.brilliant-closeup { position: absolute; inset: 0; background: #17c1c4; display: block; }
+.brilliant-closeup .mate-piece { filter: drop-shadow(0 12px 24px #0006); }
+.brilliant-beam { position: absolute; left: -20%; top: 46%; width: 140%; height: 7vmin; border-radius: 4vmin; background: linear-gradient(90deg, #fff0, #fff 30%, #fff 70%, #fff0); filter: blur(5px); mix-blend-mode: screen; }
