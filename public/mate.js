@@ -605,8 +605,9 @@
       const copy = pieceEl.cloneNode(true);
       copy.style.visibility = "visible";
       box.append(copy);
-      const beam = el("div", "brilliant-beam", big);
-      beam.animate([{ opacity: 0, transform: "translateX(-60%) rotate(-32deg)" }, { opacity: 1, transform: "translateX(0) rotate(-32deg)", offset: 0.3 }, { opacity: 0, transform: "translateX(20%) rotate(-32deg)" }],
+      // The white slash only appears when the brilliant move captures something.
+      const beam = options.capture ? el("div", "brilliant-beam", big) : null;
+      beam?.animate([{ opacity: 0, transform: "translateX(-60%) rotate(-32deg)" }, { opacity: 1, transform: "translateX(0) rotate(-32deg)", offset: 0.3 }, { opacity: 0, transform: "translateX(20%) rotate(-32deg)" }],
         { duration: 650, easing: "ease-out", fill: "forwards" });
       const mark = el("div", "brilliant-badge brilliant-badge-big", big);
       mark.textContent = "!!";

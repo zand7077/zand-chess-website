@@ -583,6 +583,7 @@ function showGradePopup(move) {
         targetEls: (move.targets || []).map((name) => squares.get(name)).filter(Boolean),
         boardFrame: document.querySelector(".board-frame"),
         san: move.san,
+        capture: /x/.test(move.san || ""),
       }).catch(() => {});
       return;
     }
