@@ -3,7 +3,7 @@
 // "glitch" (RGB-split glitch-out). Everything is drawn in a temporary overlay,
 // so the real board is never modified.
 (function () {
-  const STYLES = ["edit", "shatter", "fall", "glitch"];
+  const STYLES = ["edit", "shatter", "fall", "glitch", "malevolent"];
   const reduced = () =>
     window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -33,6 +33,7 @@
     if (!ctx) return;
     const now = ctx.currentTime;
     // The drop lands after the three beat hits in the edit style.
+    if (style === "malevolent") { malevolentSound(ctx, now); return; }
     const t = now + (style === "edit" ? 1.09 : 0);
     if (style === "edit") {
       // Three punchy hits on the beat, then the drop.
@@ -138,8 +139,8 @@
   function banner(layer, winner, style) {
     const wrap = el("div", `mate-banner mate-banner-${style}`, layer);
     const word = el("div", "mate-word", wrap);
-    word.textContent = "CHECKMATE";
-    word.dataset.text = "CHECKMATE";
+    word.textContent = style === "malevolent" ? "MALEVOLENT MATE" : "CHECKMATE";
+    word.dataset.text = word.textContent;
     const sub = el("div", "mate-sub", wrap);
     sub.textContent = `${winner} wins`;
     return wrap;
@@ -246,6 +247,206 @@
     });
   }
 
+
+  // "Malevolent Mate": a domain-expansion finish. The world goes black and
+  // blood red, a shrine rises behind the king, hundreds of cuts rain down
+  // (the timing below is shared with malevolentSound), then the king falls
+  // apart along the cuts.
+  const MAL = { shrine: 250, cutsStart: 1050, cuts: 14, cutGap: 62, end: 2050 };
+
+  function malevolentSound(ctx, now) {
+    const master = ctx.createGain();
+    master.gain.value = 0.6;
+    master.connect(ctx.destination);
+    // Low ominous drone that swells until the end.
+    const drone = ctx.createOscillator();
+    const droneGain = ctx.createGain();
+    drone.type = "sawtooth";
+    drone.frequency.setValueAtTime(55, now);
+    drone.frequency.exponentialRampToValueAtTime(70, now + 1.1);
+    droneGain.gain.setValueAtTime(0.0001, now);
+    droneGain.gain.exponentialRampToValueAtTime(0.22, now + 1.0);
+    droneGain.gain.exponentialRampToValueAtTime(0.0001, now + 2.2);
+    const lp = ctx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.value = 260;
+    drone.connect(lp).connect(droneGain).connect(master);
+    drone.start(now);
+    drone.stop(now + 2.3);
+    // Shrine rising: a sub boom.
+    const rise = ctx.createOscillator();
+    const riseGain = ctx.createGain();
+    rise.type = "sine";
+    rise.frequency.setValueAtTime(90, now + MAL.shrine / 1000);
+    rise.frequency.exponentialRampToValueAtTime(30, now + 1.0);
+    riseGain.gain.setValueAtTime(0.0001, now + MAL.shrine / 1000);
+    riseGain.gain.exponentialRampToValueAtTime(0.9, now + 0.3);
+    riseGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.1);
+    rise.connect(riseGain).connect(master);
+    rise.start(now + MAL.shrine / 1000);
+    rise.stop(now + 1.2);
+    // Rapid-fire cuts, each a short bright noise tick that rises in pitch.
+    for (let i = 0; i < MAL.cuts; i += 1) {
+      const at = now + (MAL.cutsStart + i * MAL.cutGap) / 1000;
+      const tick = noise(ctx, 0.12);
+      const hp = ctx.createBiquadFilter();
+      const g = ctx.createGain();
+      hp.type = "highpass";
+      hp.frequency.value = 3000 + i * 350;
+      g.gain.setValueAtTime(0.0001, at);
+      g.gain.exponentialRampToValueAtTime(0.55, at + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + 0.1);
+      tick.connect(hp).connect(g).connect(master);
+      tick.start(at);
+    }
+    // Final impact when the king splits.
+    const hit = (MAL.cutsStart + MAL.cuts * MAL.cutGap + 80) / 1000;
+    const boom = ctx.createOscillator();
+    const boomGain = ctx.createGain();
+    boom.type = "sine";
+    boom.frequency.setValueAtTime(110, now + hit);
+    boom.frequency.exponentialRampToValueAtTime(28, now + hit + 0.9);
+    boomGain.gain.setValueAtTime(0.0001, now + hit);
+    boomGain.gain.exponentialRampToValueAtTime(1, now + hit + 0.02);
+    boomGain.gain.exponentialRampToValueAtTime(0.0001, now + hit + 1.2);
+    boom.connect(boomGain).connect(master);
+    boom.start(now + hit);
+    boom.stop(now + hit + 1.3);
+    const crack = noise(ctx, 0.8);
+    const crackGain = ctx.createGain();
+    crackGain.gain.setValueAtTime(0.0001, now + hit);
+    crackGain.gain.exponentialRampToValueAtTime(0.7, now + hit + 0.01);
+    crackGain.gain.exponentialRampToValueAtTime(0.0001, now + hit + 0.7);
+    crack.connect(crackGain).connect(master);
+    crack.start(now + hit);
+  }
+
+  // Stylised shrine silhouette: stacked curved roofs on pillars, skull-like
+  // gate in the middle. Pure SVG so there are no assets.
+  const SHRINE_SVG = `<svg viewBox="0 0 400 420" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs><linearGradient id="mShrine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a0709"/><stop offset="1" stop-color="#050102"/></linearGradient></defs>
+    <g fill="url(#mShrine)" stroke="#ff2a2a" stroke-width="2.5" stroke-linejoin="round">
+      <path d="M200 8 C170 50 90 62 20 70 C70 76 120 82 150 100 L250 100 C280 82 330 76 380 70 C310 62 230 50 200 8Z"/>
+      <path d="M60 118 C110 126 150 134 170 150 L230 150 C250 134 290 126 340 118 C290 110 250 100 200 100 C150 100 110 110 60 118Z"/>
+      <path d="M30 190 C100 196 160 206 180 226 L220 226 C240 206 300 196 370 190 C300 176 250 160 200 160 C150 160 100 176 30 190Z"/>
+      <rect x="62" y="226" width="276" height="22"/>
+      <rect x="82" y="248" width="26" height="150"/><rect x="292" y="248" width="26" height="150"/>
+      <rect x="150" y="248" width="18" height="150"/><rect x="232" y="248" width="18" height="150"/>
+      <rect x="40" y="398" width="320" height="16"/>
+    </g>
+    <g fill="#ff2a2a" opacity=".85">
+      <path d="M200 262c-18 0-30 14-30 30 0 10 5 17 11 22v14h38v-14c6-5 11-12 11-22 0-16-12-30-30-30z"/>
+      <circle cx="188" cy="292" r="7" fill="#050102"/><circle cx="212" cy="292" r="7" fill="#050102"/>
+      <path d="M200 302l-4 10h8z" fill="#050102"/>
+    </g></svg>`;
+
+  function malevolent(ctx) {
+    const { layer, kingRect, kingEl, boardFrame } = ctx;
+    const cx = kingRect.left + kingRect.width / 2;
+    const cy = kingRect.top + kingRect.height / 2;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+
+    // The world drains to black and blood red.
+    const dark = el("div", "mal-dark", layer);
+    dark.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, fill: "forwards" });
+    const ring = el("div", "mal-expand", layer);
+    Object.assign(ring.style, { left: `${cx}px`, top: `${cy}px` });
+    ring.animate(
+      [{ transform: "translate(-50%,-50%) scale(0)", opacity: 1 }, { transform: "translate(-50%,-50%) scale(1)", opacity: 0 }],
+      { duration: 700, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" },
+    );
+    window.setTimeout(() => shake(boardFrame, 10, 400), MAL.shrine);
+
+    // Shrine rises behind the king.
+    const shrineSize = Math.min(vw, vh) * 0.95;
+    const shrine = el("div", "mal-shrine", layer);
+    Object.assign(shrine.style, { left: `${cx - shrineSize / 2}px`, top: `${cy - shrineSize * 0.62}px`, width: `${shrineSize}px`, height: `${shrineSize}px` });
+    shrine.innerHTML = SHRINE_SVG;
+    shrine.animate(
+      [{ opacity: 0, transform: "translateY(18%) scale(.86)" }, { opacity: 1, transform: "translateY(0) scale(1)", offset: 0.5 },
+       { opacity: 1, transform: "translateY(0) scale(1.03)" }],
+      { duration: MAL.cutsStart + MAL.cuts * MAL.cutGap, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" },
+    );
+    // Drifting embers.
+    for (let i = 0; i < 26; i += 1) {
+      const ember = el("div", "mal-ember", layer);
+      const size = 3 + Math.random() * 6;
+      Object.assign(ember.style, { left: `${Math.random() * vw}px`, top: `${vh * (0.5 + Math.random() * 0.5)}px`, width: `${size}px`, height: `${size}px` });
+      ember.animate(
+        [{ transform: "translateY(0)", opacity: 0 }, { opacity: 0.9, offset: 0.3 }, { transform: `translateY(${-vh * (0.3 + Math.random() * 0.4)}px)`, opacity: 0 }],
+        { duration: 1600 + Math.random() * 900, delay: Math.random() * 700, fill: "forwards" },
+      );
+    }
+
+    // The king trembles, held in place.
+    const king = cloneOf(kingEl, kingRect, layer, "mate-piece mal-king");
+    king.animate(
+      [{ transform: "translate(0,0)" }, { transform: "translate(-2px,1px)" }, { transform: "translate(2px,-1px)" }, { transform: "translate(0,0)" }],
+      { duration: 120, iterations: 30, easing: "steps(2)" },
+    );
+
+    // Rain of cuts: thin white/red slashes of random angle, centred on the king.
+    const reach = Math.max(vw, vh) * 1.2;
+    for (let i = 0; i < MAL.cuts; i += 1) {
+      window.setTimeout(() => {
+        const cut = el("div", "mal-cut", layer);
+        const angle = (i % 2 ? 1 : -1) * (12 + Math.random() * 70) + (i === MAL.cuts - 1 ? 0 : 0);
+        const ox = (Math.random() - 0.5) * kingRect.width * 0.8;
+        const oy = (Math.random() - 0.5) * kingRect.height * 0.8;
+        Object.assign(cut.style, { left: `${cx + ox - reach / 2}px`, top: `${cy + oy}px`, width: `${reach}px` });
+        cut.style.setProperty("--a", `${angle}deg`);
+        if (i % 3 === 0) cut.classList.add("mal-cut-red");
+        cut.animate(
+          [{ opacity: 1, transform: `rotate(${angle}deg) scaleX(0)` }, { opacity: 1, transform: `rotate(${angle}deg) scaleX(1)`, offset: 0.25 }, { opacity: 0, transform: `rotate(${angle}deg) scaleX(1)` }],
+          { duration: 300, easing: "ease-out", fill: "forwards" },
+        );
+        const hit = el("div", "mal-spark", layer);
+        Object.assign(hit.style, { left: `${cx + ox}px`, top: `${cy + oy}px` });
+        hit.animate([{ transform: "translate(-50%,-50%) scale(.2)", opacity: 1 }, { transform: "translate(-50%,-50%) scale(1.6)", opacity: 0 }], { duration: 260, fill: "forwards" });
+        shake(boardFrame, 3 + i * 0.5, 120);
+        window.setTimeout(() => cut.remove(), 320);
+      }, MAL.cutsStart + i * MAL.cutGap);
+    }
+
+    // Then the king splits into slices along the cuts.
+    const splitAt = MAL.cutsStart + MAL.cuts * MAL.cutGap + 80;
+    return new Promise((resolve) => {
+      window.setTimeout(() => {
+        king.remove();
+        flash(layer, "#ff2a2a", 260);
+        window.setTimeout(() => flash(layer, "#fff", 160), 70);
+        shake(boardFrame, 16, 560);
+        const slices = [
+          ["polygon(0 0, 100% 0, 100% 30%, 0 48%)", -1, -1],
+          ["polygon(0 48%, 100% 30%, 100% 62%, 0 78%)", 1, -0.2],
+          ["polygon(0 78%, 100% 62%, 100% 100%, 0 100%)", -0.6, 1],
+          ["polygon(0 0, 100% 0, 100% 100%, 0 100%)", 0, 0],
+        ].slice(0, 3);
+        slices.forEach(([clip, dirX, dirY], idx) => {
+          const part = cloneOf(kingEl, kingRect, layer, "mate-piece mal-king");
+          part.style.clipPath = clip;
+          part.animate(
+            [{ transform: "translate(0,0) rotate(0)", opacity: 1 },
+             { transform: `translate(${dirX * 40}px, ${dirY * 26}px) rotate(${dirX * 7}deg)`, opacity: 1, offset: 0.35 },
+             { transform: `translate(${dirX * 90}px, ${dirY * 70 + 120}px) rotate(${dirX * 16}deg)`, opacity: 0 }],
+            { duration: 1300 + idx * 150, easing: "cubic-bezier(.2,.8,.3,1)", fill: "forwards" },
+          );
+        });
+        // A big diagonal cleave line across the whole screen on impact.
+        const cleave = el("div", "mal-cut mal-cleave", layer);
+        Object.assign(cleave.style, { left: `${cx - reach / 2}px`, top: `${cy}px`, width: `${reach}px` });
+        cleave.animate(
+          [{ opacity: 1, transform: "rotate(-22deg) scaleX(1)" }, { opacity: 0, transform: "rotate(-22deg) scaleX(1.05)" }],
+          { duration: 520, easing: "ease-out", fill: "forwards" },
+        );
+        shrine.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 700, fill: "forwards" });
+        resolve();
+      }, splitAt);
+    });
+  }
+
   function fall(ctx) {
     const { layer, kingRect, kingEl, boardFrame } = ctx;
     const king = cloneOf(kingEl, kingRect, layer);
@@ -313,7 +514,7 @@
     });
   }
 
-  const RUNNERS = { edit, shatter, fall, glitch };
+  const RUNNERS = { edit, shatter, fall, glitch, malevolent };
 
   // options: {style, sound, winner, kingSquareEl, moverSquareEl, boardFrame}
   // Resolves when the finisher is done so the caller can show the result.

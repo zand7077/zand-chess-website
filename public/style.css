@@ -770,3 +770,18 @@ body.dark-mode .forfeit-button, body.dark-mode .close-room-button { border-color
 .brilliant-closeup-dark { background: radial-gradient(circle at 45% 50%, #1b1b1b 0%, #050505 70%); }
 .brilliant-victim .piece { filter: grayscale(.55) brightness(.85) drop-shadow(0 10px 24px #000a); }
 .brilliant-slash { position: absolute; left: -10%; top: 50%; width: 120%; height: 2.4vmin; margin-top: -1.2vmin; background: linear-gradient(90deg, #fff0, #fff 18%, #fff 82%, #fff0); filter: blur(2px); box-shadow: 0 0 30px 10px #fffa; mix-blend-mode: screen; transform-origin: 50% 50%; }
+
+/* Malevolent Mate: domain-expansion checkmate finisher */
+.mal-dark { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, #2a0509 0%, #0a0102 55%, #000 100%); }
+.mal-expand { position: fixed; width: 220vmax; height: 220vmax; border-radius: 50%; border: 6px solid #ff2a2a; box-shadow: 0 0 60px 20px #ff2a2a88, inset 0 0 120px 40px #ff2a2a55; }
+.mal-shrine { position: fixed; filter: drop-shadow(0 0 28px #ff1a1acc); }
+.mal-shrine svg { width: 100%; height: 100%; display: block; }
+.mal-ember { position: fixed; border-radius: 50%; background: #ff4a2a; box-shadow: 0 0 10px 3px #ff2a2a; opacity: 0; }
+.mal-king .piece { filter: drop-shadow(0 0 14px #ff2a2a) drop-shadow(0 6px 10px #000a); }
+.mal-cut { position: fixed; height: 3px; background: linear-gradient(90deg, #fff0, #fff 15%, #fff 85%, #fff0); box-shadow: 0 0 14px 3px #fff9; transform-origin: 50% 50%; opacity: 0; }
+.mal-cut-red { background: linear-gradient(90deg, #ff2a2a00, #ff2a2a 15%, #ff7a7a 50%, #ff2a2a 85%, #ff2a2a00); box-shadow: 0 0 16px 4px #ff2a2acc; }
+.mal-cleave { height: 8px; box-shadow: 0 0 40px 12px #fffb, 0 0 90px 30px #ff2a2a99; }
+.mal-spark { position: fixed; width: 46px; height: 46px; border-radius: 50%; background: radial-gradient(circle, #fff 0%, #ff4a4a99 40%, #0000 70%); }
+.mate-banner-malevolent .mate-word { color: #ff2a2a; font-weight: 900; letter-spacing: .08em; text-shadow: 0 0 30px #ff2a2a, 0 4px 0 #3a0003; }
+.mate-banner-malevolent .mate-sub { color: #f4dede; }
+.mate-banner-malevolent .mate-word { font-size: clamp(26px, 8vw, 96px); }
