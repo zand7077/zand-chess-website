@@ -2664,6 +2664,7 @@ def _history_entry(
         "grade": grade.get("grade"),
         "centipawnLoss": grade.get("centipawnLoss"),
         "bestMoveSan": grade.get("bestMoveSan"),
+        "targets": grade.get("targets"),
         "fen": board.fen(),
         "check": board.is_check(),
         "capturedAt": captured_at if captured_piece else None,
@@ -2711,6 +2712,7 @@ def room_board(room: sqlite3.Row) -> tuple[chess.Board, list[dict[str, Any]]]:
             "grade": grade.get("grade"),
             "centipawnLoss": grade.get("centipawnLoss"),
             "bestMoveSan": grade.get("bestMoveSan"),
+            "targets": grade.get("targets"),
         })
     return board.copy(), history
 
@@ -2769,6 +2771,30 @@ def is_brilliant_sacrifice(board: chess.Board, move: chess.Move) -> bool:
         values[after_move.piece_type_at(square)] for square in attackers
     )
     return not defenders or cheapest_attacker < values[piece.piece_type]
+
+
+def brilliant_targets(board: chess.Board, move: chess.Move) -> list[str]:
+    """Enemy pieces a move newly attacks (a fork, check, discovered attack...)."""
+    mover = board.turn
+    before = {
+        sq for sq in chess.SquareSet(board.occupied_co[not mover])
+        if board.is_attacked_by(mover, sq)
+    }
+    after_move = board.copy()
+    after_move.push(move)
+    values = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9, chess.KING: 100}
+    found = []
+    for sq in chess.SquareSet(after_move.occupied_co[not mover]):
+        piece = after_move.piece_at(sq)
+        if piece is None or not after_move.is_attacked_by(mover, sq):
+            continue
+        from_moved_piece = sq in after_move.attacks(move.to_square)
+        if piece.piece_type == chess.KING and after_move.is_check():
+            found.append(sq)
+        elif piece.piece_type != chess.PAWN and (from_moved_piece or sq not in before):
+            found.append(sq)
+    found.sort(key=lambda sq: -values[after_move.piece_type_at(sq)])
+    return [chess.square_name(sq) for sq in found[:3]]
 
 
 def elo_changes(
@@ -3546,6 +3572,8 @@ def submit_move_analysis(code: str):
         "evaluation": evaluation,
         "bestMoveSan": best_move_san,
     }
+    if grade == "Brilliant":
+        grades[ply - 1]["targets"] = brilliant_targets(board_before, played_move)
     connection.execute(
         "UPDATE games SET grades_json = ? WHERE id = ?",
         (json.dumps(grades), fresh["id"]),

@@ -418,7 +418,9 @@
     boom.start(t + 1.38);
     boom.stop(t + 2.2);
     [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((freq, i) =>
-      tone("triangle", freq, 1.7 + i * 0.06, i === 4 ? 1.1 : 0.25, 0.6));
+      tone("triangle", freq, 2.35 + i * 0.06, i === 4 ? 1.1 : 0.25, 0.6));
+    tone("square", 330, 2.15, 0.12, 0.3);
+    tone("square", 660, 2.3, 0.1, 0.3);
   }
 
   function glowSquare(parent, rect, color) {
@@ -445,11 +447,11 @@
     if (reduced() || !pieceEl || !options.fromEl || !document.body.animate) return Promise.resolve();
     const to = options.squareEl.getBoundingClientRect();
     const from = options.fromEl.getBoundingClientRect();
-    const king = options.kingEl?.getBoundingClientRect();
+    const targets = (options.targetEls || []).map((node) => node.getBoundingClientRect());
     const cx = to.left + to.width / 2;
     const cy = to.top + to.height / 2;
     const frame = options.boardFrame;
-    const DURATION = 2900;
+    const DURATION = 3500;
     const layer = el("div", "mate-layer mate-brilliant", document.body);
     const dim = el("div", "brilliant-dim", layer);
     dim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250, fill: "forwards" });
@@ -464,8 +466,8 @@
       { offset: at(350), transform: "scale(1.22) rotate(-6deg)", filter: "grayscale(1) brightness(.62)" },
       { offset: at(1330), transform: "scale(1.3) rotate(-7deg)", filter: "grayscale(1) brightness(.62)" },
       { offset: at(1370), transform: "scale(1.62) rotate(-3deg)", filter: "grayscale(1) brightness(1.4)" },
-      { offset: at(1700), transform: "scale(1.38) rotate(-6deg)", filter: "grayscale(1) brightness(.62)" },
-      { offset: at(2400), transform: "scale(1.2) rotate(-5deg)", filter: "grayscale(1) brightness(.62)" },
+      { offset: at(1750), transform: "scale(1.16) rotate(-5deg)", filter: "grayscale(1) brightness(.62)" },
+      { offset: at(2900), transform: "scale(1.1) rotate(-4deg)", filter: "grayscale(1) brightness(.62)" },
       { offset: 1, transform: "scale(1) rotate(0deg)", filter: "none" },
     ];
     const timing = { duration: DURATION, easing: "cubic-bezier(.3,.1,.2,1)", fill: "forwards" };
@@ -476,9 +478,44 @@
     const originGlow = glowSquare(stage, from, "#2fbf4a");
     originGlow.animate([{ opacity: 0 }, { opacity: 0.9 }, { opacity: 0.9 }, { opacity: 0 }],
       { duration: 1400, fill: "forwards" });
-    const kingGlow = king ? glowSquare(stage, king, "#ff2a2a") : null;
-    kingGlow?.animate([{ opacity: 0 }, { opacity: 0, offset: 0.2 }, { opacity: 0.95, offset: 0.4 }, { opacity: 0.95 }],
-      { duration: 2500, fill: "forwards" });
+    // Whatever the move achieves (a fork, a check, a threat) glows red with a
+    // curved arrow from the landing square, revealed after the piece lands.
+    const reveal = [{ opacity: 0 }, { opacity: 0, offset: at(1450) }, { opacity: 0.95, offset: at(1650) }, { opacity: 0.95 }];
+    targets.forEach((rect) => {
+      glowSquare(stage, rect, "#ff2a2a").animate(reveal, { duration: DURATION, fill: "forwards" });
+    });
+    const curves = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    curves.setAttribute("class", "brilliant-arrow brilliant-curves");
+    curves.setAttribute("width", String(window.innerWidth));
+    curves.setAttribute("height", String(window.innerHeight));
+    targets.forEach((rect) => {
+      const tx = rect.left + rect.width / 2;
+      const ty = rect.top + rect.height / 2;
+      const mx = (cx + tx) / 2;
+      const my = (cy + ty) / 2;
+      const length = Math.hypot(tx - cx, ty - cy) || 1;
+      const bend = Math.min(90, length * 0.35);
+      const qx = mx + ((cy - ty) / length) * bend;
+      const qy = my - ((cx - tx) / length) * bend - bend * 0.4;
+      const angle = Math.atan2(ty - qy, tx - qx);
+      const endX = tx - Math.cos(angle) * rect.width * 0.36;
+      const endY = ty - Math.sin(angle) * rect.width * 0.36;
+      const startX = cx + ((qx - cx) / (Math.hypot(qx - cx, qy - cy) || 1)) * to.width * 0.3;
+      const startY = cy + ((qy - cy) / (Math.hypot(qx - cx, qy - cy) || 1)) * to.width * 0.3;
+      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("d", `M ${startX} ${startY} Q ${qx} ${qy} ${endX - Math.cos(angle) * 16} ${endY - Math.sin(angle) * 16}`);
+      path.setAttribute("fill", "none");
+      path.setAttribute("stroke", "#ff1f1f");
+      path.setAttribute("stroke-width", String(to.width * 0.13));
+      path.setAttribute("stroke-linecap", "round");
+      const hw2 = to.width * 0.24;
+      const tri = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
+      tri.setAttribute("fill", "#ff1f1f");
+      tri.setAttribute("points", `${endX},${endY} ${endX - Math.cos(angle) * 34 - Math.sin(angle) * hw2},${endY - Math.sin(angle) * 34 + Math.cos(angle) * hw2} ${endX - Math.cos(angle) * 34 + Math.sin(angle) * hw2},${endY - Math.sin(angle) * 34 - Math.cos(angle) * hw2}`);
+      curves.append(path, tri);
+    });
+    stage.append(curves);
+    curves.animate(reveal, { duration: DURATION, fill: "forwards" });
 
     // Move arrow draws from the origin square to the destination.
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -556,6 +593,10 @@
       }
     }, 1350);
 
+    // Red then white flash on the beat, straight into the close-up.
+    window.setTimeout(() => flash(layer, "#e00000", 170), 2150);
+    window.setTimeout(() => flash(layer, "#ffffff", 260), 2300);
+
     // Giant close-up of the piece on a teal flash, like the edit's punch-in.
     window.setTimeout(() => {
       const big = el("div", "brilliant-closeup", layer);
@@ -564,12 +605,15 @@
       const copy = pieceEl.cloneNode(true);
       copy.style.visibility = "visible";
       box.append(copy);
+      const beam = el("div", "brilliant-beam", big);
+      beam.animate([{ opacity: 0, transform: "translateX(-60%) rotate(-32deg)" }, { opacity: 1, transform: "translateX(0) rotate(-32deg)", offset: 0.3 }, { opacity: 0, transform: "translateX(20%) rotate(-32deg)" }],
+        { duration: 650, easing: "ease-out", fill: "forwards" });
       const mark = el("div", "brilliant-badge brilliant-badge-big", big);
       mark.textContent = "!!";
       big.animate([{ opacity: 0, transform: "scale(1.5)" }, { opacity: 1, transform: "scale(1)", offset: 0.15 }, { opacity: 1, transform: "scale(1.04)", offset: 0.8 }, { opacity: 0, transform: "scale(1.1)" }],
         { duration: 650, easing: "cubic-bezier(.2,.9,.2,1)", fill: "forwards" });
       window.setTimeout(() => big.remove(), 700);
-    }, 1700);
+    }, 2350);
 
     return new Promise((resolve) => {
       window.setTimeout(() => {
