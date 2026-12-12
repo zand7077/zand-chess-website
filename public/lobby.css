@@ -1189,3 +1189,28 @@ input, textarea, select,
   .app-download .app-download-button { justify-content: center; }
   .app-download-actions small { text-align: center; }
 }
+
+/* Menu always sits above everything else, and sign out lives inside it. */
+.lobby-header { position: relative; z-index: 10; }
+.lobby-header:has(.feature-menu[open]) { z-index: 900; }
+.feature-menu-popover { z-index: 901; }
+.feature-menu-popover .menu-signout { margin-top: 4px; border-top: 1px solid #e0dccf; border-radius: 0 0 8px 8px; padding-top: 12px; }
+.feature-menu-popover .menu-signout .feature-menu-icon { background: #a6503d; }
+.feature-menu-popover .menu-signout.hidden { display: none; }
+
+/* Mobile: the sign-in panel stacks instead of squeezing the headline into a sliver. */
+@media (max-width: 760px) {
+  .account-panel { display: flex !important; flex-direction: column; align-items: stretch; gap: 22px; padding: 26px 0 24px; }
+  .account-panel .intro { width: 100%; }
+  .account-panel .intro h1 { max-width: none; font-size: clamp(30px, 9vw, 40px); line-height: 1.08; }
+  .account-panel .intro p { max-width: none; }
+  .account-panel .eyebrow { display: inline-block; white-space: nowrap; }
+  .account-card { width: 100%; max-width: none; box-sizing: border-box; }
+}
+
+/* Shop: Neo (the default set) previews with its real artwork. */
+.piece-preview-neo .demo-neo { display: inline-block; width: 40px; height: 40px; font-size: 0; background-position: center; background-repeat: no-repeat; background-size: contain; text-shadow: none; }
+.piece-preview-neo [data-piece="wk"] { background-image: url("/skins/neo/wk.png"); }
+.piece-preview-neo [data-piece="bk"] { background-image: url("/skins/neo/bk.png"); }
+.piece-preview-neo [data-piece="wn"] { background-image: url("/skins/neo/wn.png"); }
+.piece-preview-neo [data-piece="bn"] { background-image: url("/skins/neo/bn.png"); }

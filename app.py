@@ -223,7 +223,7 @@ def load_lichess_puzzle_library(limit: int = 500) -> list[dict[str, Any]]:
     except (urllib.error.URLError, TimeoutError, OSError, EOFError):
         pass
     return PUZZLE_LIBRARY_CACHE[:limit]
-DAILY_COIN_REWARD = 100
+DAILY_COIN_REWARD = 200
 BOT_GAME_COIN_REWARDS = {
     200: {"win": 10, "draw": 5, "loss": 3},
     400: {"win": 12, "draw": 6, "loss": 4},
@@ -2661,7 +2661,7 @@ def _history_entry(
         "piece": piece.symbol().lower() if piece else "",
         "captured": captured_piece.symbol().lower() if captured_piece else None,
         "promotion": chess.piece_symbol(move.promotion) if move.promotion else None,
-        "grade": grade.get("grade"),
+        "grade": clean_grade(grade.get("grade")),
         "centipawnLoss": grade.get("centipawnLoss"),
         "bestMoveSan": grade.get("bestMoveSan"),
         "targets": grade.get("targets"),
@@ -2709,7 +2709,7 @@ def room_board(room: sqlite3.Row) -> tuple[chess.Board, list[dict[str, Any]]]:
         grade = grades[index] if index < len(grades) else {}
         history.append({
             **entry,
-            "grade": grade.get("grade"),
+            "grade": clean_grade(grade.get("grade")),
             "centipawnLoss": grade.get("centipawnLoss"),
             "bestMoveSan": grade.get("bestMoveSan"),
             "targets": grade.get("targets"),
@@ -2746,31 +2746,56 @@ def result_for(board: chess.Board) -> str | None:
 
 
 def is_brilliant_sacrifice(board: chess.Board, move: chess.Move) -> bool:
+    """A piece is offered for less than it is worth (quietly, with check, or as an
+    exchange sacrifice) in a move the engine still rates as best."""
     piece = board.piece_at(move.from_square)
     if (
         piece is None
-        or piece.piece_type == chess.PAWN
-        or board.is_capture(move)
+        or piece.piece_type in (chess.PAWN, chess.KING)
         or board.is_attacked_by(not piece.color, move.from_square)
     ):
         return False
+    values = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9, chess.KING: 100}
+    captured_value = 0
+    if board.is_capture(move):
+        victim = board.piece_at(move.to_square)
+        captured_value = values[victim.piece_type] if victim else 1
     after_move = board.copy()
     after_move.push(move)
-    if after_move.is_check():
-        return False
-    if not any(
-        reply.to_square == move.to_square and after_move.is_capture(reply)
-        for reply in after_move.legal_moves
-    ):
-        return False
-    # A real sacrifice: the piece can be taken for free or for less than it is worth.
-    values = {chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9, chess.KING: 100}
     attackers = after_move.attackers(not piece.color, move.to_square)
+    if not attackers:
+        return False
     defenders = after_move.attackers(piece.color, move.to_square)
-    cheapest_attacker = min(
-        values[after_move.piece_type_at(square)] for square in attackers
+    cheapest_attacker = min(values[after_move.piece_type_at(square)] for square in attackers)
+    lost = values[piece.piece_type]
+    # Net material if the opponent simply takes the moved piece.
+    if not defenders:
+        net = captured_value - lost
+    else:
+        net = captured_value - lost + cheapest_attacker
+    return net <= -2
+
+
+def is_brilliant_fork(board: chess.Board, move: chess.Move) -> bool:
+    """A safe, best move that forks two valuable pieces (e.g. king and queen)."""
+    piece = board.piece_at(move.from_square)
+    if piece is None or piece.piece_type == chess.KING:
+        return False
+    values = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9, chess.KING: 100}
+    targets = brilliant_targets(board, move)
+    if len(targets) < 2:
+        return False
+    after_move = board.copy()
+    after_move.push(move)
+    total = sum(values[after_move.piece_type_at(chess.parse_square(name))] for name in targets)
+    safe = not after_move.is_attacked_by(not piece.color, move.to_square) or bool(
+        after_move.attackers(piece.color, move.to_square)
     )
-    return not defenders or cheapest_attacker < values[piece.piece_type]
+    return safe and total >= 12
+
+
+def clean_grade(grade: str | None) -> str | None:
+    return "Blunder" if grade == "Grave error" else grade
 
 
 def brilliant_targets(board: chess.Board, move: chess.Move) -> list[str]:
@@ -3548,10 +3573,11 @@ def submit_move_analysis(code: str):
         best_move_san = board_before.san(best_move)
     if missed_win:
         grade = "Missed win"
-    elif centipawn_loss <= 10 and is_brilliant_sacrifice(board_before, played_move):
+    elif centipawn_loss <= 35 and (
+        is_brilliant_sacrifice(board_before, played_move)
+        or (centipawn_loss <= 15 and is_brilliant_fork(board_before, played_move))
+    ):
         grade = "Brilliant"
-    elif centipawn_loss >= 500:
-        grade = "Grave error"
     elif centipawn_loss >= 300:
         grade = "Blunder"
     elif centipawn_loss >= 150:

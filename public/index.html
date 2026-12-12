@@ -9,7 +9,7 @@
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <link rel="manifest" href="/manifest.webmanifest">
   <title>Chess</title>
-  <link rel="stylesheet" href="/style.css?v=buttons-1">
+  <link rel="stylesheet" href="/style.css?v=fix-1">
 </head>
 <body>
   <main class="app-shell">
@@ -74,7 +74,7 @@
         <section class="latest-move panel">
           <div class="section-heading"><div><span class="eyebrow">LAST MOVE</span><h2 id="last-move">—</h2></div><span id="last-grade" class="grade-chip idle">—</span></div>
           <p id="last-explanation">Move details appear here.</p>
-          <div class="grade-key"><span>BRILLIANT</span><span>BEST</span><span>GREAT</span><span>EXCELLENT</span><span>GOOD</span><span>INACCURACY</span><span>MISTAKE</span><span>BLUNDER</span><span>GRAVE ERROR</span><span>MISSED WIN</span></div>
+          <div class="grade-key"><span>BRILLIANT</span><span>BEST</span><span>GREAT</span><span>EXCELLENT</span><span>GOOD</span><span>INACCURACY</span><span>MISTAKE</span><span>BLUNDER</span><span>MISSED WIN</span></div>
         </section>
 
         <section class="history panel">
@@ -83,31 +83,42 @@
         </section>
 
         <section id="game-review-panel" class="game-review panel hidden">
-          <div class="section-heading"><div><span class="eyebrow">STOCKFISH REVIEW</span><h2 id="review-move-title">Game review</h2></div></div>
-          <p class="review-intro">Amber marks the played move, the green arrow shows an alternative, and red rings mark enemy pieces it attacks.</p>
+          <header class="gr-head">
+            <span class="gr-head-icon" aria-hidden="true">♞</span>
+            <div class="gr-head-copy">
+              <span class="eyebrow">STOCKFISH REVIEW</span>
+              <h2 id="review-move-title">Game review</h2>
+            </div>
+          </header>
           <div id="review-summary" class="review-summary"></div>
-          <button id="start-game-review" class="action-button secondary review-start" type="button">REVIEW GAME</button>
+          <button id="start-game-review" class="gr-start review-start" type="button">Start review</button>
           <div id="review-controls" class="review-controls hidden">
-            <div class="review-navigation">
-              <button id="review-previous" class="action-button secondary" type="button" aria-label="Previous move">←</button>
-              <span id="review-position" class="move-total">0 / 0 MOVES</span>
-              <button id="review-next" class="action-button secondary" type="button" aria-label="Next move">→</button>
+            <div id="review-move-card" class="gr-move-card">
+              <span id="review-move-badge" class="gr-badge" aria-hidden="true"></span>
+              <div class="gr-move-copy">
+                <strong id="review-move-verdict"></strong>
+                <p id="review-explanation" class="review-explanation" aria-live="polite"></p>
+              </div>
             </div>
-            <div class="review-actions review-jumps">
-              <button id="review-prev-mistake" class="action-button secondary" type="button" title="Previous mistake">◀ Mistake</button>
-              <button id="review-next-mistake" class="action-button secondary" type="button" title="Next mistake">Mistake ▶</button>
-              <button id="review-replay-mate" class="action-button secondary hidden" type="button" title="Replay the checkmate">♚ Mate</button>
-            </div>
-            <div class="review-actions">
-              <button id="review-play" class="action-button primary" type="button">Play</button>
-              <button id="review-exit" class="action-button secondary" type="button">Exit review</button>
-            </div>
-            <p id="review-explanation" class="review-explanation" aria-live="polite"></p>
             <section class="review-alternatives-panel" aria-labelledby="review-alternatives-title">
-              <h3 id="review-alternatives-title">Strong alternatives</h3>
+              <h3 id="review-alternatives-title">Best lines</h3>
               <p id="review-alternatives-status" class="review-alternatives-status"></p>
               <div id="review-alternatives" class="review-alternatives"></div>
             </section>
+            <div class="gr-nav">
+              <button id="review-first" class="gr-nav-button" type="button" aria-label="First move">⏮</button>
+              <button id="review-previous" class="gr-nav-button" type="button" aria-label="Previous move">◀</button>
+              <button id="review-play" class="gr-nav-button gr-nav-play" type="button" aria-label="Play">Play</button>
+              <button id="review-next" class="gr-nav-button" type="button" aria-label="Next move">▶</button>
+              <button id="review-last" class="gr-nav-button" type="button" aria-label="Last move">⏭</button>
+            </div>
+            <div id="review-position" class="gr-position move-total">0 / 0 MOVES</div>
+            <div class="gr-jumps">
+              <button id="review-prev-mistake" class="gr-chip-button" type="button" title="Previous mistake">◀ Mistake</button>
+              <button id="review-next-mistake" class="gr-chip-button" type="button" title="Next mistake">Mistake ▶</button>
+              <button id="review-replay-mate" class="gr-chip-button hidden" type="button" title="Replay the checkmate">♚ Mate</button>
+            </div>
+            <button id="review-exit" class="gr-exit" type="button">Exit review</button>
           </div>
         </section>
 

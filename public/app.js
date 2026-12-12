@@ -5,13 +5,13 @@ const symbols = {
   bk: "♚", bq: "♛", br: "♜", bb: "♝", bn: "♞", bp: "♟",
 };
 const gradeColors = {
-  "Missed win": "#a8433d", "Grave error": "#752c2a", Blunder: "#a8433d", Mistake: "#bb633f",
+  "Missed win": "#a8433d", Blunder: "#a8433d", Mistake: "#bb633f",
   Inaccuracy: "#9a713d", Good: "#66758a", Excellent: "#4d6687",
   Best: "#354e70", Great: "#765b83", Brilliant: "#765b3c",
 };
 const gradeIcons = {
   Brilliant: "✦", Best: "★", Great: "◆", Excellent: "✓", Good: "✓",
-  Inaccuracy: "?!", Mistake: "!", Blunder: "⚠", "Grave error": "☠",
+  Inaccuracy: "?!", Mistake: "!", Blunder: "⚠",
   "Missed win": "×",
 };
 const pieceValues = { p: 1, n: 3, b: 3, r: 5, q: 9 };
@@ -95,7 +95,7 @@ const gridSquares = new Map();
 const squareParts = new Map();
 let stockfish = null;
 const gradePopupNames = new Set([
-  "Brilliant", "Great", "Best", "Blunder", "Grave error", "Missed win",
+  "Brilliant", "Great", "Best", "Blunder", "Missed win",
 ]);
 
 function initializeStockfish() {
@@ -197,7 +197,7 @@ function stockfishScore(fen) {
   return request;
 }
 
-function stockfishBestMove(fen, elo, skillLevel = BOT_SKILL_LEVELS[elo], movetime = 350) {
+function stockfishBestMove(fen, elo, skillLevel = BOT_SKILL_LEVELS[elo], movetime = BOT_MOVETIME[elo] ?? 350) {
   const request = engineQueue.then(async () => {
     await initializeStockfish();
     return new Promise((resolve, reject) => {
@@ -248,7 +248,11 @@ function stockfishCandidates(fen, count = 4) {
   return request;
 }
 
-const BOT_SKILL_LEVELS = { 200: 0, 400: 1, 1000: 2, 1200: 4, 1600: 5, 1800: 6 };
+// Bots are deliberately gentler than raw Stockfish "skill" numbers suggest:
+// lower skill, much shorter thinking time, and a chance of a careless move.
+const BOT_SKILL_LEVELS = { 200: 0, 400: 0, 1000: 0, 1200: 1, 1600: 3, 1800: 5 };
+const BOT_MOVETIME = { 200: 15, 400: 25, 1000: 45, 1200: 110, 1600: 220, 1800: 350 };
+const BOT_SLIP_CHANCE = { 200: 0.75, 400: 0.42, 1000: 0.24, 1200: 0.12, 1600: 0.05, 1800: 0 };
 
 async function analyzeLastMove(beforeFen, next, ply) {
   const bestBefore = await stockfishScore(beforeFen);
@@ -310,7 +314,7 @@ async function playBotMove() {
       new Promise((resolve) => window.setTimeout(resolve, coachDelay)),
     ]);
     if (state.game?.fen !== fen || state.game?.over) return;
-    const move = elo === 200 && state.game.legalMoves.length > 1 && Math.random() < 0.75
+    const move = state.game.legalMoves.length > 1 && Math.random() < (BOT_SLIP_CHANCE[elo] ?? 0)
       ? state.game.legalMoves[Math.floor(Math.random() * state.game.legalMoves.length)]
       : {
         from: bestMove.slice(0, 2),
@@ -1192,10 +1196,10 @@ function reviewExplanation(ply) {
   return explanation;
 }
 
-const BAD_GRADES = new Set(["Mistake", "Blunder", "Grave error", "Missed win"]);
+const BAD_GRADES = new Set(["Mistake", "Blunder", "Missed win"]);
 const SUMMARY_GRADES = [
   "Brilliant", "Great", "Best", "Excellent", "Good",
-  "Inaccuracy", "Mistake", "Blunder", "Grave error", "Missed win",
+  "Inaccuracy", "Mistake", "Blunder", "Missed win",
 ];
 
 function summaryNode(tag, className, text) {
@@ -1210,71 +1214,109 @@ function moveLabel(index) {
   return `${Math.floor(index / 2) + 1}${index % 2 ? "…" : "."} ${move.san}`;
 }
 
+// Review colours and wording, modelled on a classic game-review panel.
+const REVIEW_COLORS = {
+  Brilliant: "#26c2a3", Great: "#5b8bb0", Best: "#81b64c", Excellent: "#96bc4b", Good: "#95a88a",
+  Inaccuracy: "#f0b72f", Mistake: "#e58f2a", Blunder: "#ca3431", "Missed win": "#dbac16",
+};
+const REVIEW_ICONS = {
+  Brilliant: "!!", Great: "!", Best: "★", Excellent: "👍", Good: "✓",
+  Inaccuracy: "?!", Mistake: "?", Blunder: "??", "Missed win": "✕",
+};
+const REVIEW_VERDICTS = {
+  Brilliant: "a brilliant move", Great: "a great move", Best: "the best move", Excellent: "excellent",
+  Good: "a good move", Inaccuracy: "an inaccuracy", Mistake: "a mistake", Blunder: "a blunder", "Missed win": "a missed win",
+};
+
+function reviewBadge(grade, className = "gr-badge") {
+  const badge = summaryNode("span", className, REVIEW_ICONS[grade] || "·");
+  badge.style.setProperty("--c", REVIEW_COLORS[grade] || "#9aa0a8");
+  badge.setAttribute("aria-hidden", "true");
+  return badge;
+}
+
 function renderReviewSummary() {
   const host = document.querySelector("#review-summary");
   host.replaceChildren();
   const moves = state.game.history;
   const graded = moves.filter((move) => move.grade);
   if (!graded.length) {
-    host.append(summaryNode("p", "review-intro", "Stockfish is still grading the game…"));
+    host.append(summaryNode("p", "gr-pending", "Stockfish is still grading the game…"));
     return;
   }
   const accuracies = ["w", "b"].map((color) => accuracy(moves.filter((m) => m.color === color)));
-  const heads = summaryNode("div", "review-accuracy");
+
+  // Players and accuracy.
+  const heads = summaryNode("div", "gr-players");
   for (const [index, color] of ["w", "b"].entries()) {
-    const box = summaryNode("div", `review-accuracy-box ${color === "w" ? "white" : "black"}`);
-    box.append(
-      summaryNode("small", "", color === "w" ? "WHITE" : "BLACK"),
-      summaryNode("strong", "", accuracies[index] === "—" ? "—" : `${accuracies[index]}%`),
-      summaryNode("small", "", "accuracy"),
+    const card = summaryNode("div", `gr-player ${color === "w" ? "white" : "black"}`);
+    const name = color === "w" ? "White" : "Black";
+    const mine = state.game.playerSide === color;
+    card.append(
+      summaryNode("span", "gr-player-piece", color === "w" ? "♔" : "♚"),
+      summaryNode("span", "gr-player-name", mine ? `${name} · you` : name),
+      summaryNode("strong", "gr-player-acc", accuracies[index] === "—" ? "—" : `${accuracies[index]}%`),
+      summaryNode("small", "gr-player-label", "Accuracy"),
     );
-    heads.append(box);
+    heads.append(card);
   }
   host.append(heads);
 
-  // Move quality graph: one bar per ply, height = how much the move lost.
-  const graph = summaryNode("div", "review-graph");
+  // Move-quality graph: one bar per ply, taller = bigger loss.
+  const graphWrap = summaryNode("div", "gr-graph-wrap");
+  const graph = summaryNode("div", "review-graph gr-graph");
   graph.setAttribute("role", "img");
-  graph.setAttribute("aria-label", "Move quality by ply. Taller bars lost more.");
+  graph.setAttribute("aria-label", "Move quality by move. Taller bars lost more.");
   moves.forEach((move, index) => {
     const bar = summaryNode("button", `review-bar ${move.color === "w" ? "white" : "black"}`);
     bar.type = "button";
     const loss = Number.isFinite(move.centipawnLoss) ? Math.min(move.centipawnLoss, 400) : 0;
-    bar.style.setProperty("--h", `${Math.max(6, (loss / 400) * 100)}%`);
-    bar.style.setProperty("--c", gradeColors[move.grade] || "#9aa0a8");
+    bar.style.setProperty("--h", `${Math.max(5, (loss / 400) * 100)}%`);
+    bar.style.setProperty("--c", REVIEW_COLORS[move.grade] || "#9aa0a8");
     bar.title = `${moveLabel(index)} · ${move.grade || "analyzing"}`;
     bar.addEventListener("click", () => openGameReview(index + 1));
     if (state.reviewPly === index + 1) bar.classList.add("current");
     graph.append(bar);
   });
-  host.append(graph);
+  graphWrap.append(graph, summaryNode("small", "gr-graph-caption", "Tap a bar to jump to that move"));
+  host.append(graphWrap);
 
-  const table = summaryNode("div", "review-counts");
+  // Classification table: white count · icon + name · black count.
+  const table = summaryNode("div", "gr-table");
+  const header = summaryNode("div", "gr-table-row gr-table-head");
+  header.append(summaryNode("span", "", "White"), summaryNode("span", "", "Move type"), summaryNode("span", "", "Black"));
+  table.append(header);
   for (const grade of SUMMARY_GRADES) {
     const white = moves.filter((m) => m.color === "w" && m.grade === grade).length;
     const black = moves.filter((m) => m.color === "b" && m.grade === grade).length;
     if (!white && !black) continue;
-    const row = summaryNode("div", "review-count-row");
-    row.style.setProperty("--c", gradeColors[grade]);
-    const name = summaryNode("span", "review-count-name");
-    name.append(gradeIcon(grade, "grade-icon"), document.createTextNode(` ${grade}`));
-    row.append(summaryNode("b", "", String(white)), name, summaryNode("b", "", String(black)));
+    const row = summaryNode("div", "gr-table-row");
+    row.style.setProperty("--c", REVIEW_COLORS[grade]);
+    const label = summaryNode("span", "gr-table-label");
+    label.append(reviewBadge(grade, "gr-badge gr-badge-sm"), document.createTextNode(grade));
+    row.append(summaryNode("b", white ? "" : "zero", String(white)), label, summaryNode("b", black ? "" : "zero", String(black)));
     table.append(row);
   }
   host.append(table);
 
+  // Key moments.
   const key = [];
-  moves.forEach((move, index) => { if (BAD_GRADES.has(move.grade)) key.push(index); });
+  moves.forEach((move, index) => { if (BAD_GRADES.has(move.grade) || move.grade === "Brilliant") key.push(index); });
   if (key.length) {
-    host.append(summaryNode("h3", "review-key-title", "Key moments"));
-    const list = summaryNode("div", "review-key-moments");
-    for (const index of key.slice(0, 8)) {
+    host.append(summaryNode("h3", "gr-section-title", "Key moments"));
+    const list = summaryNode("div", "gr-moments");
+    for (const index of key.slice(0, 10)) {
       const move = moves[index];
-      const chip = summaryNode("button", "review-key-chip", `${moveLabel(index)} · ${move.grade}`);
-      chip.type = "button";
-      chip.style.setProperty("--c", gradeColors[move.grade]);
-      chip.addEventListener("click", () => openGameReview(index + 1));
-      list.append(chip);
+      const row = summaryNode("button", "gr-moment");
+      row.type = "button";
+      row.style.setProperty("--c", REVIEW_COLORS[move.grade]);
+      row.append(
+        reviewBadge(move.grade, "gr-badge gr-badge-sm"),
+        summaryNode("span", "gr-moment-move", moveLabel(index)),
+        summaryNode("span", "gr-moment-grade", move.grade),
+      );
+      row.addEventListener("click", () => openGameReview(index + 1));
+      list.append(row);
     }
     host.append(list);
   }
@@ -1309,13 +1351,24 @@ function renderGameReview() {
   const reviewing = state.reviewPly !== null;
   document.querySelector("#start-game-review").classList.toggle("hidden", reviewing);
   document.querySelector("#review-controls").classList.toggle("hidden", !reviewing);
-  if (!reviewing) return;
+  if (!reviewing) {
+    document.querySelector("#review-move-title").textContent = "Game review";
+    return;
+  }
   const total = state.game.history.length;
   const move = state.game.history[state.reviewPly - 1];
   document.querySelector("#review-move-title").textContent =
-    `${Math.floor((state.reviewPly + 1) / 2)}${state.reviewPly % 2 ? "." : "..."} ${move.san} · ${move.color === "w" ? "WHITE" : "BLACK"}`;
+    `Move ${Math.floor((state.reviewPly + 1) / 2)} · ${move.color === "w" ? "White" : "Black"}`;
   document.querySelector("#review-position").textContent =
-    `MOVE ${state.reviewPly} OF ${total}`;
+    `Move ${state.reviewPly} of ${total}`;
+  const card = document.querySelector("#review-move-card");
+  const verdict = document.querySelector("#review-move-verdict");
+  const badge = document.querySelector("#review-move-badge");
+  card.style.setProperty("--c", REVIEW_COLORS[move.grade] || "#9aa0a8");
+  badge.textContent = REVIEW_ICONS[move.grade] || "…";
+  verdict.textContent = move.grade
+    ? `${move.san} is ${REVIEW_VERDICTS[move.grade] || move.grade.toLowerCase()}`
+    : `${move.san} · analysing…`;
   document.querySelector("#review-explanation").textContent =
     reviewExplanation(state.reviewPly);
   document.querySelector("#review-replay-mate").classList.toggle(
@@ -1323,6 +1376,8 @@ function renderGameReview() {
     !(state.reviewPly === total && /checkmate/i.test(state.game.result || "") && mateEffectEnabled()),
   );
   document.querySelector("#review-previous").disabled = state.reviewPly <= 1;
+  document.querySelector("#review-first").disabled = state.reviewPly <= 1;
+  document.querySelector("#review-last").disabled = state.reviewPly === total;
   document.querySelector("#review-next").disabled = state.reviewPly === total;
   document.querySelector("#review-play").disabled = total === 0;
   document.querySelector("#review-play").textContent =
@@ -1410,11 +1465,23 @@ function renderReviewAlternatives() {
       "selected",
       candidate.uci === (state.reviewSelectedCandidate || state.reviewCandidates[0].uci),
     );
+    const top = document.createElement("div");
+    top.className = "gr-alt-top";
     const heading = document.createElement("strong");
-    heading.textContent = `${candidate.san} · ${candidate.piece}`;
+    heading.textContent = candidate.san;
+    const sideToMove = reviewPositionFen(state.reviewAnalysisPly).split(" ")[1];
+    const whiteValue = sideToMove === "w" ? candidate.value : -candidate.value;
+    const pill = document.createElement("em");
+    pill.className = `gr-eval ${whiteValue >= 0 ? "pos" : "neg"}`;
+    pill.textContent = Math.abs(whiteValue) >= 10000
+      ? (whiteValue > 0 ? "M+" : "M−")
+      : `${whiteValue >= 0 ? "+" : "−"}${Math.abs(whiteValue / 100).toFixed(1)}`;
+    const rank = document.createElement("small");
+    rank.textContent = index === 0 ? "Engine's choice" : `Line ${index + 1}`;
+    top.append(heading, rank, pill);
     const detail = document.createElement("span");
     detail.textContent = candidateExplanation(candidate, index, candidate.value);
-    option.append(heading, detail);
+    option.append(top, detail);
     option.addEventListener("click", () => {
       state.reviewSelectedCandidate = candidate.uci;
       render();
@@ -1664,7 +1731,7 @@ function botReactToUpdate(previousHistory, previousOver, next) {
     if (index + 1 <= botTalk.reactedPly && previousHistory[index]?.grade) continue;
     botTalk.reactedPly = Math.max(botTalk.reactedPly, index + 1);
     const grade = move.grade;
-    const bad = ["Blunder", "Grave error", "Missed win", "Mistake"].includes(grade);
+    const bad = ["Blunder", "Missed win", "Mistake"].includes(grade);
     const great = ["Brilliant", "Great", "Best"].includes(grade);
     if (persona.role === "coach") {
       if (bad) {
@@ -2373,6 +2440,8 @@ document.querySelector("#open-game-review").addEventListener("click", () => {
   openGameReview();
 });
 document.querySelector("#start-game-review").addEventListener("click", () => openGameReview());
+document.querySelector("#review-first").addEventListener("click", () => openGameReview(1));
+document.querySelector("#review-last").addEventListener("click", () => openGameReview(state.game.history.length));
 document.querySelector("#review-previous").addEventListener("click", () => {
   if (state.reviewPly > 1) openGameReview(state.reviewPly - 1);
 });
