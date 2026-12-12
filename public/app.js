@@ -598,6 +598,30 @@ function capturedPieceElement(move) {
   return node;
 }
 
+// After a brilliant move, the same side's next capture slices the victim in two.
+function maybePlayBrilliantSlash(previousHistory, nextHistory) {
+  if (nextHistory.length !== previousHistory.length + 1 || state.reviewPly !== null) return;
+  if (!mateEffectEnabled() || state.isSkinPreview) return;
+  const move = nextHistory[nextHistory.length - 1];
+  const earlier = nextHistory[nextHistory.length - 3];
+  if (!move || !/x/.test(move.san || "") || earlier?.grade !== "Brilliant" || earlier.color !== move.color) return;
+  const attackerEl = squares.get(move.to)?.querySelector(".piece");
+  const capturedEl = capturedPieceElement(move);
+  if (!attackerEl || !capturedEl) return;
+  state.mateFxActive = true;
+  window.setTimeout(() => {
+    void window.ChessMate.slash({
+      sound: state.boardSettings.sound,
+      attackerEl,
+      capturedEl,
+      boardFrame: document.querySelector(".board-frame"),
+    }).catch(() => {}).finally(() => {
+      state.mateFxActive = false;
+      render();
+    });
+  }, 450);
+}
+
 function showGradePopup(move) {
   if (state.mateFxActive) {
     window.setTimeout(() => showGradePopup(move), 600);
@@ -613,8 +637,6 @@ function showGradePopup(move) {
         targetEls: (move.targets || []).map((name) => squares.get(name)).filter(Boolean),
         boardFrame: document.querySelector(".board-frame"),
         san: move.san,
-        capture: /x/.test(move.san || ""),
-        capturedEl: capturedPieceElement(move),
       }).catch(() => {});
       return;
     }
@@ -1961,6 +1983,7 @@ async function updateGame(next, animate = false) {
     showToast(`You earned ${next.coinsEarned} coins!`);
   }
   if (highlightedGrade) showGradePopup(highlightedGrade);
+  if (!playMate) maybePlayBrilliantSlash(previousHistory, next.history);
   if (animate && next.lastMove?.captured && next.lastMove !== oldLastMove) animateCapture();
   if (state.premoves.length && next.status === "active" && !next.over &&
       next.playerSide === next.turn) {
