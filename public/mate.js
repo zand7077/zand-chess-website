@@ -591,6 +591,30 @@
     roar.start(now + fire);
   }
 
+  // Jagged ink-splat polygon, used for the black blots and the impact burst.
+  function inkBlobSvg(color, spikes = 30) {
+    let pts = "";
+    for (let i = 0; i < spikes; i += 1) {
+      const ang = (i / spikes) * Math.PI * 2;
+      const r = i % 2 ? 0.42 + Math.random() * 0.2 : 0.78 + Math.random() * 0.22;
+      pts += `${(50 + 50 * r * Math.cos(ang)).toFixed(1)},${(50 + 50 * r * Math.sin(ang)).toFixed(1)} `;
+    }
+    return `<svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden="true"><polygon points="${pts}" fill="${color}"/></svg>`;
+  }
+
+  // Lines radiating out from a point, like manga speed lines.
+  function speedLinesSvg(cx, cy, sq, reach, count, palette) {
+    let lines = "";
+    for (let i = 0; i < count; i += 1) {
+      const ang = Math.random() * Math.PI * 2;
+      const r0 = sq * (0.9 + Math.random() * 2.4);
+      const r1 = reach * (0.5 + Math.random() * 0.6);
+      const color = palette[Math.floor(Math.random() * palette.length)];
+      lines += `<line x1="${(cx + Math.cos(ang) * r0).toFixed(1)}" y1="${(cy + Math.sin(ang) * r0).toFixed(1)}" x2="${(cx + Math.cos(ang) * r1).toFixed(1)}" y2="${(cy + Math.sin(ang) * r1).toFixed(1)}" stroke="${color}" stroke-width="${(0.8 + Math.random() * 3).toFixed(1)}" stroke-linecap="round"/>`;
+    }
+    return `<svg width="${window.innerWidth}" height="${window.innerHeight}" aria-hidden="true">${lines}</svg>`;
+  }
+
   function hollow(ctx, fired = false) {
     const { layer, kingRect, kingEl, boardFrame } = ctx;
     const cx = kingRect.left + kingRect.width / 2;
@@ -599,32 +623,56 @@
     const vh = window.innerHeight;
     const sq = kingRect.width;
 
-    // Unlimited-void cosmos: deep blue-violet sky, nebula clouds, a slowly
-    // turning galaxy and shooting stars over a field of twinkling stars.
+    // The void: pitch black, a swirling blue vortex around a black hole at the
+    // king, white ink splashing in from the edges, black ink splatted on the vortex.
     const sky = el("div", "hol-sky", layer);
-    sky.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, fill: "forwards" });
-    const galaxySize = Math.max(vw, vh) * 1.3;
-    const galaxy = el("div", "hol-galaxy", layer);
-    Object.assign(galaxy.style, { width: `${galaxySize}px`, height: `${galaxySize}px`, left: `${vw / 2 - galaxySize / 2}px`, top: `${vh * 0.45 - galaxySize / 2}px` });
-    galaxy.animate([{ transform: "rotate(0deg) scale(.9)", opacity: 0 }, { opacity: 0.85, offset: 0.2 }, { transform: "rotate(50deg) scale(1.05)", opacity: 0.85 }], { duration: 3600, fill: "forwards" });
-    [["#ff4fd8", 0.18, 0.3], ["#3fa8ff", 0.82, 0.6], ["#7a4dff", 0.5, 0.85], ["#00e0ff", 0.25, 0.8]].forEach(([color, x, y], i) => {
-      const cloud = el("div", "hol-cloud", layer);
-      const size = Math.max(vw, vh) * 0.6;
-      Object.assign(cloud.style, { background: `radial-gradient(circle, ${color}66 0%, ${color}22 45%, #0000 70%)`, width: `${size}px`, height: `${size}px`, left: `${vw * x - size / 2}px`, top: `${vh * y - size / 2}px` });
-      cloud.animate([{ transform: "translate(0,0) scale(.9)", opacity: 0 }, { opacity: 1, offset: 0.25 }, { transform: `translate(${(i % 2 ? -1 : 1) * 60}px, ${(i % 2 ? 1 : -1) * 40}px) scale(1.15)`, opacity: 1 }], { duration: 3600, fill: "forwards" });
-    });
-    for (let i = 0; i < 110; i += 1) {
+    sky.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, fill: "forwards" });
+    const vortexSize = sq * 7.5;
+    const vortex = el("div", "hol-vortex-wrap", layer);
+    Object.assign(vortex.style, { width: `${vortexSize}px`, height: `${vortexSize}px`, left: `${cx - vortexSize / 2}px`, top: `${cy - vortexSize / 2}px` });
+    vortex.innerHTML = '<div class="hol-vortex hol-vortex-a"></div><div class="hol-vortex hol-vortex-b"></div><div class="hol-hole"></div>';
+    vortex.animate([{ opacity: 0, transform: "scale(.3) rotate(-40deg)" }, { opacity: 1, transform: "scale(1) rotate(0deg)", offset: 0.3 }, { opacity: 1, transform: "scale(1.06) rotate(20deg)" }],
+      { duration: HOL.merge, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" });
+    vortex.querySelector(".hol-vortex-a").animate([{ transform: "rotate(0)" }, { transform: "rotate(360deg)" }], { duration: 2600, iterations: 4 });
+    vortex.querySelector(".hol-vortex-b").animate([{ transform: "rotate(0)" }, { transform: "rotate(-360deg)" }], { duration: 1800, iterations: 6 });
+    // Black ink splatted on the ring.
+    for (let i = 0; i < 6; i += 1) {
+      const splat = el("div", "hol-ink", layer);
+      const size = sq * (0.4 + Math.random() * 0.9);
+      const ang = Math.random() * Math.PI * 2;
+      const rad = vortexSize * (0.26 + Math.random() * 0.14);
+      Object.assign(splat.style, { width: `${size}px`, height: `${size}px`, left: `${cx + Math.cos(ang) * rad - size / 2}px`, top: `${cy + Math.sin(ang) * rad - size / 2}px` });
+      splat.innerHTML = inkBlobSvg("#050008");
+      splat.animate([{ transform: "scale(0) rotate(0)", opacity: 0 }, { transform: "scale(1.2) rotate(20deg)", opacity: 1, offset: 0.5 }, { transform: "scale(1) rotate(20deg)", opacity: 1 }],
+        { duration: 420, delay: 350 + i * 130, easing: "cubic-bezier(.2,.9,.3,1)", fill: "both" });
+    }
+    // White ink splashes bursting in from the edges, with flung droplets.
+    for (let i = 0; i < 6; i += 1) {
+      const sx = i % 2 ? vw * (0.78 + Math.random() * 0.22) : vw * Math.random() * 0.22;
+      const sy = vh * (0.08 + Math.random() * 0.84);
+      const splash = el("div", "hol-splash", layer);
+      Object.assign(splash.style, { left: `${sx}px`, top: `${sy}px` });
+      const mainSize = sq * (1.1 + Math.random() * 1.6);
+      const main = el("div", "hol-splash-main", splash);
+      Object.assign(main.style, { width: `${mainSize}px`, height: `${mainSize * (0.5 + Math.random() * 0.5)}px`, left: `${-mainSize / 2}px`, top: `${-mainSize / 3}px`, transform: `rotate(${Math.random() * 180}deg)`, borderRadius: `${40 + Math.random() * 30}% ${30 + Math.random() * 40}% ${40 + Math.random() * 30}% ${30 + Math.random() * 40}% / ${40 + Math.random() * 30}% ${30 + Math.random() * 40}% ${40 + Math.random() * 30}% ${30 + Math.random() * 40}%` });
+      for (let d = 0; d < 9; d += 1) {
+        const drop = el("div", "hol-drop", splash);
+        const dsize = 4 + Math.random() * sq * 0.28;
+        const da = Math.random() * Math.PI * 2;
+        const dr = mainSize * (0.6 + Math.random() * 0.9);
+        Object.assign(drop.style, { width: `${dsize}px`, height: `${dsize}px`, left: `${Math.cos(da) * dr}px`, top: `${Math.sin(da) * dr * 0.7}px` });
+      }
+      splash.animate([{ transform: "scale(0)", opacity: 0 }, { transform: "scale(1.25)", opacity: 1, offset: 0.35 }, { transform: "scale(1)", opacity: 1 }],
+        { duration: 520, delay: 250 + i * 160, easing: "cubic-bezier(.2,.9,.3,1)", fill: "both" });
+      window.setTimeout(() => splash.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: "forwards" }), HOL.merge + 500);
+    }
+    // Floating motes.
+    for (let i = 0; i < 40; i += 1) {
       const star = el("div", "hol-star", layer);
-      const size = 1 + Math.random() * 3;
+      const size = 1 + Math.random() * 2.5;
       Object.assign(star.style, { left: `${Math.random() * vw}px`, top: `${Math.random() * vh}px`, width: `${size}px`, height: `${size}px` });
       star.animate([{ opacity: 0 }, { opacity: 0.4 + Math.random() * 0.6 }, { opacity: 0.2 }],
         { duration: 700 + Math.random() * 900, delay: Math.random() * 600, fill: "both", iterations: 3, direction: "alternate" });
-    }
-    for (let i = 0; i < 4; i += 1) {
-      const streak = el("div", "hol-shooting", layer);
-      Object.assign(streak.style, { left: `${vw * (0.1 + Math.random() * 0.6)}px`, top: `${vh * (0.05 + Math.random() * 0.4)}px` });
-      streak.animate([{ transform: "rotate(28deg) translateX(0)", opacity: 0 }, { opacity: 1, offset: 0.2 }, { transform: "rotate(28deg) translateX(420px)", opacity: 0 }],
-        { duration: 700, delay: 500 + i * 650 + Math.random() * 300, fill: "both" });
     }
 
     // The spoken line, in two beats.
@@ -759,7 +807,21 @@
               );
             }
           }
-          [sky].forEach((node) => node.animate([{ opacity: 1 }, { opacity: 0.35 }], { duration: 900, fill: "forwards" }));
+          // Impact: the void tears open into a white sheet with a black ink burst
+          // and purple, red and white speed lines (then settles back to dark).
+          const sheet = el("div", "hol-sheet", layer);
+          sheet.animate([{ opacity: 1 }, { opacity: 1, offset: 0.35 }, { opacity: 0 }], { duration: 900, fill: "forwards" });
+          const burstSize = Math.max(vw, vh) * 1.5;
+          const inkBurst = el("div", "hol-ink-burst", layer);
+          Object.assign(inkBurst.style, { width: `${burstSize}px`, height: `${burstSize}px`, left: `${cx - burstSize / 2}px`, top: `${cy - burstSize / 2}px` });
+          inkBurst.innerHTML = inkBlobSvg("#04000a", 44);
+          inkBurst.animate([{ transform: "scale(.05) rotate(0)", opacity: 1 }, { transform: "scale(.9) rotate(6deg)", opacity: 1, offset: 0.25 }, { transform: "scale(1) rotate(8deg)", opacity: 1, offset: 0.7 }, { transform: "scale(1.05) rotate(9deg)", opacity: 0.55 }],
+            { duration: 1500, easing: "cubic-bezier(.1,.9,.2,1)", fill: "forwards" });
+          const rays = el("div", "hol-rays", layer);
+          rays.innerHTML = speedLinesSvg(cx, cy, sq, Math.max(vw, vh), 130, ["#ffffff", "#c79bff", "#8a3cff", "#ff4a6a", "#7ab8ff"]);
+          rays.animate([{ transform: "scale(.3)", opacity: 0 }, { transform: "scale(1)", opacity: 1, offset: 0.18 }, { transform: "scale(1.12)", opacity: 0.9, offset: 0.7 }, { transform: "scale(1.2)", opacity: 0.35 }],
+            { duration: 1500, easing: "ease-out", fill: "forwards" });
+          vortex.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: "forwards" });
           if (fired) {
             // Impact blast: a purple sphere of erasure swells out from the king.
             const blast = el("div", "hol-blast", layer);

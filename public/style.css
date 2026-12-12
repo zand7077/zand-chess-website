@@ -793,7 +793,7 @@ body.dark-mode .forfeit-button, body.dark-mode .close-room-button { border-color
 .mate-banner-malevolent .mate-sub { color: #f4dede; }
 
 /* Hollow Mate: the honored-one checkmate finisher */
-.hol-sky { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, #1b3fa8 0%, #0d1d5a 35%, #070a24 65%, #02030c 100%); }
+.hol-sky { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 50%, #0a1a3c 0%, #030610 55%, #000 100%); }
 .hol-galaxy { position: fixed; border-radius: 50%; background: radial-gradient(circle, #fff 0%, #cfe6ffcc 4%, #0000 14%), repeating-conic-gradient(from 0deg at 50% 50%, #8fbfff66 0deg 14deg, #0000 14deg 60deg, #d59bff55 60deg 80deg, #0000 80deg 120deg); -webkit-mask-image: radial-gradient(circle, #000 0%, #0009 34%, #0000 62%); mask-image: radial-gradient(circle, #000 0%, #0009 34%, #0000 62%); filter: blur(16px); mix-blend-mode: screen; }
 .hol-cloud { position: fixed; border-radius: 50%; filter: blur(30px); mix-blend-mode: screen; }
 .hol-shooting { position: fixed; width: 130px; height: 2px; background: linear-gradient(90deg, #fff0, #fff); box-shadow: 0 0 10px 2px #9cc8ff; transform-origin: 0 50%; opacity: 0; }
@@ -814,3 +814,16 @@ body.dark-mode .forfeit-button, body.dark-mode .close-room-button { border-color
 .hol-dust { }
 .mate-banner-hollow .mate-word { color: #e8d5ff; font-weight: 900; letter-spacing: .1em; font-size: clamp(30px, 9vw, 100px); text-shadow: 0 0 30px #9b4dff, 0 0 70px #6a2cff, 0 4px 0 #2a0a5c; }
 .mate-banner-hollow .mate-sub { color: #cfe4ff; }
+
+.hol-vortex-wrap { position: fixed; }
+.hol-vortex { position: absolute; inset: 0; border-radius: 50%; filter: blur(1.5px); -webkit-mask-image: radial-gradient(circle, #0000 30%, #000 36%, #000 60%, #0000 70%); mask-image: radial-gradient(circle, #0000 30%, #000 36%, #000 60%, #0000 70%); }
+.hol-vortex-a { background: conic-gradient(from 0deg, #0000 0deg, #6ab8ff 40deg, #0000 100deg, #e6f4ff 170deg, #0000 230deg, #3f8cff 300deg, #0000 360deg); box-shadow: 0 0 60px 10px #3f8cff88; }
+.hol-vortex-b { inset: 8%; background: conic-gradient(from 90deg, #0000 0deg, #bfe4ff 60deg, #0000 130deg, #4f9cff 220deg, #0000 300deg, #ffffff 340deg, #0000 360deg); opacity: .8; }
+.hol-hole { position: absolute; inset: 31%; border-radius: 50%; background: radial-gradient(circle, #000 55%, #02050f 75%, #0000 100%); box-shadow: 0 0 40px 10px #000, inset 0 0 30px 6px #1f4fb0aa; }
+.hol-ink { position: fixed; }
+.hol-splash { position: fixed; width: 0; height: 0; filter: drop-shadow(0 0 14px #ffffffcc); }
+.hol-splash-main { position: absolute; background: #fff; }
+.hol-drop { position: absolute; border-radius: 50%; background: #fff; }
+.hol-sheet { position: absolute; inset: 0; background: #f4f0ff; }
+.hol-ink-burst { position: fixed; }
+.hol-rays { position: absolute; inset: 0; transform-origin: 50% 50%; }
