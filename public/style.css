@@ -772,11 +772,9 @@ body.dark-mode .forfeit-button, body.dark-mode .close-room-button { border-color
 .brilliant-slash { position: absolute; left: -10%; top: 50%; width: 120%; height: 2.4vmin; margin-top: -1.2vmin; background: linear-gradient(90deg, #fff0, #fff 18%, #fff 82%, #fff0); filter: blur(2px); box-shadow: 0 0 30px 10px #fffa; mix-blend-mode: screen; transform-origin: 50% 50%; }
 
 /* Malevolent Mate: domain-expansion checkmate finisher */
-.mal-dark { position: absolute; inset: 0; background: radial-gradient(circle at 50% 55%, #7a0a12aa 0%, #2a0509cc 50%, #000d 100%); }
-.mal-bone { position: fixed; filter: drop-shadow(0 0 8px #ff2a2a) drop-shadow(0 4px 4px #000a); }
-.mal-bone svg { width: 100%; height: 100%; display: block; }
+.mal-dark { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, #2a0509 0%, #0a0102 55%, #000 100%); }
 .mal-expand { position: fixed; width: 220vmax; height: 220vmax; border-radius: 50%; border: 6px solid #ff2a2a; box-shadow: 0 0 60px 20px #ff2a2a88, inset 0 0 120px 40px #ff2a2a55; }
-.mal-shrine { position: fixed; filter: drop-shadow(0 0 22px #ff1a1acc); }
+.mal-shrine { position: fixed; filter: drop-shadow(0 0 28px #ff1a1acc); }
 .mal-shrine svg { width: 100%; height: 100%; display: block; }
 .mal-ember { position: fixed; border-radius: 50%; background: #ff4a2a; box-shadow: 0 0 10px 3px #ff2a2a; opacity: 0; }
 .mal-king .piece { filter: drop-shadow(0 0 14px #ff2a2a) drop-shadow(0 6px 10px #000a); }
