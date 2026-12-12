@@ -523,7 +523,7 @@
   // into a purple sphere that fires a beam through the king and erases it.
   // INTRO is the opening: white flash, ink burst, purple speed-line tunnel.
   const INTRO = 2400;
-  const HOL = { orbs: INTRO + 500, merge: INTRO + 1900, fire: INTRO + 2500, end: INTRO + 3400 };
+  const HOL = { orbs: INTRO + 500, merge: INTRO + 1900, fire: INTRO + 2350, end: INTRO + 3200 };
 
   function hollowSound(ctx, now, fired) {
     const master = ctx.createGain();
@@ -568,7 +568,7 @@
     whine.start(now + merge);
     whine.stop(now + HOL.fire / 1000 + 0.05);
     // Fire: a huge low boom plus a long rushing roar.
-    const fire = HOL.fire / 1000 + (fired ? 0.42 : 0);
+    const fire = HOL.fire / 1000 + (fired ? 0.24 : 0);
     const boom = ctx.createOscillator();
     const boomGain = ctx.createGain();
     boom.type = "sine";
@@ -593,28 +593,38 @@
     roar.start(now + fire);
   }
 
-  // Jagged ink-splat polygon, used for the black blots and the impact burst.
+  // Organic ink-splat silhouette: a wobbly blob with a few flicked edges.
   function inkBlobSvg(color, spikes = 30) {
+    const n = Math.max(60, spikes * 3);
+    const waves = Array.from({ length: 6 }, (_, k) => ({ k: k + 3, a: (0.1 / (1 + k * 0.35)) * (0.6 + Math.random()), p: Math.random() * 6.28 }));
     let pts = "";
-    for (let i = 0; i < spikes; i += 1) {
-      const ang = (i / spikes) * Math.PI * 2;
-      const r = i % 2 ? 0.42 + Math.random() * 0.2 : 0.78 + Math.random() * 0.22;
+    for (let i = 0; i < n; i += 1) {
+      const ang = (i / n) * Math.PI * 2;
+      let r = 0.62;
+      waves.forEach((w) => { r += w.a * Math.sin(w.k * ang + w.p); });
+      if (Math.random() < 0.09) r += 0.16 + Math.random() * 0.14; // flicked drip
+      r = Math.min(r, 0.98);
       pts += `${(50 + 50 * r * Math.cos(ang)).toFixed(1)},${(50 + 50 * r * Math.sin(ang)).toFixed(1)} `;
     }
-    return `<svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden="true"><polygon points="${pts}" fill="${color}"/></svg>`;
+    return `<svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden="true"><polygon points="${pts}" fill="${color}" stroke="${color}" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
   }
 
-  // Lines radiating out from a point, like manga speed lines.
-  function speedLinesSvg(cx, cy, sq, reach, count, palette) {
-    let lines = "";
+  // A single, continuous tunnel of speed lines: every line streams outward
+  // forever on its own clock, so nothing ever "pops" in as a new frame.
+  function streamLines(container, cx, cy, sq, reach, count, palette) {
     for (let i = 0; i < count; i += 1) {
-      const ang = Math.random() * Math.PI * 2;
-      const r0 = sq * (0.9 + Math.random() * 2.4);
-      const r1 = reach * (0.5 + Math.random() * 0.6);
+      const ang = (Math.random() * 360).toFixed(1);
+      const len = reach * (0.25 + Math.random() * 0.5);
+      const line = el("div", "hol-streak", container);
       const color = palette[Math.floor(Math.random() * palette.length)];
-      lines += `<line x1="${(cx + Math.cos(ang) * r0).toFixed(1)}" y1="${(cy + Math.sin(ang) * r0).toFixed(1)}" x2="${(cx + Math.cos(ang) * r1).toFixed(1)}" y2="${(cy + Math.sin(ang) * r1).toFixed(1)}" stroke="${color}" stroke-width="${(0.8 + Math.random() * 3).toFixed(1)}" stroke-linecap="round"/>`;
+      Object.assign(line.style, { left: `${cx}px`, top: `${cy}px`, width: `${len}px`, height: `${(0.8 + Math.random() * 2.8).toFixed(1)}px`, background: `linear-gradient(90deg, #0000, ${color} 70%, #fff)`, boxShadow: `0 0 8px ${color}` });
+      line.animate(
+        [{ transform: `rotate(${ang}deg) translateX(${sq * 0.7}px) scaleX(.15)`, opacity: 0 },
+         { transform: `rotate(${ang}deg) translateX(${reach * 0.3}px) scaleX(.7)`, opacity: 1, offset: 0.35 },
+         { transform: `rotate(${ang}deg) translateX(${reach}px) scaleX(1)`, opacity: 0.9 }],
+        { duration: 520 + Math.random() * 520, delay: -Math.random() * 1000, iterations: Infinity, easing: "cubic-bezier(.45,0,.9,.6)" },
+      );
     }
-    return `<svg width="${window.innerWidth}" height="${window.innerHeight}" aria-hidden="true">${lines}</svg>`;
   }
 
   function hollow(ctx, fired = false) {
@@ -635,12 +645,7 @@
     whiteSheet.animate([{ opacity: 1 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], { duration: 1200, fill: "forwards" });
     const tunnel = el("div", "hol-tunnel", intro);
     tunnel.animate([{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1, offset: 0.46 }, { opacity: 1, offset: 0.92 }, { opacity: 0 }], { duration: T0, fill: "forwards" });
-    [0, 1].forEach((n) => {
-      const lines = el("div", "hol-rays", tunnel);
-      lines.innerHTML = speedLinesSvg(cx, cy, sq * 0.6, Math.max(vw, vh), 150, ["#ffffff", "#d9a6ff", "#9b4dff", "#ff3a8a", "#ff4a4a"]);
-      lines.animate([{ transform: `scale(${0.5 + n * 0.5}) rotate(0deg)`, opacity: 0.2 }, { opacity: 1, offset: 0.4 }, { transform: `scale(${2.4 + n * 0.8}) rotate(${n ? -8 : 8}deg)`, opacity: 0 }],
-        { duration: 680, delay: 1150 + n * 330, iterations: 1, easing: "ease-in", fill: "both" });
-    });
+    streamLines(tunnel, cx, cy, sq, Math.max(vw, vh) * 0.75, 170, ["#ffffff", "#d9a6ff", "#9b4dff", "#ff3a8a", "#ff4a4a"]);
     const introInk = el("div", "hol-ink-burst", intro);
     const introSize = Math.max(vw, vh) * 1.3;
     Object.assign(introInk.style, { width: `${introSize}px`, height: `${introSize}px`, left: `${cx - introSize / 2}px`, top: `${cy - introSize / 2}px` });
@@ -667,37 +672,41 @@
       { duration: HOL.merge - T0, delay: T0 - 60, easing: "cubic-bezier(.2,.8,.2,1)", fill: "both" });
     vortex.querySelector(".hol-vortex-a").animate([{ transform: "rotate(0)" }, { transform: "rotate(360deg)" }], { duration: 2600, iterations: 4 });
     vortex.querySelector(".hol-vortex-b").animate([{ transform: "rotate(0)" }, { transform: "rotate(-360deg)" }], { duration: 1800, iterations: 6 });
-    // Black ink splatted on the ring.
-    for (let i = 0; i < 14; i += 1) {
-      const splat = el("div", "hol-ink", layer);
-      const size = sq * (0.4 + Math.random() * 0.9);
-      const ang = Math.random() * Math.PI * 2;
-      const rad = vortexSize * (i < 6 ? 0.26 + Math.random() * 0.14 : 0.45 + Math.random() * 0.45);
-      Object.assign(splat.style, { width: `${size}px`, height: `${size}px`, left: `${cx + Math.cos(ang) * rad - size / 2}px`, top: `${cy + Math.sin(ang) * rad - size / 2}px` });
-      splat.innerHTML = inkBlobSvg("#050008");
-      splat.animate([{ transform: "scale(0) rotate(0)", opacity: 0 }, { transform: "scale(1.2) rotate(20deg)", opacity: 1, offset: 0.5 }, { transform: "scale(1) rotate(20deg)", opacity: 1 }],
-        { duration: 420, delay: T0 + 100 + i * 90, easing: "cubic-bezier(.2,.9,.3,1)", fill: "both" });
+    // The inner world: boiling ink. Two noise fields, thresholded into white
+    // and black splotches over the blue mist, that bloom, drift and dissolve
+    // continuously. They keep clear of the black hole in the middle.
+    const inkId = `holInk${Math.floor(Math.random() * 1e6)}`;
+    const half = 2; // render at half resolution and scale up: much cheaper
+    const mk = (id, seed, freq, color, cutoff, dur) => `
+      <filter id="${id}" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="${freq}" numOctaves="3" seed="${seed}" result="n">
+          <animate attributeName="baseFrequency" dur="${dur}s" repeatCount="indefinite" values="${freq};${freq.split(" ").map((v) => (v * 1.18).toFixed(4)).join(" ")};${freq}"/>
+        </feTurbulence>
+        <feColorMatrix in="n" type="matrix" values="0 0 0 0 ${color} 0 0 0 0 ${color} 0 0 0 0 ${color} 24 0 0 0 ${-cutoff}"/>
+      </filter>`;
+    const inkLayer = el("div", "hol-inkfield", layer);
+    Object.assign(inkLayer.style, {
+      width: `${vw / half}px`, height: `${vh / half}px`, transform: `scale(${half})`,
+      WebkitMaskImage: `radial-gradient(circle at ${cx / half}px ${cy / half}px, #0000 ${vortexSize * 0.62 / half}px, #000 ${vortexSize * 1.05 / half}px)`,
+      maskImage: `radial-gradient(circle at ${cx / half}px ${cy / half}px, #0000 ${vortexSize * 0.62 / half}px, #000 ${vortexSize * 1.05 / half}px)`,
+    });
+    inkLayer.innerHTML = `<svg width="${vw / half}" height="${vh / half}" aria-hidden="true"><defs>${mk(inkId + "w", 11, "0.0125 0.017", 1, 14.1, 5)}${mk(inkId + "b", 29, "0.015 0.011", 0, 14.6, 4)}</defs>
+      <rect width="100%" height="100%" filter="url(#${inkId}w)"/><rect width="100%" height="100%" filter="url(#${inkId}b)"/></svg>`;
+    inkLayer.animate([{ opacity: 0 }, { opacity: 0.8, offset: 0.35 }, { opacity: 0.8 }], { duration: 1600, delay: T0 + 150, fill: "both" });
+    // Debris orbiting the hole.
+    for (let i = 0; i < 40; i += 1) {
+      const speck = el("div", "hol-speck", layer);
+      const size = 2 + Math.random() * 4;
+      const r = vortexSize * (0.3 + Math.random() * 0.2);
+      Object.assign(speck.style, { left: `${cx}px`, top: `${cy}px`, width: `${size}px`, height: `${size}px` });
+      const start = Math.random() * 360;
+      speck.animate([{ transform: `rotate(${start}deg) translateX(${r}px)`, opacity: 0 }, { opacity: 0.9, offset: 0.15 }, { transform: `rotate(${start + 360}deg) translateX(${r * 0.9}px)`, opacity: 0.9 }],
+        { duration: 2400 + Math.random() * 2000, delay: T0 + Math.random() * 500, iterations: Infinity });
     }
-    // White ink splashes bursting in from the edges, with flung droplets.
-    for (let i = 0; i < 6; i += 1) {
-      const sx = i % 2 ? vw * (0.78 + Math.random() * 0.22) : vw * Math.random() * 0.22;
-      const sy = vh * (0.08 + Math.random() * 0.84);
-      const splash = el("div", "hol-splash", layer);
-      Object.assign(splash.style, { left: `${sx}px`, top: `${sy}px` });
-      const mainSize = sq * (1.1 + Math.random() * 1.6);
-      const main = el("div", "hol-splash-main", splash);
-      Object.assign(main.style, { width: `${mainSize}px`, height: `${mainSize * (0.5 + Math.random() * 0.5)}px`, left: `${-mainSize / 2}px`, top: `${-mainSize / 3}px`, transform: `rotate(${Math.random() * 180}deg)`, borderRadius: `${40 + Math.random() * 30}% ${30 + Math.random() * 40}% ${40 + Math.random() * 30}% ${30 + Math.random() * 40}% / ${40 + Math.random() * 30}% ${30 + Math.random() * 40}% ${40 + Math.random() * 30}% ${30 + Math.random() * 40}%` });
-      for (let d = 0; d < 9; d += 1) {
-        const drop = el("div", "hol-drop", splash);
-        const dsize = 4 + Math.random() * sq * 0.28;
-        const da = Math.random() * Math.PI * 2;
-        const dr = mainSize * (0.6 + Math.random() * 0.9);
-        Object.assign(drop.style, { width: `${dsize}px`, height: `${dsize}px`, left: `${Math.cos(da) * dr}px`, top: `${Math.sin(da) * dr * 0.7}px` });
-      }
-      splash.animate([{ transform: "scale(0)", opacity: 0 }, { transform: "scale(1.25)", opacity: 1, offset: 0.35 }, { transform: "scale(1)", opacity: 1 }],
-        { duration: 520, delay: T0 + 80 + i * 120, easing: "cubic-bezier(.2,.9,.3,1)", fill: "both" });
-      window.setTimeout(() => splash.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: "forwards" }), HOL.merge + 500);
-    }
+    // Everything ambient clears just before the purple is fired.
+    window.setTimeout(() => {
+      [inkLayer].forEach((node) => node.animate([{ opacity: 0.8 }, { opacity: 0 }], { duration: 350, fill: "forwards" }));
+    }, HOL.fire - 150);
     // Floating motes.
     for (let i = 0; i < 40; i += 1) {
       const star = el("div", "hol-star", layer);
@@ -788,7 +797,7 @@
 
         // Fire: a beam through the king, the king is erased into particles.
         window.setTimeout(() => {
-          const launch = fired ? 420 : 0;
+          const launch = fired ? 240 : 0;
           if (fired) {
             // The sphere is hurled at the king, trailing a streak of purple light.
             const trail = el("div", "hol-trail", layer);
