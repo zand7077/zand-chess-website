@@ -341,6 +341,13 @@
       <path d="M200 302l-4 10h8z" fill="#050102"/>
     </g></svg>`;
 
+  // Little bone props that pop out of the squares: skull, femur, rib cage.
+  const BONES = [
+    `<svg viewBox="0 0 100 100"><path fill="#e9dfc9" stroke="#2a0709" stroke-width="4" d="M50 8C26 8 14 26 14 44c0 12 6 20 14 25v15h44V69c8-5 14-13 14-25C86 26 74 8 50 8z"/><circle cx="36" cy="46" r="10" fill="#2a0709"/><circle cx="64" cy="46" r="10" fill="#2a0709"/><path d="M50 56l-6 14h12z" fill="#2a0709"/><path d="M38 84v-10M50 84v-10M62 84v-10" stroke="#2a0709" stroke-width="4"/></svg>`,
+    `<svg viewBox="0 0 100 100"><g fill="#e9dfc9" stroke="#2a0709" stroke-width="4" stroke-linejoin="round"><path d="M18 24a9 9 0 1 1 8-12l58 58a9 9 0 1 1 8 12 9 9 0 1 1-12-8L14 28a9 9 0 0 1 4-4z"/><path d="M82 24a9 9 0 1 0-8-12L16 70a9 9 0 1 0-8 12 9 9 0 1 0 12-8l62-46a9 9 0 0 0 0-4z"/></g></svg>`,
+    `<svg viewBox="0 0 100 100"><g fill="none" stroke="#e9dfc9" stroke-width="7" stroke-linecap="round"><path d="M50 8v84"/><path d="M50 22C28 22 16 34 14 52M50 22c22 0 34 12 36 30M50 44C32 44 22 54 20 68M50 44c18 0 28 10 30 24M50 66c-12 0-18 6-20 16M50 66c12 0 18 6 20 16"/></g></svg>`,
+  ];
+
   function malevolent(ctx) {
     const { layer, kingRect, kingEl, boardFrame } = ctx;
     const cx = kingRect.left + kingRect.width / 2;
@@ -359,16 +366,61 @@
     );
     window.setTimeout(() => shake(boardFrame, 10, 400), MAL.shrine);
 
-    // Shrine rises behind the king.
-    const shrineSize = Math.min(vw, vh) * 0.95;
+    // The shrine rises out of the board right behind the piece that gave mate.
+    const matingEl = ctx.matingSquareEl;
+    const matingRect = matingEl ? matingEl.getBoundingClientRect() : kingRect;
+    const matingPiece = matingEl?.querySelector(".piece");
+    const sq = kingRect.width;
+    const shrineW = sq * 6.2;
+    const mx = matingRect.left + matingRect.width / 2;
+    const base = matingRect.top + matingRect.height * 0.92;
     const shrine = el("div", "mal-shrine", layer);
-    Object.assign(shrine.style, { left: `${cx - shrineSize / 2}px`, top: `${cy - shrineSize * 0.62}px`, width: `${shrineSize}px`, height: `${shrineSize}px` });
+    Object.assign(shrine.style, { left: `${mx - shrineW / 2}px`, top: `${base - shrineW * 0.98}px`, width: `${shrineW}px`, height: `${shrineW}px` });
     shrine.innerHTML = SHRINE_SVG;
     shrine.animate(
-      [{ opacity: 0, transform: "translateY(18%) scale(.86)" }, { opacity: 1, transform: "translateY(0) scale(1)", offset: 0.5 },
-       { opacity: 1, transform: "translateY(0) scale(1.03)" }],
+      [{ clipPath: "inset(100% 0 0 0)", transform: "translateY(10%)", opacity: 0.4 },
+       { clipPath: "inset(0 0 0 0)", transform: "translateY(0)", opacity: 1, offset: 0.55 },
+       { clipPath: "inset(0 0 0 0)", transform: "translateY(0) scale(1.02)", opacity: 1 }],
       { duration: MAL.cutsStart + MAL.cuts * MAL.cutGap, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" },
     );
+    // The mating piece stands in front of the shrine.
+    let attacker = null;
+    if (matingPiece && matingEl !== ctx.kingSquareEl) {
+      attacker = cloneOf(matingPiece, matingRect, layer, "mate-piece mal-king");
+      matingPiece.style.visibility = "hidden";
+      ctx.restore = () => { matingPiece.style.visibility = ""; };
+    }
+
+    // Bones erupt out of the board, spreading outward from the shrine.
+    const squareEls = Array.from(document.querySelectorAll(".board .square, .board-frame .square"));
+    const picks = squareEls
+      .map((node) => ({ node, r: node.getBoundingClientRect() }))
+      .filter(({ r }) => r.width > 0 && r.top > -1 && r.bottom < vh + 1)
+      .map((item) => ({ ...item, d: Math.hypot(item.r.left + item.r.width / 2 - mx, item.r.top + item.r.height / 2 - base) }))
+      .sort(() => Math.random() - 0.5)
+      .slice(0, 30)
+      .sort((x, y) => x.d - y.d);
+    const maxD = Math.max(...picks.map((x) => x.d), 1);
+    picks.forEach((pick, idx) => {
+      const kind = BONES[idx % BONES.length];
+      const bone = el("div", "mal-bone", layer);
+      const size = pick.r.width * (0.7 + Math.random() * 0.5);
+      Object.assign(bone.style, {
+        left: `${pick.r.left + pick.r.width / 2 - size / 2}px`,
+        top: `${pick.r.top + pick.r.height / 2 - size / 2}px`,
+        width: `${size}px`, height: `${size}px`,
+      });
+      bone.innerHTML = kind;
+      const rot = (Math.random() - 0.5) * 80;
+      bone.animate(
+        [{ transform: `translateY(40%) rotate(${rot - 30}deg) scale(0)`, opacity: 0 },
+         { transform: `translateY(-14%) rotate(${rot}deg) scale(1.15)`, opacity: 1, offset: 0.35 },
+         { transform: `translateY(0) rotate(${rot}deg) scale(1)`, opacity: 1 }],
+        { duration: 420, delay: 420 + (pick.d / maxD) * 650, easing: "cubic-bezier(.2,.9,.3,1)", fill: "both" },
+      );
+      window.setTimeout(() => bone.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500, fill: "forwards" }),
+        MAL.cutsStart + MAL.cuts * MAL.cutGap + 450);
+    });
     // Drifting embers.
     for (let i = 0; i < 26; i += 1) {
       const ember = el("div", "mal-ember", layer);
@@ -415,6 +467,7 @@
     return new Promise((resolve) => {
       window.setTimeout(() => {
         king.remove();
+        attacker?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500, delay: 400, fill: "forwards" });
         flash(layer, "#ff2a2a", 260);
         window.setTimeout(() => flash(layer, "#fff", 160), 70);
         shake(boardFrame, 16, 560);
@@ -543,7 +596,7 @@
     if (options.sound) playMateSound(style, options.customSound);
 
     const col = options.kingCol ?? 4;
-    const ctx = { layer, kingRect, kingEl: kingPiece, boardFrame: options.boardFrame, kingCol: col };
+    const ctx = { layer, kingRect, kingEl: kingPiece, boardFrame: options.boardFrame, kingCol: col, matingSquareEl: options.matingSquareEl, kingSquareEl: options.kingSquareEl };
     const impact = RUNNERS[style](ctx);
 
     return impact.then(() => new Promise((resolve) => {
@@ -563,6 +616,7 @@
       }, 1500);
       window.setTimeout(() => {
         kingPiece.style.visibility = "";
+        ctx.restore?.();
         layer.remove();
         options.boardFrame.style.transformOrigin = "";
         resolve();
