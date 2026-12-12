@@ -827,3 +827,10 @@ body.dark-mode .forfeit-button, body.dark-mode .close-room-button { border-color
 .hol-sheet { position: absolute; inset: 0; background: #f4f0ff; }
 .hol-ink-burst { position: fixed; }
 .hol-rays { position: absolute; inset: 0; transform-origin: 50% 50%; }
+
+.hol-intro { position: absolute; inset: 0; }
+.hol-tunnel { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, #3a0a4a 0%, #0c0214 60%, #000 100%); overflow: hidden; }
+.hol-tunnel .hol-rays { position: absolute; inset: 0; }
+.hol-fog { position: fixed; left: -10%; width: 120%; background: radial-gradient(ellipse at 50% 50%, #bfd8ff66 0%, #4f7fc044 40%, #0000 70%); filter: blur(24px); mix-blend-mode: screen; }
+.hol-vortex-c { inset: 0; background: conic-gradient(from 20deg, #ffd98a 0deg, #ffffff 40deg, #7ab8ff 120deg, #0000 170deg, #fff1c0 250deg, #ffffff 290deg, #ffd98a 360deg); -webkit-mask-image: radial-gradient(circle, #0000 33%, #000 34.5%, #000 36.5%, #0000 38%); mask-image: radial-gradient(circle, #0000 33%, #000 34.5%, #000 36.5%, #0000 38%); filter: blur(.5px); box-shadow: none; }
+.hol-king .piece { filter: drop-shadow(0 0 2px #000) drop-shadow(0 0 2px #000) drop-shadow(0 0 18px #6aa8ff) drop-shadow(0 6px 10px #000a); }

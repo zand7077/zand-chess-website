@@ -521,7 +521,9 @@
   // "Hollow Mate": the honored-one moment. A calm blue cosmos, the line
   // spoken over it, a blue and a red orb drawn toward each other, merging
   // into a purple sphere that fires a beam through the king and erases it.
-  const HOL = { orbs: 700, merge: 1800, fire: 2250, end: 3000 };
+  // INTRO is the opening: white flash, ink burst, purple speed-line tunnel.
+  const INTRO = 1350;
+  const HOL = { orbs: INTRO + 400, merge: INTRO + 1250, fire: INTRO + 1700, end: INTRO + 2500 };
 
   function hollowSound(ctx, now, fired) {
     const master = ctx.createGain();
@@ -625,26 +627,56 @@
 
     // The void: pitch black, a swirling blue vortex around a black hole at the
     // king, white ink splashing in from the edges, black ink splatted on the vortex.
+    // Opening, as in the domain-expansion cut: a white flash, black ink erupting
+    // behind the king, then a purple speed-line tunnel ending in a white-out.
+    const T0 = INTRO;
+    const intro = el("div", "hol-intro", layer);
+    const whiteSheet = el("div", "hol-sheet", intro);
+    whiteSheet.animate([{ opacity: 1 }, { opacity: 1, offset: 0.25 }, { opacity: 0 }], { duration: 700, fill: "forwards" });
+    const tunnel = el("div", "hol-tunnel", intro);
+    tunnel.animate([{ opacity: 0 }, { opacity: 0, offset: 0.22 }, { opacity: 1, offset: 0.3 }, { opacity: 1, offset: 0.9 }, { opacity: 0 }], { duration: T0, fill: "forwards" });
+    [0, 1].forEach((n) => {
+      const lines = el("div", "hol-rays", tunnel);
+      lines.innerHTML = speedLinesSvg(cx, cy, sq * 0.6, Math.max(vw, vh), 150, ["#ffffff", "#d9a6ff", "#9b4dff", "#ff3a8a", "#ff4a4a"]);
+      lines.animate([{ transform: `scale(${0.5 + n * 0.5}) rotate(0deg)`, opacity: 0.2 }, { opacity: 1, offset: 0.4 }, { transform: `scale(${2.4 + n * 0.8}) rotate(${n ? -8 : 8}deg)`, opacity: 0 }],
+        { duration: 520, delay: 380 + n * 260, iterations: 2, easing: "ease-in", fill: "both" });
+    });
+    const introInk = el("div", "hol-ink-burst", intro);
+    const introSize = Math.max(vw, vh) * 1.3;
+    Object.assign(introInk.style, { width: `${introSize}px`, height: `${introSize}px`, left: `${cx - introSize / 2}px`, top: `${cy - introSize / 2}px` });
+    introInk.innerHTML = inkBlobSvg("#04000a", 44);
+    introInk.animate([{ transform: "scale(.04) rotate(0)", opacity: 1 }, { transform: "scale(.8) rotate(5deg)", opacity: 1, offset: 0.4 }, { transform: "scale(1) rotate(7deg)", opacity: 1, offset: 0.9 }, { transform: "scale(1.1)", opacity: 0 }],
+      { duration: T0 - 80, delay: 250, easing: "cubic-bezier(.1,.9,.2,1)", fill: "both" });
+    window.setTimeout(() => { flash(layer, "#ffffff", 380); shake(boardFrame, 10, 300); }, T0 - 120);
+    window.setTimeout(() => intro.remove(), T0 + 40);
+
     const sky = el("div", "hol-sky", layer);
-    sky.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, fill: "forwards" });
+    sky.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: T0 - 120, fill: "both" });
+    // Pale mist streaming across the void, like the band beside the black hole.
+    for (let i = 0; i < 2; i += 1) {
+      const mist = el("div", "hol-fog", layer);
+      Object.assign(mist.style, { top: `${cy - sq * (1.4 - i * 1.1)}px`, height: `${sq * 2.2}px` });
+      mist.animate([{ opacity: 0, transform: `translateX(${i ? 12 : -12}%)` }, { opacity: 0.8, offset: 0.2 }, { opacity: 0.8, transform: `translateX(${i ? -8 : 8}%)` }],
+        { duration: 3400, delay: T0 - 100, fill: "both" });
+    }
     const vortexSize = sq * 7.5;
     const vortex = el("div", "hol-vortex-wrap", layer);
     Object.assign(vortex.style, { width: `${vortexSize}px`, height: `${vortexSize}px`, left: `${cx - vortexSize / 2}px`, top: `${cy - vortexSize / 2}px` });
-    vortex.innerHTML = '<div class="hol-vortex hol-vortex-a"></div><div class="hol-vortex hol-vortex-b"></div><div class="hol-hole"></div>';
+    vortex.innerHTML = '<div class="hol-vortex hol-vortex-a"></div><div class="hol-vortex hol-vortex-b"></div><div class="hol-vortex hol-vortex-c"></div><div class="hol-hole"></div>';
     vortex.animate([{ opacity: 0, transform: "scale(.3) rotate(-40deg)" }, { opacity: 1, transform: "scale(1) rotate(0deg)", offset: 0.3 }, { opacity: 1, transform: "scale(1.06) rotate(20deg)" }],
-      { duration: HOL.merge, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" });
+      { duration: HOL.merge - T0, delay: T0 - 60, easing: "cubic-bezier(.2,.8,.2,1)", fill: "both" });
     vortex.querySelector(".hol-vortex-a").animate([{ transform: "rotate(0)" }, { transform: "rotate(360deg)" }], { duration: 2600, iterations: 4 });
     vortex.querySelector(".hol-vortex-b").animate([{ transform: "rotate(0)" }, { transform: "rotate(-360deg)" }], { duration: 1800, iterations: 6 });
     // Black ink splatted on the ring.
-    for (let i = 0; i < 6; i += 1) {
+    for (let i = 0; i < 14; i += 1) {
       const splat = el("div", "hol-ink", layer);
       const size = sq * (0.4 + Math.random() * 0.9);
       const ang = Math.random() * Math.PI * 2;
-      const rad = vortexSize * (0.26 + Math.random() * 0.14);
+      const rad = vortexSize * (i < 6 ? 0.26 + Math.random() * 0.14 : 0.45 + Math.random() * 0.45);
       Object.assign(splat.style, { width: `${size}px`, height: `${size}px`, left: `${cx + Math.cos(ang) * rad - size / 2}px`, top: `${cy + Math.sin(ang) * rad - size / 2}px` });
       splat.innerHTML = inkBlobSvg("#050008");
       splat.animate([{ transform: "scale(0) rotate(0)", opacity: 0 }, { transform: "scale(1.2) rotate(20deg)", opacity: 1, offset: 0.5 }, { transform: "scale(1) rotate(20deg)", opacity: 1 }],
-        { duration: 420, delay: 350 + i * 130, easing: "cubic-bezier(.2,.9,.3,1)", fill: "both" });
+        { duration: 420, delay: T0 + 100 + i * 90, easing: "cubic-bezier(.2,.9,.3,1)", fill: "both" });
     }
     // White ink splashes bursting in from the edges, with flung droplets.
     for (let i = 0; i < 6; i += 1) {
@@ -663,7 +695,7 @@
         Object.assign(drop.style, { width: `${dsize}px`, height: `${dsize}px`, left: `${Math.cos(da) * dr}px`, top: `${Math.sin(da) * dr * 0.7}px` });
       }
       splash.animate([{ transform: "scale(0)", opacity: 0 }, { transform: "scale(1.25)", opacity: 1, offset: 0.35 }, { transform: "scale(1)", opacity: 1 }],
-        { duration: 520, delay: 250 + i * 160, easing: "cubic-bezier(.2,.9,.3,1)", fill: "both" });
+        { duration: 520, delay: T0 + 80 + i * 120, easing: "cubic-bezier(.2,.9,.3,1)", fill: "both" });
       window.setTimeout(() => splash.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: "forwards" }), HOL.merge + 500);
     }
     // Floating motes.
@@ -672,7 +704,7 @@
       const size = 1 + Math.random() * 2.5;
       Object.assign(star.style, { left: `${Math.random() * vw}px`, top: `${Math.random() * vh}px`, width: `${size}px`, height: `${size}px` });
       star.animate([{ opacity: 0 }, { opacity: 0.4 + Math.random() * 0.6 }, { opacity: 0.2 }],
-        { duration: 700 + Math.random() * 900, delay: Math.random() * 600, fill: "both", iterations: 3, direction: "alternate" });
+        { duration: 700 + Math.random() * 900, delay: T0 + Math.random() * 600, fill: "both", iterations: 3, direction: "alternate" });
     }
 
     // The spoken line, in two beats.
@@ -683,9 +715,9 @@
     line2.textContent = "I alone am the honored one.";
     line2.style.top = `${Math.min(vh * 0.8, cy + sq * 2.2) + 46}px`;
     line1.animate([{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "translateY(0)", offset: 0.2 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }],
-      { duration: 1500, delay: 250, fill: "both" });
+      { duration: 1100, delay: T0 + 100, fill: "both" });
     line2.animate([{ opacity: 0, transform: "translateY(10px) scale(.96)" }, { opacity: 1, transform: "translateY(0) scale(1)", offset: 0.15 }, { opacity: 1, offset: 0.85 }, { opacity: 0 }],
-      { duration: 1550, delay: 850, fill: "both" });
+      { duration: 1200, delay: T0 + 600, fill: "both" });
 
     // Where the two orbs meet. In the nuke version that is the king itself; in
     // the fired version it is out to the side, and the purple is launched at the king.
