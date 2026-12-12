@@ -522,8 +522,8 @@
   // spoken over it, a blue and a red orb drawn toward each other, merging
   // into a purple sphere that fires a beam through the king and erases it.
   // INTRO is the opening: white flash, ink burst, purple speed-line tunnel.
-  const INTRO = 1350;
-  const HOL = { orbs: INTRO + 400, merge: INTRO + 1250, fire: INTRO + 1700, end: INTRO + 2500 };
+  const INTRO = 2400;
+  const HOL = { orbs: INTRO + 500, merge: INTRO + 1900, fire: INTRO + 2500, end: INTRO + 3400 };
 
   function hollowSound(ctx, now, fired) {
     const master = ctx.createGain();
@@ -568,7 +568,7 @@
     whine.start(now + merge);
     whine.stop(now + HOL.fire / 1000 + 0.05);
     // Fire: a huge low boom plus a long rushing roar.
-    const fire = HOL.fire / 1000 + (fired ? 0.26 : 0);
+    const fire = HOL.fire / 1000 + (fired ? 0.42 : 0);
     const boom = ctx.createOscillator();
     const boomGain = ctx.createGain();
     boom.type = "sine";
@@ -632,21 +632,21 @@
     const T0 = INTRO;
     const intro = el("div", "hol-intro", layer);
     const whiteSheet = el("div", "hol-sheet", intro);
-    whiteSheet.animate([{ opacity: 1 }, { opacity: 1, offset: 0.25 }, { opacity: 0 }], { duration: 700, fill: "forwards" });
+    whiteSheet.animate([{ opacity: 1 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], { duration: 1200, fill: "forwards" });
     const tunnel = el("div", "hol-tunnel", intro);
-    tunnel.animate([{ opacity: 0 }, { opacity: 0, offset: 0.22 }, { opacity: 1, offset: 0.3 }, { opacity: 1, offset: 0.9 }, { opacity: 0 }], { duration: T0, fill: "forwards" });
+    tunnel.animate([{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1, offset: 0.46 }, { opacity: 1, offset: 0.92 }, { opacity: 0 }], { duration: T0, fill: "forwards" });
     [0, 1].forEach((n) => {
       const lines = el("div", "hol-rays", tunnel);
       lines.innerHTML = speedLinesSvg(cx, cy, sq * 0.6, Math.max(vw, vh), 150, ["#ffffff", "#d9a6ff", "#9b4dff", "#ff3a8a", "#ff4a4a"]);
       lines.animate([{ transform: `scale(${0.5 + n * 0.5}) rotate(0deg)`, opacity: 0.2 }, { opacity: 1, offset: 0.4 }, { transform: `scale(${2.4 + n * 0.8}) rotate(${n ? -8 : 8}deg)`, opacity: 0 }],
-        { duration: 520, delay: 380 + n * 260, iterations: 2, easing: "ease-in", fill: "both" });
+        { duration: 680, delay: 1150 + n * 330, iterations: 1, easing: "ease-in", fill: "both" });
     });
     const introInk = el("div", "hol-ink-burst", intro);
     const introSize = Math.max(vw, vh) * 1.3;
     Object.assign(introInk.style, { width: `${introSize}px`, height: `${introSize}px`, left: `${cx - introSize / 2}px`, top: `${cy - introSize / 2}px` });
     introInk.innerHTML = inkBlobSvg("#04000a", 44);
     introInk.animate([{ transform: "scale(.04) rotate(0)", opacity: 1 }, { transform: "scale(.8) rotate(5deg)", opacity: 1, offset: 0.4 }, { transform: "scale(1) rotate(7deg)", opacity: 1, offset: 0.9 }, { transform: "scale(1.1)", opacity: 0 }],
-      { duration: T0 - 80, delay: 250, easing: "cubic-bezier(.1,.9,.2,1)", fill: "both" });
+      { duration: 1300, delay: 450, easing: "cubic-bezier(.1,.9,.2,1)", fill: "both" });
     window.setTimeout(() => { flash(layer, "#ffffff", 380); shake(boardFrame, 10, 300); }, T0 - 120);
     window.setTimeout(() => intro.remove(), T0 + 40);
 
@@ -715,9 +715,9 @@
     line2.textContent = "I alone am the honored one.";
     line2.style.top = `${Math.min(vh * 0.8, cy + sq * 2.2) + 46}px`;
     line1.animate([{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "translateY(0)", offset: 0.2 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }],
-      { duration: 1100, delay: T0 + 100, fill: "both" });
+      { duration: 1900, delay: T0 + 150, fill: "both" });
     line2.animate([{ opacity: 0, transform: "translateY(10px) scale(.96)" }, { opacity: 1, transform: "translateY(0) scale(1)", offset: 0.15 }, { opacity: 1, offset: 0.85 }, { opacity: 0 }],
-      { duration: 1200, delay: T0 + 600, fill: "both" });
+      { duration: 1900, delay: T0 + 850, fill: "both" });
 
     // Where the two orbs meet. In the nuke version that is the king itself; in
     // the fired version it is out to the side, and the purple is launched at the king.
@@ -788,7 +788,7 @@
 
         // Fire: a beam through the king, the king is erased into particles.
         window.setTimeout(() => {
-          const launch = fired ? 260 : 0;
+          const launch = fired ? 420 : 0;
           if (fired) {
             // The sphere is hurled at the king, trailing a streak of purple light.
             const trail = el("div", "hol-trail", layer);
@@ -839,20 +839,7 @@
               );
             }
           }
-          // Impact: the void tears open into a white sheet with a black ink burst
-          // and purple, red and white speed lines (then settles back to dark).
-          const sheet = el("div", "hol-sheet", layer);
-          sheet.animate([{ opacity: 1 }, { opacity: 1, offset: 0.35 }, { opacity: 0 }], { duration: 900, fill: "forwards" });
-          const burstSize = Math.max(vw, vh) * 1.5;
-          const inkBurst = el("div", "hol-ink-burst", layer);
-          Object.assign(inkBurst.style, { width: `${burstSize}px`, height: `${burstSize}px`, left: `${cx - burstSize / 2}px`, top: `${cy - burstSize / 2}px` });
-          inkBurst.innerHTML = inkBlobSvg("#04000a", 44);
-          inkBurst.animate([{ transform: "scale(.05) rotate(0)", opacity: 1 }, { transform: "scale(.9) rotate(6deg)", opacity: 1, offset: 0.25 }, { transform: "scale(1) rotate(8deg)", opacity: 1, offset: 0.7 }, { transform: "scale(1.05) rotate(9deg)", opacity: 0.55 }],
-            { duration: 1500, easing: "cubic-bezier(.1,.9,.2,1)", fill: "forwards" });
-          const rays = el("div", "hol-rays", layer);
-          rays.innerHTML = speedLinesSvg(cx, cy, sq, Math.max(vw, vh), 130, ["#ffffff", "#c79bff", "#8a3cff", "#ff4a6a", "#7ab8ff"]);
-          rays.animate([{ transform: "scale(.3)", opacity: 0 }, { transform: "scale(1)", opacity: 1, offset: 0.18 }, { transform: "scale(1.12)", opacity: 0.9, offset: 0.7 }, { transform: "scale(1.2)", opacity: 0.35 }],
-            { duration: 1500, easing: "ease-out", fill: "forwards" });
+          sky.animate([{ opacity: 1 }, { opacity: 0.5 }], { duration: 900, fill: "forwards" });
           vortex.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: "forwards" });
           if (fired) {
             // Impact blast: a purple sphere of erasure swells out from the king.
