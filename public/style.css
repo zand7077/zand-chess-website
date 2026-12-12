@@ -791,3 +791,21 @@ body.dark-mode .forfeit-button, body.dark-mode .close-room-button { border-color
 .mal-spark { position: fixed; width: 54px; height: 54px; border-radius: 50%; background: radial-gradient(circle, #fff 0%, #ff4a4a99 40%, #0000 70%); }
 .mate-banner-malevolent .mate-word { color: #ff2a2a; font-weight: 900; letter-spacing: .08em; text-shadow: 0 0 30px #ff2a2a, 0 4px 0 #3a0003; font-size: clamp(26px, 8vw, 96px); }
 .mate-banner-malevolent .mate-sub { color: #f4dede; }
+
+/* Hollow Mate: the honored-one checkmate finisher */
+.hol-sky { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, #123a8a 0%, #07163a 45%, #01040e 100%); }
+.hol-star { position: fixed; border-radius: 50%; background: #dff0ff; box-shadow: 0 0 6px 1px #9cc8ff; opacity: 0; }
+.hol-line { position: fixed; left: 0; right: 0; text-align: center; font: 500 clamp(16px, 3.4vw, 30px)/1.2 "Georgia", "Times New Roman", serif; letter-spacing: .06em; color: #eaf3ff; text-shadow: 0 0 14px #5da8ff, 0 2px 8px #000; opacity: 0; }
+.hol-line-big { font-weight: 700; font-size: clamp(20px, 4.6vw, 42px); font-style: italic; }
+.hol-king .piece { filter: drop-shadow(0 0 18px #6aa8ff) drop-shadow(0 6px 10px #000a); }
+.hol-orb { position: fixed; border-radius: 50%; opacity: 0; }
+.hol-blue { background: radial-gradient(circle, #ffffff 0%, #8fd0ff 22%, #1f6cff 55%, #0a2a8a 75%, #0000 78%); box-shadow: 0 0 40px 14px #2f7dff, 0 0 90px 30px #2f7dff77; }
+.hol-red { background: radial-gradient(circle, #ffffff 0%, #ffb0a0 22%, #ff3030 55%, #8a0a14 75%, #0000 78%); box-shadow: 0 0 40px 14px #ff3a3a, 0 0 90px 30px #ff3a3a77; }
+.hol-purple { position: fixed; border-radius: 50%; background: radial-gradient(circle, #fff 0%, #e2b8ff 14%, #9b4dff 38%, #4a14b0 62%, #12042e 74%, #0000 78%); box-shadow: 0 0 70px 26px #9b4dffcc, 0 0 160px 60px #6a2cff77; }
+.hol-ring { position: fixed; width: 150vmax; height: 150vmax; border-radius: 50%; border: 5px solid #cfa8ff; box-shadow: 0 0 50px 14px #9b4dffaa, inset 0 0 80px 30px #9b4dff55; }
+.hol-bit { position: fixed; width: 8px; height: 8px; border-radius: 50%; background: #fff; box-shadow: 0 0 12px 4px #b87aff; }
+.hol-beam { position: fixed; background: linear-gradient(180deg, #0000, #7a2cff 20%, #c79bff 50%, #7a2cff 80%, #0000); box-shadow: 0 0 80px 30px #9b4dffaa; }
+.hol-beam-core { position: fixed; background: linear-gradient(180deg, #fff0, #fff 30%, #fff 70%, #fff0); box-shadow: 0 0 40px 12px #fff; }
+.hol-dust { }
+.mate-banner-hollow .mate-word { color: #e8d5ff; font-weight: 900; letter-spacing: .1em; font-size: clamp(30px, 9vw, 100px); text-shadow: 0 0 30px #9b4dff, 0 0 70px #6a2cff, 0 4px 0 #2a0a5c; }
+.mate-banner-hollow .mate-sub { color: #cfe4ff; }
