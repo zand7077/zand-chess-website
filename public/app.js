@@ -568,6 +568,60 @@ function showToast(message) {
   state.toastTimer = setTimeout(() => toastElement.classList.remove("show"), 2200);
 }
 
+// The piece a move captured, rebuilt from the position before that move.
+function capturedPieceElement(move) {
+  if (!/x/.test(move.san || "")) return null;
+  const history = state.game.history;
+  const index = history.findIndex((entry) => entry.fen === move.fen);
+  const beforeFen = index > 0
+    ? history[index - 1].fen
+    : "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+  const rows = beforeFen.split(" ")[0].split("/");
+  const { row, col } = squareCoords(move.to);
+  let column = 0;
+  let found = null;
+  for (const ch of rows[row]) {
+    if (/\d/.test(ch)) column += Number(ch);
+    else {
+      if (column === col) found = ch;
+      column += 1;
+    }
+  }
+  // En passant leaves the target square empty: the victim is a pawn.
+  const code = found
+    ? `${found === found.toUpperCase() ? "w" : "b"}${found.toLowerCase()}`
+    : `${move.color === "w" ? "b" : "w"}p`;
+  const node = document.createElement("span");
+  node.className = `piece ${code[0] === "w" ? "white" : "black"} ${pieceSkinClass(code[0])}`;
+  node.dataset.piece = code;
+  node.textContent = symbols[code];
+  return node;
+}
+
+// After a brilliant move, the same side's next capture slices the victim in two.
+function maybePlayBrilliantSlash(previousHistory, nextHistory) {
+  if (nextHistory.length !== previousHistory.length + 1 || state.reviewPly !== null) return;
+  if (!mateEffectEnabled() || state.isSkinPreview) return;
+  const move = nextHistory[nextHistory.length - 1];
+  const earlier = nextHistory[nextHistory.length - 3];
+  if (!move || !/x/.test(move.san || "") || earlier?.grade !== "Brilliant" || earlier.color !== move.color) return;
+  const attackerEl = squares.get(move.to)?.querySelector(".piece");
+  const capturedEl = capturedPieceElement(move);
+  if (!attackerEl || !capturedEl) return;
+  state.mateFxActive = true;
+  window.setTimeout(() => {
+    void window.ChessMate.slash({
+      sound: state.boardSettings.sound,
+      attackerEl,
+      capturedEl,
+      boardFrame: document.querySelector(".board-frame"),
+    }).catch(() => {}).finally(() => {
+      state.mateFxActive = false;
+      render();
+    });
+  }, 450);
+}
+
 function showGradePopup(move) {
   if (state.mateFxActive) {
     window.setTimeout(() => showGradePopup(move), 600);
@@ -583,7 +637,6 @@ function showGradePopup(move) {
         targetEls: (move.targets || []).map((name) => squares.get(name)).filter(Boolean),
         boardFrame: document.querySelector(".board-frame"),
         san: move.san,
-        capture: /x/.test(move.san || ""),
       }).catch(() => {});
       return;
     }
@@ -1930,6 +1983,7 @@ async function updateGame(next, animate = false) {
     showToast(`You earned ${next.coinsEarned} coins!`);
   }
   if (highlightedGrade) showGradePopup(highlightedGrade);
+  if (!playMate) maybePlayBrilliantSlash(previousHistory, next.history);
   if (animate && next.lastMove?.captured && next.lastMove !== oldLastMove) animateCapture();
   if (state.premoves.length && next.status === "active" && !next.over &&
       next.playerSide === next.turn) {

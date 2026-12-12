@@ -442,6 +442,74 @@
     return node;
   }
 
+  // The follow-up to a brilliant move: when the piece takes something, the
+  // captured piece is sliced in two by the piece that took it.
+  function slash(options) {
+    if (reduced() || !options.attackerEl || !options.capturedEl || !document.body.animate) return Promise.resolve();
+    if (options.sound) slashSound();
+      const layer = el("div", "mate-layer mate-slash", document.body);
+      const frame = options.boardFrame;
+      const big = el("div", "brilliant-closeup brilliant-closeup-dark", layer);
+      const vmin = Math.min(window.innerWidth, window.innerHeight);
+      const bigSize = vmin * 0.72;
+      const victimRect = { left: window.innerWidth * 0.5 - bigSize * 0.62, top: window.innerHeight * 0.5 - bigSize * 0.5, width: bigSize, height: bigSize };
+      const halves = [
+        ["polygon(0 0, 100% 0, 100% 34%, 0 66%)", "translate(-3vmin, -9vmin) rotate(-5deg)"],
+        ["polygon(0 66%, 100% 34%, 100% 100%, 0 100%)", "translate(3vmin, 9vmin) rotate(4deg)"],
+      ].map(([clip, away]) => {
+        const half = cloneOf(options.capturedEl, victimRect, big, "mate-piece brilliant-victim");
+        half.style.clipPath = clip;
+        half.animate(
+          [{ transform: "translate(0,0) rotate(0)", opacity: 1, offset: 0 },
+           { transform: "translate(0,0) rotate(0)", opacity: 1, offset: 0.33 },
+           { transform: away, opacity: 1, offset: 0.62 },
+           { transform: `${away} translateY(6vmin)`, opacity: 0, offset: 1 }],
+          { duration: 1250, easing: "cubic-bezier(.2,.8,.3,1)", fill: "forwards" },
+        );
+        return half;
+      });
+      const attackSize = vmin * 0.5;
+      const attacker = cloneOf(options.attackerEl, { left: window.innerWidth * 0.5 + bigSize * 0.1, top: window.innerHeight * 0.5 - attackSize * 0.42, width: attackSize, height: attackSize }, big, "mate-piece brilliant-hero");
+      attacker.animate(
+        [{ transform: "translate(40vmin, 14vmin) rotate(25deg) scale(.7)", opacity: 0, offset: 0 },
+         { transform: "translate(12vmin, 5vmin) rotate(12deg) scale(1)", opacity: 1, offset: 0.14 },
+         { transform: "translate(-24vmin, -9vmin) rotate(-8deg) scale(1.08)", opacity: 1, offset: 0.34, easing: "cubic-bezier(.1,.9,.2,1)" },
+         { transform: "translate(-22vmin, -8vmin) rotate(-6deg) scale(1.05)", opacity: 1, offset: 0.8 },
+         { transform: "translate(-22vmin, -8vmin) rotate(-6deg) scale(1.05)", opacity: 0, offset: 1 }],
+        { duration: 1250, fill: "forwards" },
+      );
+      const beam = el("div", "brilliant-slash", big);
+      beam.animate(
+        [{ opacity: 0, transform: "rotate(-16.7deg) scaleX(.1)" },
+         { opacity: 0, transform: "rotate(-16.7deg) scaleX(.1)", offset: 0.26 },
+         { opacity: 1, transform: "rotate(-16.7deg) scaleX(1)", offset: 0.34 },
+         { opacity: 0.9, transform: "rotate(-16.7deg) scaleX(1.05)", offset: 0.5 },
+         { opacity: 0, transform: "rotate(-16.7deg) scaleX(1.1)" }],
+        { duration: 1250, easing: "ease-out", fill: "forwards" },
+      );
+      big.animate([{ opacity: 0 }, { opacity: 1, offset: 0.08 }, { opacity: 1, offset: 0.9 }, { opacity: 0 }],
+        { duration: 1250, fill: "forwards" });
+      window.setTimeout(() => { flash(layer, "#ffffff", 220); shake(frame, 8, 260); }, 1250 * 0.34);
+      return new Promise((resolve) => window.setTimeout(() => { layer.remove(); resolve(); }, 1320));
+  }
+
+  function slashSound() {
+    const ctx = audioContext();
+    if (!ctx) return;
+    const t = ctx.currentTime + 0.35;
+    const cut = noise(ctx, 0.4);
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+    filter.type = "highpass";
+    filter.frequency.setValueAtTime(2000, t);
+    filter.frequency.exponentialRampToValueAtTime(9000, t + 0.2);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.8, t + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+    cut.connect(filter).connect(gain).connect(ctx.destination);
+    cut.start(t);
+  }
+
   function brilliant(options) {
     const pieceEl = options.squareEl?.querySelector(".piece");
     if (reduced() || !pieceEl || !options.fromEl || !document.body.animate) return Promise.resolve();
@@ -605,10 +673,6 @@
       const copy = pieceEl.cloneNode(true);
       copy.style.visibility = "visible";
       box.append(copy);
-      // The white slash only appears when the brilliant move captures something.
-      const beam = options.capture ? el("div", "brilliant-beam", big) : null;
-      beam?.animate([{ opacity: 0, transform: "translateX(-60%) rotate(-32deg)" }, { opacity: 1, transform: "translateX(0) rotate(-32deg)", offset: 0.3 }, { opacity: 0, transform: "translateX(20%) rotate(-32deg)" }],
-        { duration: 650, easing: "ease-out", fill: "forwards" });
       const mark = el("div", "brilliant-badge brilliant-badge-big", big);
       mark.textContent = "!!";
       big.animate([{ opacity: 0, transform: "scale(1.5)" }, { opacity: 1, transform: "scale(1)", offset: 0.15 }, { opacity: 1, transform: "scale(1.04)", offset: 0.8 }, { opacity: 0, transform: "scale(1.1)" }],
@@ -631,5 +695,5 @@
     });
   }
 
-  window.ChessMate = { play, brilliant, STYLES };
+  window.ChessMate = { play, brilliant, slash, STYLES };
 })();
