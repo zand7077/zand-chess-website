@@ -681,9 +681,9 @@
     tunnel.animate([{ opacity: 0 }, { opacity: 0, offset: BURST / T0 }, { opacity: 1, offset: (BURST + 80) / T0 }, { opacity: 1, offset: 0.94 }, { opacity: 0 }], { duration: T0, fill: "forwards" });
     streamLines(tunnel, cx, cy, sq, Math.max(vw, vh) * 0.8, 460, ["#ffffff", "#f0d4ff", "#c77dff", "#a24dff", "#ff4fa8", "#ff5a5a", "#7aa8ff"]);
     const burst = el("div", "hol-burst", intro);
-    Object.assign(burst.style, { left: `${cx}px`, top: `${cy}px` });
+    Object.assign(burst.style, { left: `${cx}px`, top: `${cy}px`, opacity: "0" });
     burst.animate([{ transform: "translate(-50%,-50%) scale(.05)", opacity: 1 }, { transform: "translate(-50%,-50%) scale(1)", opacity: 0 }],
-      { duration: 520, delay: BURST - 40, easing: "cubic-bezier(.1,.8,.2,1)", fill: "both" });
+      { duration: 520, delay: BURST - 40, easing: "cubic-bezier(.1,.8,.2,1)", fill: "forwards" });
     window.setTimeout(() => shake(boardFrame, 12, 350), BURST);
     window.setTimeout(() => { flash(layer, "#ffffff", 380); shake(boardFrame, 10, 300); }, T0 - 120);
     window.setTimeout(() => intro.remove(), T0 + 40);
