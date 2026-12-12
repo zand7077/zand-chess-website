@@ -770,3 +770,24 @@ body.dark-mode .forfeit-button, body.dark-mode .close-room-button { border-color
 .brilliant-closeup-dark { background: radial-gradient(circle at 45% 50%, #1b1b1b 0%, #050505 70%); }
 .brilliant-victim .piece { filter: grayscale(.55) brightness(.85) drop-shadow(0 10px 24px #000a); }
 .brilliant-slash { position: absolute; left: -10%; top: 50%; width: 120%; height: 2.4vmin; margin-top: -1.2vmin; background: linear-gradient(90deg, #fff0, #fff 18%, #fff 82%, #fff0); filter: blur(2px); box-shadow: 0 0 30px 10px #fffa; mix-blend-mode: screen; transform-origin: 50% 50%; }
+
+/* Malevolent Mate: domain-expansion checkmate finisher */
+.mal-dark { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, #3a0509 0%, #0b0102 55%, #000 100%); }
+.mal-sun { position: fixed; border-radius: 50%; background: radial-gradient(circle, #ff3a24 0%, #c3141c 45%, #5a070b 68%, #0000 72%); filter: blur(2px); box-shadow: 0 0 120px 40px #ff1a1a66; }
+.mal-rays { position: fixed; background: repeating-conic-gradient(from 0deg, #ff2a2a33 0deg 4deg, #0000 4deg 14deg); -webkit-mask-image: radial-gradient(circle, #000 0%, #0000 65%); mask-image: radial-gradient(circle, #000 0%, #0000 65%); }
+.mal-expand { position: fixed; width: 220vmax; height: 220vmax; border-radius: 50%; border: 6px solid #ff2a2a; box-shadow: 0 0 60px 20px #ff2a2a88, inset 0 0 120px 40px #ff2a2a55; }
+.mal-kanji { position: fixed; left: 50%; top: 22%; font: 900 clamp(44px, 13vw, 150px)/1 "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif; letter-spacing: .12em; color: #fff; text-shadow: 0 0 20px #ff2a2a, 0 0 60px #ff2a2a, 0 6px 0 #5a0006; white-space: nowrap; }
+.mal-kanji-v { position: fixed; right: 4vw; top: 14%; writing-mode: vertical-rl; font: 800 clamp(22px, 5vw, 56px)/1.1 "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif; letter-spacing: .2em; color: #ffd7d0; text-shadow: 0 0 18px #ff2a2a; }
+.mal-shrine { position: fixed; filter: drop-shadow(0 0 26px #ff1a1add); }
+.mal-shrine svg { width: 100%; height: 100%; display: block; }
+.mal-mist { position: fixed; background: radial-gradient(ellipse at 50% 40%, #ff3a2a66 0%, #8a0a1244 45%, #0000 72%); filter: blur(10px); }
+.mal-ripple { position: fixed; width: min(120vw, 1100px); height: min(26vw, 220px); border-radius: 50%; border: 3px solid #ff4a3a; box-shadow: 0 0 30px 6px #ff2a2a88; }
+.mal-spike { position: fixed; bottom: 0; background: linear-gradient(180deg, #f4ecd8, #b8ac92); clip-path: polygon(50% 0, 100% 100%, 0 100%); filter: drop-shadow(0 0 10px #ff2a2a); }
+.mal-ember { position: fixed; border-radius: 50%; background: #ff5a2a; box-shadow: 0 0 10px 3px #ff2a2a; opacity: 0; }
+.mal-king .piece { filter: drop-shadow(0 0 16px #ff2a2a) drop-shadow(0 6px 10px #000a); }
+.mal-cut { position: fixed; background: linear-gradient(90deg, #fff0, #fff 15%, #fff 85%, #fff0); box-shadow: 0 0 14px 3px #fff9, 0 0 30px 6px #ff2a2a88; transform-origin: 50% 50%; opacity: 0; }
+.mal-cut-red { background: linear-gradient(90deg, #ff2a2a00, #ff2a2a 15%, #ff9a9a 50%, #ff2a2a 85%, #ff2a2a00); box-shadow: 0 0 16px 4px #ff2a2acc; }
+.mal-cleave { height: 9px; box-shadow: 0 0 40px 12px #fffb, 0 0 90px 30px #ff2a2a99; }
+.mal-spark { position: fixed; width: 54px; height: 54px; border-radius: 50%; background: radial-gradient(circle, #fff 0%, #ff4a4a99 40%, #0000 70%); }
+.mate-banner-malevolent .mate-word { color: #ff2a2a; font-weight: 900; letter-spacing: .08em; text-shadow: 0 0 30px #ff2a2a, 0 4px 0 #3a0003; font-size: clamp(26px, 8vw, 96px); }
+.mate-banner-malevolent .mate-sub { color: #f4dede; }
