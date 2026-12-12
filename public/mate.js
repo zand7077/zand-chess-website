@@ -252,7 +252,7 @@
   // blood red, a shrine rises behind the king, hundreds of cuts rain down
   // (the timing below is shared with malevolentSound), then the king falls
   // apart along the cuts.
-  const MAL = { shrine: 250, cutsStart: 1050, cuts: 14, cutGap: 62, end: 2050 };
+  const MAL = { shrine: 250, cutsStart: 1150, cuts: 24, cutGap: 42, end: 2250 };
 
   function malevolentSound(ctx, now) {
     const master = ctx.createGain();
@@ -321,24 +321,39 @@
     crack.start(now + hit);
   }
 
-  // Stylised shrine silhouette: stacked curved roofs on pillars, skull-like
-  // gate in the middle. Pure SVG so there are no assets.
-  const SHRINE_SVG = `<svg viewBox="0 0 400 420" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    <defs><linearGradient id="mShrine" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#2a0709"/><stop offset="1" stop-color="#050102"/></linearGradient></defs>
-    <g fill="url(#mShrine)" stroke="#ff2a2a" stroke-width="2.5" stroke-linejoin="round">
-      <path d="M200 8 C170 50 90 62 20 70 C70 76 120 82 150 100 L250 100 C280 82 330 76 380 70 C310 62 230 50 200 8Z"/>
-      <path d="M60 118 C110 126 150 134 170 150 L230 150 C250 134 290 126 340 118 C290 110 250 100 200 100 C150 100 110 110 60 118Z"/>
-      <path d="M30 190 C100 196 160 206 180 226 L220 226 C240 206 300 196 370 190 C300 176 250 160 200 160 C150 160 100 176 30 190Z"/>
-      <rect x="62" y="226" width="276" height="22"/>
-      <rect x="82" y="248" width="26" height="150"/><rect x="292" y="248" width="26" height="150"/>
-      <rect x="150" y="248" width="18" height="150"/><rect x="232" y="248" width="18" height="150"/>
-      <rect x="40" y="398" width="320" height="16"/>
+  // Stylised shrine: three curved roofs hung with bone teeth, a skull gate,
+  // and a mound of skulls at its feet. Pure SVG so there are no assets.
+  const teeth = (x0, x1, y, n, h) => {
+    let d = "";
+    const w = (x1 - x0) / n;
+    for (let i = 0; i < n; i += 1) d += `M${x0 + i * w} ${y}l${w / 2} ${h}l${w / 2} ${-h}z`;
+    return d;
+  };
+  const SHRINE_SVG = `<svg viewBox="0 0 400 440" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs>
+      <linearGradient id="mShrine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a080b"/><stop offset="1" stop-color="#060102"/></linearGradient>
+      <radialGradient id="mGate" cx="50%" cy="55%" r="60%"><stop offset="0" stop-color="#ff5a3a"/><stop offset=".6" stop-color="#c3141c"/><stop offset="1" stop-color="#4a0508"/></radialGradient>
+    </defs>
+    <g fill="url(#mShrine)" stroke="#ff3a2a" stroke-width="2.5" stroke-linejoin="round">
+      <path d="M200 2C182 34 140 52 62 58c38 6 84 12 94 34h88c10-22 56-28 94-34C260 52 218 34 200 2z"/>
+      <path d="M40 110c60 4 112 10 134 34h52c22-24 74-30 134-34-52-8-100-22-160-22S92 102 40 110z"/>
+      <path d="M14 196c80 4 144 14 166 40h40c22-26 86-36 166-40-70-14-120-38-186-38S84 182 14 196z"/>
+      <rect x="56" y="236" width="288" height="20"/>
+      <rect x="76" y="256" width="24" height="132"/><rect x="300" y="256" width="24" height="132"/>
+      <rect x="140" y="256" width="16" height="132"/><rect x="244" y="256" width="16" height="132"/>
+      <rect x="40" y="388" width="320" height="14"/>
     </g>
-    <g fill="#ff2a2a" opacity=".85">
-      <path d="M200 262c-18 0-30 14-30 30 0 10 5 17 11 22v14h38v-14c6-5 11-12 11-22 0-16-12-30-30-30z"/>
-      <circle cx="188" cy="292" r="7" fill="#050102"/><circle cx="212" cy="292" r="7" fill="#050102"/>
-      <path d="M200 302l-4 10h8z" fill="#050102"/>
+    <g fill="#e9dfc9" stroke="#2a0709" stroke-width="1.5">
+      <path d="${teeth(66, 334, 92, 14, 16)}"/><path d="${teeth(30, 370, 144, 17, 14)}"/><path d="${teeth(24, 376, 236, 20, 12)}"/>
+    </g>
+    <g>
+      <path fill="url(#mGate)" d="M200 258c-26 0-44 20-44 44 0 14 8 25 18 32v54h52v-54c10-7 18-18 18-32 0-24-18-44-44-44z"/>
+      <circle cx="184" cy="304" r="11" fill="#060102"/><circle cx="216" cy="304" r="11" fill="#060102"/>
+      <path d="M200 314l-6 16h12z" fill="#060102"/>
+      <path d="M180 346v14M190 346v14M200 346v14M210 346v14M220 346v14" stroke="#060102" stroke-width="3"/>
+    </g>
+    <g fill="#e9dfc9" stroke="#2a0709" stroke-width="2">
+      ${[[70,414,16],[110,418,13],[150,412,17],[200,416,18],[250,412,17],[290,418,13],[330,414,16],[30,420,11],[370,420,11]].map(([x, y, r]) => `<g><ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r * 0.9}"/><circle cx="${x - r * 0.35}" cy="${y - 1}" r="${r * 0.24}" fill="#2a0709" stroke="none"/><circle cx="${x + r * 0.35}" cy="${y - 1}" r="${r * 0.24}" fill="#2a0709" stroke="none"/></g>`).join("")}
     </g></svg>`;
 
   function malevolent(ctx) {
@@ -347,66 +362,121 @@
     const cy = kingRect.top + kingRect.height / 2;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
+    const reach = Math.max(vw, vh) * 1.2;
 
-    // The world drains to black and blood red.
+    // The world drains to black and blood red; a huge red sun hangs behind it all.
     const dark = el("div", "mal-dark", layer);
-    dark.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, fill: "forwards" });
-    const ring = el("div", "mal-expand", layer);
-    Object.assign(ring.style, { left: `${cx}px`, top: `${cy}px` });
-    ring.animate(
-      [{ transform: "translate(-50%,-50%) scale(0)", opacity: 1 }, { transform: "translate(-50%,-50%) scale(1)", opacity: 0 }],
-      { duration: 700, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" },
-    );
-    window.setTimeout(() => shake(boardFrame, 10, 400), MAL.shrine);
+    dark.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, fill: "forwards" });
+    const sunSize = Math.min(vw, vh) * 1.1;
+    const sun = el("div", "mal-sun", layer);
+    Object.assign(sun.style, { left: `${cx - sunSize / 2}px`, top: `${cy - sunSize * 0.62}px`, width: `${sunSize}px`, height: `${sunSize}px` });
+    sun.animate([{ opacity: 0, transform: "scale(.4)" }, { opacity: 1, transform: "scale(1)" }], { duration: 900, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" });
+    const rays = el("div", "mal-rays", layer);
+    Object.assign(rays.style, { left: `${cx - reach / 2}px`, top: `${cy - sunSize * 0.62 + sunSize / 2 - reach / 2}px`, width: `${reach}px`, height: `${reach}px` });
+    rays.animate([{ opacity: 0, transform: "rotate(0deg)" }, { opacity: 0.55, offset: 0.2 }, { opacity: 0.55, transform: "rotate(40deg)" }], { duration: 3000, fill: "forwards" });
 
-    // Shrine rises behind the king.
-    const shrineSize = Math.min(vw, vh) * 0.95;
+    // Domain expansion: red shockwave rings and the kanji slammed on screen.
+    [0, 140].forEach((delay) => {
+      const ring = el("div", "mal-expand", layer);
+      Object.assign(ring.style, { left: `${cx}px`, top: `${cy}px` });
+      ring.animate(
+        [{ transform: "translate(-50%,-50%) scale(0)", opacity: 1 }, { transform: "translate(-50%,-50%) scale(1)", opacity: 0 }],
+        { duration: 750, delay, easing: "cubic-bezier(.2,.8,.2,1)", fill: "both" },
+      );
+    });
+    const kanjiL = el("div", "mal-kanji", layer);
+    kanjiL.textContent = "領域展開";
+    kanjiL.animate(
+      [{ opacity: 0, transform: "translate(-50%,-50%) scale(2.4)" }, { opacity: 1, transform: "translate(-50%,-50%) scale(1)", offset: 0.14 },
+       { opacity: 1, transform: "translate(-50%,-50%) scale(1.06)", offset: 0.7 }, { opacity: 0, transform: "translate(-50%,-50%) scale(1.2)" }],
+      { duration: 1000, delay: 60, easing: "cubic-bezier(.2,.9,.2,1)", fill: "both" },
+    );
+    const kanjiR = el("div", "mal-kanji-v", layer);
+    kanjiR.textContent = "伏魔御廚子";
+    kanjiR.animate([{ opacity: 0, transform: "translateY(-30px)" }, { opacity: 0.9, transform: "translateY(0)", offset: 0.25 }, { opacity: 0.9, offset: 0.85 }, { opacity: 0 }],
+      { duration: 1800, delay: 900, fill: "both" });
+    window.setTimeout(() => shake(boardFrame, 12, 450), MAL.shrine);
+
+    // Shrine rises from the ground, with a pool of glowing mist at its base.
+    const shrineSize = Math.min(vw, vh) * 1.0;
     const shrine = el("div", "mal-shrine", layer);
-    Object.assign(shrine.style, { left: `${cx - shrineSize / 2}px`, top: `${cy - shrineSize * 0.62}px`, width: `${shrineSize}px`, height: `${shrineSize}px` });
+    Object.assign(shrine.style, { left: `${cx - shrineSize / 2}px`, top: `${cy - shrineSize * 0.66}px`, width: `${shrineSize}px`, height: `${shrineSize}px` });
     shrine.innerHTML = SHRINE_SVG;
     shrine.animate(
-      [{ opacity: 0, transform: "translateY(18%) scale(.86)" }, { opacity: 1, transform: "translateY(0) scale(1)", offset: 0.5 },
-       { opacity: 1, transform: "translateY(0) scale(1.03)" }],
+      [{ clipPath: "inset(100% 0 0 0)", transform: "translateY(14%) scale(.9)", opacity: 0.3 },
+       { clipPath: "inset(0 0 0 0)", transform: "translateY(0) scale(1)", opacity: 1, offset: 0.55 },
+       { clipPath: "inset(0 0 0 0)", transform: "translateY(0) scale(1.04)", opacity: 1 }],
       { duration: MAL.cutsStart + MAL.cuts * MAL.cutGap, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" },
     );
-    // Drifting embers.
-    for (let i = 0; i < 26; i += 1) {
+    const groundY = cy - shrineSize * 0.66 + shrineSize * 0.98;
+    const mist = el("div", "mal-mist", layer);
+    Object.assign(mist.style, { left: "0", width: `${vw}px`, top: `${groundY - shrineSize * 0.12}px`, height: `${shrineSize * 0.4}px` });
+    mist.animate([{ opacity: 0 }, { opacity: 1, offset: 0.4 }, { opacity: 1 }], { duration: 1400, fill: "forwards" });
+    // Blood ripples on the ground.
+    for (let i = 0; i < 4; i += 1) {
+      const ripple = el("div", "mal-ripple", layer);
+      Object.assign(ripple.style, { left: `${cx}px`, top: `${groundY - shrineSize * 0.02}px` });
+      ripple.animate(
+        [{ transform: "translate(-50%,-50%) scale(.1)", opacity: 0.9 }, { transform: "translate(-50%,-50%) scale(1)", opacity: 0 }],
+        { duration: 1400, delay: 300 + i * 420, easing: "ease-out", iterations: 2, fill: "both" },
+      );
+    }
+    // Bone spikes thrust up from the bottom edge like a jaw.
+    const spikeCount = Math.ceil(vw / 46);
+    for (let i = 0; i < spikeCount; i += 1) {
+      const spike = el("div", "mal-spike", layer);
+      const h = 60 + Math.random() * 150;
+      Object.assign(spike.style, { left: `${(i / spikeCount) * vw}px`, width: `${vw / spikeCount + 4}px`, height: `${h}px` });
+      spike.animate(
+        [{ transform: "translateY(100%)" }, { transform: "translateY(0)" }],
+        { duration: 380, delay: 350 + Math.abs(i - spikeCount / 2) * 18 + Math.random() * 120, easing: "cubic-bezier(.2,.9,.3,1.2)", fill: "both" },
+      );
+      window.setTimeout(() => spike.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500, fill: "forwards" }), MAL.cutsStart + MAL.cuts * MAL.cutGap + 450);
+    }
+    // Embers and falling ash.
+    for (let i = 0; i < 44; i += 1) {
       const ember = el("div", "mal-ember", layer);
-      const size = 3 + Math.random() * 6;
-      Object.assign(ember.style, { left: `${Math.random() * vw}px`, top: `${vh * (0.5 + Math.random() * 0.5)}px`, width: `${size}px`, height: `${size}px` });
+      const size = 2 + Math.random() * 6;
+      Object.assign(ember.style, { left: `${Math.random() * vw}px`, top: `${vh * (0.45 + Math.random() * 0.55)}px`, width: `${size}px`, height: `${size}px` });
       ember.animate(
-        [{ transform: "translateY(0)", opacity: 0 }, { opacity: 0.9, offset: 0.3 }, { transform: `translateY(${-vh * (0.3 + Math.random() * 0.4)}px)`, opacity: 0 }],
-        { duration: 1600 + Math.random() * 900, delay: Math.random() * 700, fill: "forwards" },
+        [{ transform: "translate(0,0)", opacity: 0 }, { opacity: 0.95, offset: 0.3 }, { transform: `translate(${(Math.random() - 0.5) * 120}px, ${-vh * (0.35 + Math.random() * 0.5)}px)`, opacity: 0 }],
+        { duration: 1600 + Math.random() * 1200, delay: Math.random() * 900, fill: "forwards" },
       );
     }
 
-    // The king trembles, held in place.
+    // The king trembles, held in place, red-lit from below.
     const king = cloneOf(kingEl, kingRect, layer, "mate-piece mal-king");
     king.animate(
       [{ transform: "translate(0,0)" }, { transform: "translate(-2px,1px)" }, { transform: "translate(2px,-1px)" }, { transform: "translate(0,0)" }],
-      { duration: 120, iterations: 30, easing: "steps(2)" },
+      { duration: 100, iterations: 40, easing: "steps(2)" },
     );
 
-    // Rain of cuts: thin white/red slashes of random angle, centred on the king.
-    const reach = Math.max(vw, vh) * 1.2;
+    // Rain of cuts: crisp slashes at random angles, each leaving a glowing
+    // gash on the king and a spark burst, with the screen jolting.
     for (let i = 0; i < MAL.cuts; i += 1) {
       window.setTimeout(() => {
         const cut = el("div", "mal-cut", layer);
-        const angle = (i % 2 ? 1 : -1) * (12 + Math.random() * 70) + (i === MAL.cuts - 1 ? 0 : 0);
-        const ox = (Math.random() - 0.5) * kingRect.width * 0.8;
-        const oy = (Math.random() - 0.5) * kingRect.height * 0.8;
-        Object.assign(cut.style, { left: `${cx + ox - reach / 2}px`, top: `${cy + oy}px`, width: `${reach}px` });
-        cut.style.setProperty("--a", `${angle}deg`);
+        const angle = (i % 2 ? 1 : -1) * (10 + Math.random() * 75);
+        const ox = (Math.random() - 0.5) * kingRect.width * 0.9;
+        const oy = (Math.random() - 0.5) * kingRect.height * 0.9;
+        const thick = 2 + Math.random() * 4;
+        Object.assign(cut.style, { left: `${cx + ox - reach / 2}px`, top: `${cy + oy}px`, width: `${reach}px`, height: `${thick}px` });
         if (i % 3 === 0) cut.classList.add("mal-cut-red");
         cut.animate(
-          [{ opacity: 1, transform: `rotate(${angle}deg) scaleX(0)` }, { opacity: 1, transform: `rotate(${angle}deg) scaleX(1)`, offset: 0.25 }, { opacity: 0, transform: `rotate(${angle}deg) scaleX(1)` }],
-          { duration: 300, easing: "ease-out", fill: "forwards" },
+          [{ opacity: 1, transform: `rotate(${angle}deg) scaleX(0)` }, { opacity: 1, transform: `rotate(${angle}deg) scaleX(1)`, offset: 0.2 }, { opacity: 0, transform: `rotate(${angle}deg) scaleX(1)` }],
+          { duration: 260, easing: "ease-out", fill: "forwards" },
         );
         const hit = el("div", "mal-spark", layer);
         Object.assign(hit.style, { left: `${cx + ox}px`, top: `${cy + oy}px` });
-        hit.animate([{ transform: "translate(-50%,-50%) scale(.2)", opacity: 1 }, { transform: "translate(-50%,-50%) scale(1.6)", opacity: 0 }], { duration: 260, fill: "forwards" });
-        shake(boardFrame, 3 + i * 0.5, 120);
-        window.setTimeout(() => cut.remove(), 320);
+        hit.animate([{ transform: "translate(-50%,-50%) scale(.2)", opacity: 1 }, { transform: "translate(-50%,-50%) scale(1.8)", opacity: 0 }], { duration: 240, fill: "forwards" });
+        if (i % 4 === 3) {
+          const tint = el("div", "mate-flash", layer);
+          tint.style.background = "#ff2a2a";
+          tint.animate([{ opacity: 0.28 }, { opacity: 0 }], { duration: 120, fill: "forwards" });
+          window.setTimeout(() => tint.remove(), 140);
+        }
+        shake(boardFrame, 3 + i * 0.4, 110);
+        window.setTimeout(() => { cut.remove(); hit.remove(); }, 300);
       }, MAL.cutsStart + i * MAL.cutGap);
     }
 
@@ -415,15 +485,14 @@
     return new Promise((resolve) => {
       window.setTimeout(() => {
         king.remove();
-        flash(layer, "#ff2a2a", 260);
-        window.setTimeout(() => flash(layer, "#fff", 160), 70);
-        shake(boardFrame, 16, 560);
+        flash(layer, "#ff2a2a", 300);
+        window.setTimeout(() => flash(layer, "#fff", 180), 70);
+        shake(boardFrame, 18, 600);
         const slices = [
           ["polygon(0 0, 100% 0, 100% 30%, 0 48%)", -1, -1],
           ["polygon(0 48%, 100% 30%, 100% 62%, 0 78%)", 1, -0.2],
           ["polygon(0 78%, 100% 62%, 100% 100%, 0 100%)", -0.6, 1],
-          ["polygon(0 0, 100% 0, 100% 100%, 0 100%)", 0, 0],
-        ].slice(0, 3);
+        ];
         slices.forEach(([clip, dirX, dirY], idx) => {
           const part = cloneOf(kingEl, kingRect, layer, "mate-piece mal-king");
           part.style.clipPath = clip;
@@ -434,14 +503,14 @@
             { duration: 1300 + idx * 150, easing: "cubic-bezier(.2,.8,.3,1)", fill: "forwards" },
           );
         });
-        // A big diagonal cleave line across the whole screen on impact.
         const cleave = el("div", "mal-cut mal-cleave", layer);
         Object.assign(cleave.style, { left: `${cx - reach / 2}px`, top: `${cy}px`, width: `${reach}px` });
         cleave.animate(
-          [{ opacity: 1, transform: "rotate(-22deg) scaleX(1)" }, { opacity: 0, transform: "rotate(-22deg) scaleX(1.05)" }],
-          { duration: 520, easing: "ease-out", fill: "forwards" },
+          [{ opacity: 1, transform: "rotate(-22deg) scaleX(0)" }, { opacity: 1, transform: "rotate(-22deg) scaleX(1)", offset: 0.15 }, { opacity: 0, transform: "rotate(-22deg) scaleX(1.05)" }],
+          { duration: 600, easing: "ease-out", fill: "forwards" },
         );
-        shrine.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 700, fill: "forwards" });
+        shrine.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 800, fill: "forwards" });
+        [sun, rays, mist].forEach((node) => node.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 800, fill: "forwards" }));
         resolve();
       }, splitAt);
     });
