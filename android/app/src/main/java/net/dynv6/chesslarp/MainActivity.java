@@ -3,6 +3,10 @@ package net.dynv6.chesslarp;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.DownloadManager;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.IntentFilter;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -11,6 +15,7 @@ import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
 import android.text.InputType;
 import android.view.View;
 import android.webkit.CookieManager;
@@ -23,6 +28,13 @@ import android.webkit.WebViewClient;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ProgressBar;
+
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
 
 /** Opens the chess website full-screen, keeping the player signed in between launches. */
 public class MainActivity extends Activity {
@@ -96,6 +108,7 @@ public class MainActivity extends Activity {
             }
         });
 
+        checkForUpdate();
         PollReceiver.createChannel(this);
         PollReceiver.schedule(this);
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -114,6 +127,68 @@ public class MainActivity extends Activity {
 
         findViewById(R.id.retry_button).setOnClickListener(v -> loadHome());
         findViewById(R.id.server_button).setOnClickListener(v -> askForServer());
+    }
+
+    /** Asks the server for the newest build and offers to install it when this one is older. */
+    private void checkForUpdate() {
+        new Thread(() -> {
+            try {
+                String base = serverUrl();
+                if (base.endsWith("/")) base = base.substring(0, base.length() - 1);
+                HttpURLConnection connection = (HttpURLConnection) new URL(base + "/api/app/version").openConnection();
+                connection.setConnectTimeout(8000);
+                connection.setReadTimeout(8000);
+                if (connection.getResponseCode() != 200) return;
+                StringBuilder body = new StringBuilder();
+                try (BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getInputStream()))) {
+                    String line;
+                    while ((line = reader.readLine()) != null) body.append(line);
+                }
+                int latest = new JSONObject(body.toString()).optInt("versionCode", 0);
+                if (latest > BuildConfig.VERSION_CODE) {
+                    final String apkUrl = base + "/download/android";
+                    runOnUiThread(() -> offerUpdate(apkUrl));
+                }
+            } catch (Exception ignored) {
+                // Offline or no release yet: nothing to do.
+            }
+        }).start();
+    }
+
+    private void offerUpdate(String apkUrl) {
+        if (isFinishing()) return;
+        new AlertDialog.Builder(this)
+                .setTitle("Update available")
+                .setMessage("A newer version of Chess is ready. It downloads in the background, then Android asks you to confirm the install.")
+                .setPositiveButton("Update", (dialog, which) -> downloadUpdate(apkUrl))
+                .setNegativeButton("Later", null)
+                .show();
+    }
+
+    private void downloadUpdate(String apkUrl) {
+        DownloadManager manager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+        DownloadManager.Request request = new DownloadManager.Request(Uri.parse(apkUrl))
+                .setTitle("Chess update")
+                .setMimeType("application/vnd.android.package-archive")
+                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                .setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, "ChessLarp-update.apk");
+        final long id = manager.enqueue(request);
+        BroadcastReceiver done = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                if (intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1) != id) return;
+                unregisterReceiver(this);
+                Uri file = manager.getUriForDownloadedFile(id);
+                if (file == null) return;
+                Intent install = new Intent(Intent.ACTION_VIEW)
+                        .setDataAndType(file, "application/vnd.android.package-archive")
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(install);
+            }
+        };
+        IntentFilter filter = new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(done, filter, Context.RECEIVER_EXPORTED);
+        else registerReceiver(done, filter);
     }
 
     @Override

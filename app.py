@@ -1206,6 +1206,30 @@ def download_android():
     return redirect(os.environ.get("CHESS_ANDROID_APK_URL", ANDROID_RELEASE_URL), code=302)
 
 
+_app_version_cache: dict[str, Any] = {"at": 0.0, "code": 0}
+
+
+@bp.get("/api/app/version")
+def app_version():
+    """Latest Android build number, read from the android-latest GitHub release notes."""
+    now = time.time()
+    if now - _app_version_cache["at"] > 600:
+        _app_version_cache["at"] = now
+        try:
+            request_obj = urllib.request.Request(
+                "https://api.github.com/repos/zand7077/zand-chess-website/releases/tags/android-latest",
+                headers={"Accept": "application/vnd.github+json", "User-Agent": "chesslarp"},
+            )
+            with urllib.request.urlopen(request_obj, timeout=6) as response:
+                body = json.loads(response.read().decode("utf-8")).get("body") or ""
+            match = re.search(r"versionCode=(\d+)", body)
+            if match:
+                _app_version_cache["code"] = int(match.group(1))
+        except Exception:  # offline or rate limited: keep the last known value
+            pass
+    return jsonify(versionCode=_app_version_cache["code"])
+
+
 @bp.get("/play")
 def chess_page():
     return send_from_directory(ROOT / "public", "index.html")
