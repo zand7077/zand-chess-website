@@ -1223,3 +1223,19 @@ input, textarea, select,
 
 #daily-mode-badge { font-size: 12px; white-space: normal; text-align: right; }
 #daily-mode-badge.done { color: #3f7d2e; }
+
+/* Settings, forgot-password and reset dialogs */
+.settings-card h3 { margin: 18px 0 8px; font-size: 14px; }
+.settings-form { display: grid; gap: 10px; }
+.settings-form label { display: grid; gap: 4px; font-size: 13px; font-weight: 700; }
+.settings-form input { min-height: 42px; padding: 0 12px; border: 1px solid var(--edge); border-radius: 8px; font: inherit; }
+.settings-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.setting-line { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 14px; }
+.settings-message { min-height: 20px; margin: 12px 0 0; font-size: 13px; font-weight: 700; }
+.settings-message.bad { color: #b3392f; }
+.settings-message.good { color: #3f7d2e; }
+#forgot-open { display: block; margin-top: 6px; }
+#settings-modal, #forgot-modal, #reset-modal { z-index: 950; }
+.invite-time-card label.setting-line { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 10px; text-align: left; }
+.setting-line input { flex: none; width: 18px; height: 18px; min-height: 0; margin: 0; }
+.setting-line span { flex: 1; text-align: left; font-weight: 600; }

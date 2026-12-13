@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import hashlib
 import hmac
+import smtplib
+from email.message import EmailMessage
 import json
 import os
 import re
@@ -657,6 +660,8 @@ def initialize_database(backend: str, config: dict[str, Any]) -> None:
                 ("daily_puzzle_streak", "INTEGER NOT NULL DEFAULT 0"),
                 ("daily_puzzle_date", "TEXT"),
                 ("app_installed", "INTEGER NOT NULL DEFAULT 0"),
+                ("email", "TEXT"),
+                ("email_verified", "INTEGER NOT NULL DEFAULT 0"),
             ):
                 if name not in user_columns:
                     connection.execute(f"ALTER TABLE users ADD COLUMN {name} {definition}")
@@ -874,6 +879,8 @@ def initialize_database(backend: str, config: dict[str, Any]) -> None:
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS daily_puzzle_streak INTEGER NOT NULL DEFAULT 0",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS daily_puzzle_date VARCHAR(10)",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS app_installed INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS email VARCHAR(254)",
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified INTEGER NOT NULL DEFAULT 0",
             "ALTER TABLE games ADD COLUMN IF NOT EXISTS rating_changes_json TEXT",
             "ALTER TABLE games ADD COLUMN IF NOT EXISTS creator_side VARCHAR(1) NOT NULL DEFAULT 'w'",
             "ALTER TABLE games ADD COLUMN IF NOT EXISTS bot_elo INTEGER",
@@ -1086,6 +1093,8 @@ def initialize_database(backend: str, config: dict[str, Any]) -> None:
             "daily_puzzle_streak": "INTEGER NOT NULL DEFAULT 0",
             "daily_puzzle_date": "VARCHAR(10)",
             "app_installed": "INTEGER NOT NULL DEFAULT 0",
+            "email": "VARCHAR(254)",
+            "email_verified": "INTEGER NOT NULL DEFAULT 0",
             "bullet_rating": "INTEGER NOT NULL DEFAULT 800",
             "blitz_rating": "INTEGER NOT NULL DEFAULT 800",
             "rapid_rating": "INTEGER NOT NULL DEFAULT 800",
@@ -2025,6 +2034,281 @@ def login():
         return error("Username or password is incorrect.", 401)
     start_session(user["id"], body.get("remember") is True)
     return jsonify(user=user_json(user))
+
+
+# ---------- Email: account email, verification and password reset ----------
+
+EMAIL_PATTERN = re.compile(r"^[^@\s]{1,64}@[^@\s]+\.[^@\s]{2,}$")
+TOKEN_LIFETIMES = {"verify": 24 * 3600, "reset": 3600}
+_token_table_ready = False
+_forgot_attempts: dict[str, list[float]] = {}
+
+
+def email_configured() -> bool:
+    return bool(os.environ.get("SMTP_HOST") and os.environ.get("SMTP_FROM"))
+
+
+def send_email(to: str, subject: str, body: str) -> None:
+    """Send through the SMTP server named in the environment (SMTP_HOST, SMTP_PORT,
+    SMTP_USER, SMTP_PASSWORD, SMTP_FROM; SMTP_SSL=1 for implicit TLS on port 465)."""
+    message = EmailMessage()
+    message["From"] = os.environ["SMTP_FROM"]
+    message["To"] = to
+    message["Subject"] = subject
+    message.set_content(body)
+    host = os.environ["SMTP_HOST"]
+    port = int(os.environ.get("SMTP_PORT", "587"))
+    user = os.environ.get("SMTP_USER")
+    password = os.environ.get("SMTP_PASSWORD", "")
+    if os.environ.get("SMTP_SSL") == "1":
+        client: smtplib.SMTP = smtplib.SMTP_SSL(host, port, timeout=15)
+    else:
+        client = smtplib.SMTP(host, port, timeout=15)
+        client.starttls()
+    with client:
+        if user:
+            client.login(user, password)
+        client.send_message(message)
+
+
+def send_email_in_background(to: str, subject: str, body: str) -> None:
+    def work() -> None:
+        try:
+            send_email(to, subject, body)
+        except Exception as exc:  # never break a request over a mail failure
+            print(f"Could not send email to {to}: {exc}", flush=True)
+
+    threading.Thread(target=work, daemon=True).start()
+
+
+def site_url() -> str:
+    configured = os.environ.get("SITE_URL")
+    return (configured or request.host_url).rstrip("/")
+
+
+def ensure_token_table() -> None:
+    global _token_table_ready
+    if _token_table_ready:
+        return
+    connection = database()
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS account_tokens (
+            token_hash VARCHAR(64) PRIMARY KEY,
+            user_id INTEGER NOT NULL,
+            kind VARCHAR(16) NOT NULL,
+            email VARCHAR(254),
+            expires_at INTEGER NOT NULL
+        )
+        """
+    )
+    connection.commit()
+    _token_table_ready = True
+
+
+def make_token(user_id: int, kind: str, email: str | None = None) -> str:
+    ensure_token_table()
+    token = secrets.token_urlsafe(32)
+    connection = database()
+    connection.execute("DELETE FROM account_tokens WHERE user_id = ? AND kind = ?", (user_id, kind))
+    connection.execute(
+        "INSERT INTO account_tokens(token_hash, user_id, kind, email, expires_at) VALUES (?, ?, ?, ?, ?)",
+        (hashlib.sha256(token.encode()).hexdigest(), user_id, kind, email, int(time.time()) + TOKEN_LIFETIMES[kind]),
+    )
+    connection.commit()
+    return token
+
+
+def take_token(token: str, kind: str) -> Any:
+    """Look a token up and consume it. Returns the row or None when invalid or expired."""
+    ensure_token_table()
+    digest = hashlib.sha256(token.encode()).hexdigest()
+    connection = database()
+    row = connection.execute(
+        "SELECT user_id, email, expires_at FROM account_tokens WHERE token_hash = ? AND kind = ?",
+        (digest, kind),
+    ).fetchone()
+    if row is None:
+        return None
+    connection.execute("DELETE FROM account_tokens WHERE token_hash = ?", (digest,))
+    connection.commit()
+    return row if row["expires_at"] >= time.time() else None
+
+
+def send_verification(user_id: int, username: str, email: str) -> None:
+    token = make_token(user_id, "verify", email)
+    link = f"{site_url()}/verify-email?token={token}"
+    send_email_in_background(
+        email,
+        "Confirm your email for Chess",
+        f"Hi {username},\n\nConfirm this email address for your account by opening:\n{link}\n\n"
+        "The link works for 24 hours. If you did not ask for this, ignore this email.",
+    )
+
+
+@bp.get("/api/account")
+def account_info():
+    user = current_user()
+    if user is None:
+        return error("Sign in first.", 401)
+    row = database().execute("SELECT email, email_verified FROM users WHERE id = ?", (user["id"],)).fetchone()
+    return jsonify(
+        username=user["username"],
+        email=row["email"],
+        emailVerified=bool(row["email_verified"]),
+        emailConfigured=email_configured(),
+    )
+
+
+def password_ok(user_id: int, password: Any) -> bool:
+    if not isinstance(password, str):
+        return False
+    row = database().execute("SELECT password_hash FROM users WHERE id = ?", (user_id,)).fetchone()
+    return bool(row and check_password_hash(row["password_hash"], password))
+
+
+@bp.post("/api/account/email")
+def set_account_email():
+    user = current_user()
+    if user is None:
+        return error("Sign in first.", 401)
+    body = json_body()
+    email = body.get("email")
+    if not isinstance(email, str) or len(email.strip()) > 254 or not EMAIL_PATTERN.fullmatch(email.strip()):
+        return error("Enter a valid email address.")
+    email = email.strip().lower()
+    if not password_ok(user["id"], body.get("password")):
+        return error("Your password is incorrect.", 403)
+    connection = database()
+    taken = connection.execute(
+        "SELECT id FROM users WHERE LOWER(email) = ? AND email_verified = 1 AND id != ?",
+        (email, user["id"]),
+    ).fetchone()
+    if taken is not None:
+        return error("That email is already used by another account.", 409)
+    connection.execute("UPDATE users SET email = ?, email_verified = 0 WHERE id = ?", (email, user["id"]))
+    connection.commit()
+    if not email_configured():
+        return jsonify(ok=True, emailSent=False,
+                       message="Email saved, but this server cannot send email yet, so it can't be confirmed.")
+    send_verification(user["id"], user["username"], email)
+    return jsonify(ok=True, emailSent=True, message=f"We sent a confirmation link to {email}.")
+
+
+@bp.post("/api/account/email/resend")
+def resend_verification():
+    user = current_user()
+    if user is None:
+        return error("Sign in first.", 401)
+    row = database().execute("SELECT email, email_verified FROM users WHERE id = ?", (user["id"],)).fetchone()
+    if not row["email"] or row["email_verified"]:
+        return error("There is no email waiting to be confirmed.")
+    if not email_configured():
+        return error("This server cannot send email yet.", 503)
+    send_verification(user["id"], user["username"], row["email"])
+    return jsonify(ok=True, message=f"We sent a confirmation link to {row['email']}.")
+
+
+@bp.post("/api/account/email/remove")
+def remove_account_email():
+    user = current_user()
+    if user is None:
+        return error("Sign in first.", 401)
+    if not password_ok(user["id"], json_body().get("password")):
+        return error("Your password is incorrect.", 403)
+    connection = database()
+    connection.execute("UPDATE users SET email = NULL, email_verified = 0 WHERE id = ?", (user["id"],))
+    connection.commit()
+    return jsonify(ok=True, message="Email removed.")
+
+
+@bp.get("/verify-email")
+def verify_email():
+    token = request.args.get("token", "")
+    row = take_token(token, "verify") if token else None
+    if row is None:
+        return redirect("/?email=invalid")
+    connection = database()
+    connection.execute(
+        "UPDATE users SET email_verified = 1 WHERE id = ? AND LOWER(email) = ?",
+        (row["user_id"], (row["email"] or "").lower()),
+    )
+    connection.commit()
+    return redirect("/?email=verified")
+
+
+@bp.post("/api/account/password")
+def change_password():
+    user = current_user()
+    if user is None:
+        return error("Sign in first.", 401)
+    body = json_body()
+    new_password = body.get("newPassword")
+    if not password_ok(user["id"], body.get("password")):
+        return error("Your current password is incorrect.", 403)
+    if not isinstance(new_password, str) or not 10 <= len(new_password) <= 128:
+        return error("Passwords must be between 10 and 128 characters.")
+    connection = database()
+    connection.execute("UPDATE users SET password_hash = ? WHERE id = ?", (generate_password_hash(new_password), user["id"]))
+    connection.commit()
+    return jsonify(ok=True, message="Password changed.")
+
+
+@bp.post("/api/password/forgot")
+def forgot_password():
+    """Always answers the same way so nobody can probe which usernames or emails exist."""
+    body = json_body()
+    identifier = body.get("identifier")
+    generic = jsonify(ok=True, message="If that account has a confirmed email, a reset link is on its way.")
+    if not isinstance(identifier, str) or not identifier.strip():
+        return error("Enter your username or email.")
+    if not email_configured():
+        return error("This server cannot send email yet, so passwords can't be reset by email.", 503)
+    now = time.time()
+    key = request.remote_addr or "unknown"
+    recent = [t for t in _forgot_attempts.get(key, []) if now - t < 600]
+    if len(recent) >= 5:
+        return error("Too many reset requests. Try again in a few minutes.", 429)
+    _forgot_attempts[key] = recent + [now]
+    identifier = identifier.strip()[:254]
+    row = database().execute(
+        """
+        SELECT id, username, email FROM users
+        WHERE (username = ? COLLATE NOCASE OR LOWER(email) = ?) AND email IS NOT NULL AND email_verified = 1
+        LIMIT 1
+        """,
+        (identifier, identifier.lower()),
+    ).fetchone()
+    if row is not None:
+        token = make_token(row["id"], "reset")
+        send_email_in_background(
+            row["email"],
+            "Reset your Chess password",
+            f"Hi {row['username']},\n\nReset your password by opening:\n{site_url()}/reset-password?token={token}\n\n"
+            "The link works for one hour. If you did not ask for this, ignore this email.",
+        )
+    return generic
+
+
+@bp.get("/reset-password")
+def reset_password_page():
+    return send_from_directory(ROOT / "public", "lobby.html")
+
+
+@bp.post("/api/password/reset")
+def reset_password():
+    body = json_body()
+    token = body.get("token")
+    password = body.get("password")
+    if not isinstance(password, str) or not 10 <= len(password) <= 128:
+        return error("Passwords must be between 10 and 128 characters.")
+    row = take_token(token, "reset") if isinstance(token, str) and token else None
+    if row is None:
+        return error("This reset link is invalid or has expired. Ask for a new one.", 400)
+    connection = database()
+    connection.execute("UPDATE users SET password_hash = ? WHERE id = ?", (generate_password_hash(password), row["user_id"]))
+    connection.commit()
+    return jsonify(ok=True, message="Password updated. You can sign in now.")
 
 
 @bp.post("/api/logout")

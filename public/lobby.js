@@ -2015,3 +2015,119 @@ window.addEventListener("pagehide", () => {
 if (window.location.hash === "#puzzles") {
   window.setTimeout(() => document.querySelector("#puzzles-toggle")?.click(), 400);
 }
+
+/* ---------- Settings, email and password reset ---------- */
+const settingsModal = document.querySelector("#settings-modal");
+function say(id, text, good = false) {
+  const el = document.querySelector(id);
+  el.textContent = text || "";
+  el.classList.toggle("good", Boolean(text) && good);
+  el.classList.toggle("bad", Boolean(text) && !good);
+}
+function readBoardPrefs() {
+  try { return JSON.parse(localStorage.getItem("chessBoardSettings") || "{}"); } catch (_error) { return {}; }
+}
+function savePref(key, value) {
+  const current = readBoardPrefs();
+  try { localStorage.setItem("chessBoardSettings", JSON.stringify({ ...current, [key]: value })); } catch (_error) { /* ignore */ }
+}
+async function refreshAccountSettings() {
+  const signedIn = Boolean(signedInUser);
+  document.querySelector("#settings-account").classList.toggle("hidden", !signedIn);
+  document.querySelector("#settings-signin-note").classList.toggle("hidden", signedIn);
+  if (!signedIn) return;
+  try {
+    const info = await api("/api/account");
+    const status = document.querySelector("#email-status");
+    if (!info.email) status.textContent = "No email on this account yet. Add one so you can reset your password.";
+    else if (info.emailVerified) status.textContent = `${info.email} is confirmed. Password reset emails go here.`;
+    else status.textContent = `${info.email} is waiting to be confirmed.${info.emailConfigured ? "" : " This server cannot send email yet."}`;
+    document.querySelector("#email-input").value = info.email || "";
+    document.querySelector("#email-resend").classList.toggle("hidden", !(info.email && !info.emailVerified && info.emailConfigured));
+    document.querySelector("#email-remove").classList.toggle("hidden", !info.email);
+  } catch (error) { say("#settings-message", error.message); }
+}
+document.querySelector("#settings-toggle").addEventListener("click", () => {
+  document.querySelector(".feature-menu")?.removeAttribute("open");
+  const prefs = readBoardPrefs();
+  document.querySelector("#pref-sound").checked = prefs.sound !== false;
+  document.querySelector("#pref-voice").checked = prefs.voice !== false;
+  say("#settings-message", "");
+  settingsModal.classList.remove("hidden");
+  void refreshAccountSettings();
+});
+document.querySelector("#close-settings").addEventListener("click", () => settingsModal.classList.add("hidden"));
+settingsModal.addEventListener("click", (event) => { if (event.target === settingsModal) settingsModal.classList.add("hidden"); });
+document.querySelector("#pref-sound").addEventListener("change", (event) => savePref("sound", event.target.checked));
+document.querySelector("#pref-voice").addEventListener("change", (event) => savePref("voice", event.target.checked));
+
+document.querySelector("#email-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  try {
+    const result = await api("/api/account/email", { method: "POST", body: JSON.stringify({
+      email: document.querySelector("#email-input").value, password: document.querySelector("#email-password").value }) });
+    document.querySelector("#email-password").value = "";
+    say("#settings-message", result.message, true);
+    void refreshAccountSettings();
+  } catch (error) { say("#settings-message", error.message); }
+});
+document.querySelector("#email-resend").addEventListener("click", async () => {
+  try { say("#settings-message", (await api("/api/account/email/resend", { method: "POST", body: "{}" })).message, true); }
+  catch (error) { say("#settings-message", error.message); }
+});
+document.querySelector("#email-remove").addEventListener("click", async () => {
+  const password = document.querySelector("#email-password").value;
+  if (!password) { say("#settings-message", "Type your password above to remove the email."); return; }
+  try {
+    say("#settings-message", (await api("/api/account/email/remove", { method: "POST", body: JSON.stringify({ password }) })).message, true);
+    document.querySelector("#email-password").value = "";
+    void refreshAccountSettings();
+  } catch (error) { say("#settings-message", error.message); }
+});
+document.querySelector("#password-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  try {
+    const result = await api("/api/account/password", { method: "POST", body: JSON.stringify({
+      password: document.querySelector("#pw-current").value, newPassword: document.querySelector("#pw-new").value }) });
+    document.querySelector("#pw-current").value = "";
+    document.querySelector("#pw-new").value = "";
+    say("#settings-message", result.message, true);
+  } catch (error) { say("#settings-message", error.message); }
+});
+
+const forgotModal = document.querySelector("#forgot-modal");
+document.querySelector("#forgot-open").addEventListener("click", () => {
+  say("#forgot-message", "");
+  document.querySelector("#forgot-input").value = document.querySelector("#username-input").value;
+  forgotModal.classList.remove("hidden");
+});
+document.querySelector("#close-forgot").addEventListener("click", () => forgotModal.classList.add("hidden"));
+document.querySelector("#forgot-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  try {
+    const result = await api("/api/password/forgot", { method: "POST", body: JSON.stringify({ identifier: document.querySelector("#forgot-input").value }) });
+    say("#forgot-message", result.message, true);
+  } catch (error) { say("#forgot-message", error.message); }
+});
+
+// Landing from an email link: reset form, or a confirmation result.
+(() => {
+  const params = new URLSearchParams(window.location.search);
+  const token = params.get("token");
+  if (window.location.pathname === "/reset-password" && token) {
+    const modal = document.querySelector("#reset-modal");
+    modal.classList.remove("hidden");
+    document.querySelector("#reset-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      try {
+        const result = await api("/api/password/reset", { method: "POST", body: JSON.stringify({ token, password: document.querySelector("#reset-input").value }) });
+        say("#reset-message", result.message, true);
+        window.setTimeout(() => { window.location.href = "/"; }, 1800);
+      } catch (error) { say("#reset-message", error.message); }
+    });
+  } else if (params.get("email") === "verified") {
+    tell("Email confirmed. You can now reset your password by email.");
+  } else if (params.get("email") === "invalid") {
+    tell("That confirmation link is invalid or has expired. Send a new one from Settings.");
+  }
+})();

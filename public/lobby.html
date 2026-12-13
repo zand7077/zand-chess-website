@@ -9,13 +9,13 @@
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <link rel="manifest" href="/manifest.webmanifest">
   <title>Chess | Play with friends</title>
-  <link rel="stylesheet" href="/lobby.css?v=fix-4">
+  <link rel="stylesheet" href="/lobby.css?v=fix-6">
   <link rel="stylesheet" href="/miniboard.css?v=1">
   <script src="/vendor/chess.js?v=0.12.1" defer></script>
   <script src="/sfx.js?v=1" defer></script>
   <script src="/miniboard.js?v=3" defer></script>
   <script src="/bots.js?v=2" defer></script>
-  <script src="/lobby.js?v=fix-4" defer></script>
+  <script src="/lobby.js?v=fix-5" defer></script>
 </head>
 <body>
   <main class="lobby-shell">
@@ -45,6 +45,9 @@
             <button id="shop-toggle" type="button" aria-controls="shop-panel">
               <span class="feature-menu-icon">◆</span><span><b>Shop</b><small>Boards & piece sets</small></span>
             </button>
+            <button id="settings-toggle" type="button">
+              <span class="feature-menu-icon">⚙</span><span><b>Settings</b><small>Email, password & sound</small></span>
+            </button>
             <button id="logout-button" class="menu-signout hidden" type="button">
               <span class="feature-menu-icon">⎋</span><span><b>Sign out</b><small>Log out of this device</small></span>
             </button>
@@ -72,6 +75,7 @@
           <button id="account-submit" class="button primary" type="submit">Sign in</button>
         </form>
         <button id="account-switch" class="text-button" type="button">Create an account</button>
+        <button id="forgot-open" class="text-button" type="button">Forgot your password?</button>
       </div>
     </section>
 
@@ -407,6 +411,57 @@
       <h3>Recent matches</h3>
       <div id="profile-games" class="profile-games"></div>
     </section>
+  </div>
+  <div id="settings-modal" class="invite-time-modal hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <section class="invite-time-card settings-card">
+      <button id="close-settings" class="profile-close" type="button" aria-label="Close settings">×</button>
+      <span class="eyebrow">SETTINGS</span>
+      <h2 id="settings-title">Your settings</h2>
+      <div id="settings-account">
+        <h3>Email</h3>
+        <p id="email-status" class="muted"></p>
+        <form id="email-form" class="settings-form">
+          <label>Email address<input id="email-input" type="email" autocomplete="email" maxlength="254" required></label>
+          <label>Current password<input id="email-password" type="password" autocomplete="current-password" required></label>
+          <div class="settings-actions">
+            <button class="button primary" type="submit">Save email</button>
+            <button id="email-resend" class="button hidden" type="button">Resend confirmation</button>
+            <button id="email-remove" class="button hidden" type="button">Remove email</button>
+          </div>
+        </form>
+        <h3>Change password</h3>
+        <form id="password-form" class="settings-form">
+          <label>Current password<input id="pw-current" type="password" autocomplete="current-password" required></label>
+          <label>New password<input id="pw-new" type="password" autocomplete="new-password" minlength="10" maxlength="128" required></label>
+          <div class="settings-actions"><button class="button primary" type="submit">Change password</button></div>
+        </form>
+      </div>
+      <p id="settings-signin-note" class="muted hidden">Sign in to manage your email and password.</p>
+      <h3>On this device</h3>
+      <label class="setting-line"><input id="pref-sound" type="checkbox"><span>Move and click sounds</span></label>
+      <label class="setting-line"><input id="pref-voice" type="checkbox"><span>Coach voices</span></label>
+      <p id="settings-message" class="settings-message" role="status"></p>
+    </section>
+  </div>
+  <div id="forgot-modal" class="invite-time-modal hidden" role="dialog" aria-modal="true" aria-labelledby="forgot-title">
+    <form id="forgot-form" class="invite-time-card settings-card">
+      <button id="close-forgot" class="profile-close" type="button" aria-label="Close">×</button>
+      <span class="eyebrow">PASSWORD RESET</span>
+      <h2 id="forgot-title">Forgot your password?</h2>
+      <p class="muted">Enter your username or the email on your account. We email a reset link if the email has been confirmed.</p>
+      <div class="settings-form"><label>Username or email<input id="forgot-input" autocomplete="username" maxlength="254" required></label></div>
+      <div class="settings-actions"><button class="button primary" type="submit">Send reset link</button></div>
+      <p id="forgot-message" class="settings-message" role="status"></p>
+    </form>
+  </div>
+  <div id="reset-modal" class="invite-time-modal hidden" role="dialog" aria-modal="true" aria-labelledby="reset-title">
+    <form id="reset-form" class="invite-time-card settings-card">
+      <span class="eyebrow">PASSWORD RESET</span>
+      <h2 id="reset-title">Choose a new password</h2>
+      <div class="settings-form"><label>New password<input id="reset-input" type="password" autocomplete="new-password" minlength="10" maxlength="128" required></label></div>
+      <div class="settings-actions"><button class="button primary" type="submit">Set password</button></div>
+      <p id="reset-message" class="settings-message" role="status"></p>
+    </form>
   </div>
   <div id="invite-time-modal" class="invite-time-modal hidden" role="dialog" aria-modal="true" aria-labelledby="invite-time-title">
     <form id="invite-time-form" class="invite-time-card">
