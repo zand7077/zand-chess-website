@@ -561,7 +561,13 @@ function renderPuzzleProfile() {
   if (!puzzleProfile) return;
   document.querySelector("#puzzle-profile-rating").textContent = puzzleProfile.rating;
   document.querySelector("#puzzle-profile-solved").textContent = puzzleProfile.solved;
-  document.querySelector("#puzzle-profile-streak").textContent = puzzleProfile.streak;
+  const streak = puzzleProfile.dailyStreak ?? 0;
+  document.querySelector("#puzzle-profile-streak").textContent = streak;
+  const badge = document.querySelector("#daily-mode-badge");
+  if (badge) {
+    badge.textContent = puzzleProfile.dailyDone ? `Done · 🔥 ${streak}` : streak ? `🔥 ${streak} day${streak === 1 ? "" : "s"} · solve to keep it` : "Start a streak";
+    badge.classList.toggle("done", Boolean(puzzleProfile.dailyDone));
+  }
 }
 
 async function loadPuzzles() {
@@ -1968,8 +1974,32 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
+/* The download card is only for Android phones that are not already using the app. */
+const onAndroidBrowser = /Android/i.test(navigator.userAgent) && !/ChessLarpApp/.test(navigator.userAgent);
+function hideAppDownload() {
+  const card = document.querySelector("#app-download");
+  if (card) card.hidden = true;
+}
+function appCardAllowed() {
+  try { if (localStorage.getItem("chessLarpAppInstalled") === "1") return false; } catch (_error) { /* ignore */ }
+  return onAndroidBrowser;
+}
+hideAppDownload();
+document.querySelector("#app-download-link")?.addEventListener("click", () => {
+  // Assume it gets installed once they download it; the app itself confirms it on first sign-in.
+  try { localStorage.setItem("chessLarpAppInstalled", "1"); } catch (_error) { /* ignore */ }
+  window.setTimeout(hideAppDownload, 1500);
+});
+
 api("/api/session")
-  .then(({ user }) => setAccountView(user))
+  .then(({ user }) => {
+    if (/ChessLarpApp/.test(navigator.userAgent)) {
+      try { localStorage.setItem("chessLarpAppInstalled", "1"); } catch (_error) { /* ignore */ }
+      if (user) void api("/api/app/installed", { method: "POST", body: "{}" }).catch(() => {});
+    }
+    if (appCardAllowed() && !(user && user.appInstalled)) document.querySelector("#app-download").hidden = false;
+    return setAccountView(user);
+  })
   .catch((error) => tell(error.message));
 void loadLiveMatches();
 window.setInterval(loadLiveMatches, 5000);
@@ -1980,3 +2010,8 @@ window.addEventListener("pagehide", () => {
     navigator.sendBeacon("/api/matchmaking/cancel", new Blob(["{}"], { type: "application/json" }));
   }
 });
+
+// Notification taps from the Android app land on /#puzzles.
+if (window.location.hash === "#puzzles") {
+  window.setTimeout(() => document.querySelector("#puzzles-toggle")?.click(), 400);
+}

@@ -247,6 +247,10 @@ SHOP_SKINS = {
         {"id": "rosewood", "name": "Rosewood", "price": 100},
         {"id": "monochrome", "name": "Monochrome", "price": 100},
         {"id": "nebula", "name": "Celestial Atlas", "price": 500},
+        {"id": "obsidian", "name": "Obsidian Court", "price": 500},
+        {"id": "inferno", "name": "Inferno", "price": 500},
+        {"id": "frost", "name": "Frostbound", "price": 500},
+        {"id": "dynasty", "name": "Jade Dynasty", "price": 500},
     ),
     "piece": (
         {"id": "neo", "name": "Neo", "price": 0},
@@ -650,6 +654,9 @@ def initialize_database(backend: str, config: dict[str, Any]) -> None:
                 ("puzzle_solved", "INTEGER NOT NULL DEFAULT 0"),
                 ("puzzle_streak", "INTEGER NOT NULL DEFAULT 0"),
                 ("puzzle_streak_date", "TEXT"),
+                ("daily_puzzle_streak", "INTEGER NOT NULL DEFAULT 0"),
+                ("daily_puzzle_date", "TEXT"),
+                ("app_installed", "INTEGER NOT NULL DEFAULT 0"),
             ):
                 if name not in user_columns:
                     connection.execute(f"ALTER TABLE users ADD COLUMN {name} {definition}")
@@ -864,6 +871,9 @@ def initialize_database(backend: str, config: dict[str, Any]) -> None:
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS puzzle_solved INTEGER NOT NULL DEFAULT 0",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS puzzle_streak INTEGER NOT NULL DEFAULT 0",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS puzzle_streak_date VARCHAR(10)",
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS daily_puzzle_streak INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS daily_puzzle_date VARCHAR(10)",
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS app_installed INTEGER NOT NULL DEFAULT 0",
             "ALTER TABLE games ADD COLUMN IF NOT EXISTS rating_changes_json TEXT",
             "ALTER TABLE games ADD COLUMN IF NOT EXISTS creator_side VARCHAR(1) NOT NULL DEFAULT 'w'",
             "ALTER TABLE games ADD COLUMN IF NOT EXISTS bot_elo INTEGER",
@@ -1073,6 +1083,9 @@ def initialize_database(backend: str, config: dict[str, Any]) -> None:
             "puzzle_solved": "INTEGER NOT NULL DEFAULT 0",
             "puzzle_streak": "INTEGER NOT NULL DEFAULT 0",
             "puzzle_streak_date": "VARCHAR(10)",
+            "daily_puzzle_streak": "INTEGER NOT NULL DEFAULT 0",
+            "daily_puzzle_date": "VARCHAR(10)",
+            "app_installed": "INTEGER NOT NULL DEFAULT 0",
             "bullet_rating": "INTEGER NOT NULL DEFAULT 800",
             "blitz_rating": "INTEGER NOT NULL DEFAULT 800",
             "rapid_rating": "INTEGER NOT NULL DEFAULT 800",
@@ -1203,16 +1216,28 @@ def health():
     return jsonify(status="ok")
 
 
+def todays_daily_puzzle(today_key: str) -> dict[str, Any]:
+    daily = PUZZLES[sum(ord(character) for character in today_key) % len(PUZZLES)]
+    live_daily = fetch_live_daily_puzzle()
+    return live_daily or daily
+
+
+def daily_streak_state(row: Any, today_key: str, yesterday_key: str) -> dict[str, Any]:
+    """Current daily-puzzle streak: it lapses if yesterday's puzzle was missed."""
+    date = row["daily_puzzle_date"] if row else None
+    streak = row["daily_puzzle_streak"] if row else 0
+    if date not in (today_key, yesterday_key):
+        streak = 0
+    return {"dailyStreak": streak, "dailyDone": date == today_key}
+
+
 @bp.get("/api/puzzles")
 def puzzle_list():
     user = current_user()
     today = datetime.now(timezone.utc).date()
     today_key = today.isoformat()
-    daily_index = sum(ord(character) for character in today_key) % len(PUZZLES)
-    daily = PUZZLES[daily_index]
-    live_daily = fetch_live_daily_puzzle()
-    if live_daily:
-        daily = live_daily
+    yesterday_key = today.fromordinal(today.toordinal() - 1).isoformat()
+    daily = todays_daily_puzzle(today_key)
     library = load_lichess_puzzle_library(500)
     if library:
         featured = (library + list(PUZZLES))[:500]
@@ -1222,7 +1247,8 @@ def puzzle_list():
     if user is not None:
         row = database().execute(
             """
-            SELECT puzzle_rating, puzzle_solved, puzzle_streak, puzzle_streak_date
+            SELECT puzzle_rating, puzzle_solved, puzzle_streak, puzzle_streak_date,
+                   daily_puzzle_streak, daily_puzzle_date
             FROM users WHERE id = ?
             """,
             (user["id"],),
@@ -1232,6 +1258,7 @@ def puzzle_list():
             "solved": row["puzzle_solved"] if row else 0,
             "streak": row["puzzle_streak"] if row else 0,
             "streakDate": row["puzzle_streak_date"] if row else None,
+            **daily_streak_state(row, today_key, yesterday_key),
         }
     return jsonify(puzzles=[
         {
@@ -1264,6 +1291,8 @@ def puzzle_list():
         "solved": 0,
         "streak": 0,
         "streakDate": None,
+        "dailyStreak": 0,
+        "dailyDone": False,
     })
 
 
@@ -1335,8 +1364,8 @@ def solve_puzzle(puzzle_id: str):
         if user is not None and not practice:
             connection = database()
             row = connection.execute(
-                "SELECT puzzle_rating, puzzle_solved, puzzle_streak, puzzle_streak_date "
-                "FROM users WHERE id = ?",
+                "SELECT puzzle_rating, puzzle_solved, puzzle_streak, puzzle_streak_date, "
+                "daily_puzzle_streak, daily_puzzle_date FROM users WHERE id = ?",
                 (user["id"],),
             ).fetchone()
             today = datetime.now(timezone.utc).date()
@@ -1351,13 +1380,19 @@ def solve_puzzle(puzzle_id: str):
                 if old_streak_date in (today_key, yesterday_key)
                 else 1
             )
+            daily_date = row["daily_puzzle_date"]
+            daily_streak = row["daily_puzzle_streak"] if daily_date in (today_key, yesterday_key) else 0
+            if puzzle["id"] == todays_daily_puzzle(today_key)["id"] and daily_date != today_key:
+                daily_streak += 1
+                daily_date = today_key
             connection.execute(
                 """
                 UPDATE users SET puzzle_rating = ?, puzzle_solved = puzzle_solved + 1,
-                    puzzle_streak = ?, puzzle_streak_date = ?
+                    puzzle_streak = ?, puzzle_streak_date = ?,
+                    daily_puzzle_streak = ?, daily_puzzle_date = ?
                 WHERE id = ?
                 """,
-                (new_rating, new_streak, today_key, user["id"]),
+                (new_rating, new_streak, today_key, daily_streak, daily_date, user["id"]),
             )
             connection.commit()
             profile = {
@@ -1365,6 +1400,8 @@ def solve_puzzle(puzzle_id: str):
                 "solved": row["puzzle_solved"] + 1,
                 "streak": new_streak,
                 "streakDate": today_key,
+                "dailyStreak": daily_streak,
+                "dailyDone": daily_date == today_key,
             }
         return jsonify(
             correct=True,
@@ -1379,8 +1416,8 @@ def solve_puzzle(puzzle_id: str):
     if user is not None and not practice:
         connection = database()
         row = connection.execute(
-            "SELECT puzzle_rating, puzzle_solved, puzzle_streak, puzzle_streak_date "
-            "FROM users WHERE id = ?",
+            "SELECT puzzle_rating, puzzle_solved, puzzle_streak, puzzle_streak_date, "
+            "daily_puzzle_streak, daily_puzzle_date FROM users WHERE id = ?",
             (user["id"],),
         ).fetchone()
         expected = 1 / (1 + 10 ** ((puzzle["rating"] - row["puzzle_rating"]) / 400))
@@ -1395,6 +1432,11 @@ def solve_puzzle(puzzle_id: str):
             "solved": row["puzzle_solved"],
             "streak": 0,
             "streakDate": row["puzzle_streak_date"],
+            **daily_streak_state(
+                row,
+                datetime.now(timezone.utc).date().isoformat(),
+                datetime.now(timezone.utc).date().fromordinal(datetime.now(timezone.utc).date().toordinal() - 1).isoformat(),
+            ),
         }
     return jsonify(correct=False, profile=profile)
 
@@ -1438,7 +1480,79 @@ def user_json(user: sqlite3.Row | None) -> dict[str, Any] | None:
 
 @bp.get("/api/session")
 def session_info():
-    return jsonify(user=user_json(current_user()))
+    user = current_user()
+    payload = user_json(user)
+    if payload is not None and user is not None:
+        row = database().execute(
+            "SELECT app_installed FROM users WHERE id = ?", (user["id"],)
+        ).fetchone()
+        payload = {**payload, "appInstalled": bool(row and row["app_installed"])}
+    return jsonify(user=payload)
+
+
+def mark_app_installed(user_id: int) -> None:
+    connection = database()
+    connection.execute("UPDATE users SET app_installed = 1 WHERE id = ?", (user_id,))
+    connection.commit()
+
+
+@bp.post("/api/app/installed")
+def app_installed():
+    user = current_user()
+    if user is None:
+        return error("Sign in first.", 401)
+    mark_app_installed(user["id"])
+    return jsonify(ok=True)
+
+
+@bp.get("/api/notifications")
+def notifications():
+    """Things the Android app may turn into phone notifications."""
+    user = current_user()
+    if user is None:
+        return error("Sign in first.", 401)
+    if request.headers.get("X-ChessLarp-App"):
+        mark_app_installed(user["id"])
+    connection = database()
+    items: list[dict[str, Any]] = []
+    invites = connection.execute(
+        """
+        SELECT g.room_code,
+            CASE WHEN g.white_user_id = g.invited_user_id
+                THEN black.username ELSE white.username END AS inviter
+        FROM games g
+        LEFT JOIN users white ON white.id = g.white_user_id
+        LEFT JOIN users black ON black.id = g.black_user_id
+        WHERE g.invited_user_id = ? AND g.status = 'waiting' AND g.is_skin_preview = 0
+        ORDER BY g.created_at DESC LIMIT 5
+        """,
+        (user["id"],),
+    ).fetchall()
+    for invite in invites:
+        items.append({
+            "id": f"invite:{invite['room_code']}",
+            "title": f"{invite['inviter'] or 'A friend'} invited you to play",
+            "body": "Tap to join the game.",
+            "url": f"/play?room={invite['room_code']}",
+        })
+    today = datetime.now(timezone.utc).date()
+    today_key = today.isoformat()
+    yesterday_key = today.fromordinal(today.toordinal() - 1).isoformat()
+    row = connection.execute(
+        "SELECT daily_puzzle_streak, daily_puzzle_date FROM users WHERE id = ?",
+        (user["id"],),
+    ).fetchone()
+    # Only people on a streak get a reminder, and only until they have solved today's puzzle.
+    if row and row["daily_puzzle_date"] == yesterday_key and row["daily_puzzle_streak"] > 0 \
+            and datetime.now(timezone.utc).hour >= 12:
+        streak = row["daily_puzzle_streak"]
+        items.append({
+            "id": f"daily:{today_key}",
+            "title": f"Keep your {streak}-day streak alive",
+            "body": "Today's daily puzzle is waiting.",
+            "url": "/#puzzles",
+        })
+    return jsonify(items=items)
 
 
 def migrate_replaced_piece_skins(connection: DatabaseConnection) -> None:

@@ -522,7 +522,7 @@
   // spoken over it, a blue and a red orb drawn toward each other, merging
   // into a purple sphere that fires a beam through the king and erases it.
   // INTRO is the opening: white flash, ink burst, purple speed-line tunnel.
-  const INTRO = 2400;
+  const INTRO = 3000;
   const HOL = { orbs: INTRO + 300, merge: INTRO + 2700, fire: INTRO + 3150, end: INTRO + 4000 };
 
   function hollowSound(ctx, now, fired) {
@@ -637,15 +637,25 @@
     }
   }
 
-  // Stylised hand sign: index and middle fingers crossed (our own line art).
-  const HAND_SVG = `<svg viewBox="0 0 200 280" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    <g fill="#fdfbff" stroke="#1b1740" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
-      <path d="M58 150C46 188 52 236 80 258c26 18 62 8 74-20 12-28 8-66-2-88z"/>
-      <path d="M60 156C38 150 28 170 38 188c8 14 22 12 28-2" />
-      <path d="M62 190C44 186 36 204 46 218c8 12 22 8 26-4"/>
-      <path d="M150 174c26-4 38 16 22 30-10 10-24 4-24-4"/>
-      <g class="hol-finger" style="transform-origin:88px 160px"><rect x="74" y="18" width="28" height="146" rx="14"/><path d="M78 60h20M78 100h20" stroke-width="2.5"/></g>
-      <g class="hol-finger" style="transform-origin:114px 160px"><rect x="100" y="8" width="28" height="156" rx="14"/><path d="M104 52h20M104 94h20" stroke-width="2.5"/></g>
+  // Hand sign in three stop-motion poses (fingers apart, together, crossed), white
+  // line art on black like the reference frames.
+  const POSES = [
+    ["M96 166C94 120 90 76 84 34", "M124 166C126 120 132 66 140 18"],
+    ["M97 166C98 120 100 78 102 34", "M123 166C120 120 110 76 104 22"],
+    ["M97 166C100 124 114 86 124 42", "M123 166C118 124 102 84 94 30"],
+  ];
+  const HAND_SVG = `<svg viewBox="0 0 200 300" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    ${POSES.map(([a, b], n) => `<g class="hol-pose" style="opacity:0" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="${a}" stroke="#05030a" stroke-width="25"/><path d="${a}" stroke="#fff" stroke-width="18"/>
+      <path d="${b}" stroke="#05030a" stroke-width="25"/><path d="${b}" stroke="#fff" stroke-width="18"/></g>`).join("")}
+    <g fill="#fff" stroke="#05030a" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M70 300L74 222C66 196 72 170 92 162L128 162C146 174 150 200 144 226L138 300Z"/>
+      <path d="M134 168C156 162 168 180 160 198C154 210 140 206 136 198"/>
+      <path d="M142 200C162 196 172 216 160 230C152 238 140 230 140 224"/>
+      <path d="M64 236C46 216 56 188 82 194C100 198 114 204 128 198C140 196 142 212 128 218C112 226 90 232 64 236Z"/>
+    </g>
+    <g fill="none" stroke="#05030a" stroke-width="2" stroke-linecap="round" opacity=".7">
+      <path d="M92 176c8 4 18 4 28 0M84 160c-4 8-2 14 2 18"/>
     </g></svg>`;
 
   function hollow(ctx, fired = false) {
@@ -664,22 +674,27 @@
     const intro = el("div", "hol-intro", layer);
     const BURST = 1200; // the white-out explodes into the speed lines here
     const whiteSheet = el("div", "hol-sheet", intro);
-    whiteSheet.animate([{ opacity: 1 }, { opacity: 1, offset: BURST / (BURST + 150) }, { opacity: 0 }], { duration: BURST + 150, fill: "forwards" });
-    // The hand sign: two fingers crossed, held in the white.
-    const handSize = sq * 5.2;
+    const SHEET = BURST + 150;
+    // Black stage for the hand, then a white-out that explodes into the speed lines.
+    whiteSheet.animate([{ backgroundColor: "#06030c" }, { backgroundColor: "#06030c", offset: (BURST - 420) / SHEET },
+      { backgroundColor: "#ffffff", offset: (BURST - 150) / SHEET }, { backgroundColor: "#ffffff" }], { duration: SHEET, fill: "forwards" });
+    whiteSheet.animate([{ opacity: 1 }, { opacity: 1, offset: BURST / SHEET }, { opacity: 0 }], { duration: SHEET, fill: "forwards" });
+    const handSize = sq * 5.6;
     const hand = el("div", "hol-hand", intro);
-    Object.assign(hand.style, { width: `${handSize * 0.72}px`, height: `${handSize}px`, left: `${cx - handSize * 0.36}px`, top: `${cy - handSize * 0.55}px` });
+    Object.assign(hand.style, { width: `${handSize * 0.67}px`, height: `${handSize}px`, left: `${cx - handSize * 0.335}px`, top: `${cy - handSize * 0.62}px` });
     hand.innerHTML = HAND_SVG;
-    hand.animate([{ opacity: 0, transform: "translateY(24px) scale(.92)" }, { opacity: 1, transform: "translateY(0) scale(1)", offset: 0.3 },
-      { opacity: 1, transform: "translateY(-4px) scale(1.04)", offset: 0.92 }, { opacity: 0, transform: "translateY(-8px) scale(1.2)" }],
-      { duration: BURST + 120, delay: 100, easing: "cubic-bezier(.2,.8,.2,1)", fill: "both" });
-    const fingers = hand.querySelectorAll(".hol-finger");
-    fingers[0]?.animate([{ transform: "rotate(0deg)" }, { transform: "rotate(13deg)", offset: 0.55 }, { transform: "rotate(13deg)" }], { duration: 900, delay: 450, fill: "both", easing: "ease-in-out" });
-    fingers[1]?.animate([{ transform: "rotate(0deg)" }, { transform: "rotate(-13deg)", offset: 0.55 }, { transform: "rotate(-13deg)" }], { duration: 900, delay: 450, fill: "both", easing: "ease-in-out" });
+    hand.animate([{ opacity: 0, transform: "translateY(30px) scale(.94)" }, { opacity: 1, transform: "translateY(0) scale(1)", offset: 0.14 },
+      { opacity: 1, transform: "translateY(-6px) scale(1.06)", offset: 0.8 }, { opacity: 1, transform: "translateY(-8px) scale(1.12)", offset: 0.93 }, { opacity: 0, transform: "translateY(-8px) scale(1.2)" }],
+      { duration: BURST - 20, delay: 60, easing: "linear", fill: "both" });
+    // Stop-motion: apart -> together -> crossed, then held while the white-out builds.
+    const poses = hand.querySelectorAll(".hol-pose");
+    [[0, 0, 330], [1, 330, 640], [2, 640, BURST]].forEach(([n, from, to]) => {
+      poses[n]?.animate([{ opacity: 1 }, { opacity: 1 }], { duration: to - from, delay: from + 60, fill: "none" });
+    });
     // White-out explodes outward into a dense, bright tunnel of speed lines.
     const tunnel = el("div", "hol-tunnel", intro);
-    tunnel.animate([{ opacity: 0 }, { opacity: 0, offset: BURST / T0 }, { opacity: 1, offset: (BURST + 80) / T0 }, { opacity: 1, offset: 0.94 }, { opacity: 0 }], { duration: T0, fill: "forwards" });
-    streamLines(tunnel, cx, cy, sq, Math.max(vw, vh) * 0.8, 460, ["#ffffff", "#f0d4ff", "#c77dff", "#a24dff", "#ff4fa8", "#ff5a5a", "#7aa8ff"]);
+    tunnel.animate([{ opacity: 0 }, { opacity: 0, offset: BURST / T0 }, { opacity: 0.55, offset: (BURST + 220) / T0 }, { opacity: 1, offset: (BURST + 700) / T0 }, { opacity: 1, offset: 0.94 }, { opacity: 0 }], { duration: T0, fill: "forwards" });
+    streamLines(tunnel, cx, cy, sq, Math.max(vw, vh) * 0.8, 340, ["#ffffff", "#f0d4ff", "#c77dff", "#a24dff", "#ff4fa8", "#ff5a5a", "#7aa8ff"]);
     const burst = el("div", "hol-burst", intro);
     Object.assign(burst.style, { left: `${cx}px`, top: `${cy}px`, opacity: "0" });
     burst.animate([{ transform: "translate(-50%,-50%) scale(.05)", opacity: 1 }, { transform: "translate(-50%,-50%) scale(1)", opacity: 0 }],
@@ -712,9 +727,7 @@
     const half = 2; // render at half resolution and scale up: much cheaper
     const mk = (id, seed, freq, color, cutoff, dur) => `
       <filter id="${id}" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
-        <feTurbulence type="fractalNoise" baseFrequency="${freq}" numOctaves="3" seed="${seed}" result="n">
-          <animate attributeName="baseFrequency" dur="${dur}s" repeatCount="indefinite" values="${freq};${freq.split(" ").map((v) => (v * 1.18).toFixed(4)).join(" ")};${freq}"/>
-        </feTurbulence>
+        <feTurbulence type="fractalNoise" baseFrequency="${freq}" numOctaves="3" seed="${seed}" result="n"/>
         <feColorMatrix in="n" type="matrix" values="0 0 0 0 ${color} 0 0 0 0 ${color} 0 0 0 0 ${color} 24 0 0 0 ${-cutoff}"/>
       </filter>`;
     const inkLayer = el("div", "hol-inkfield", layer);
@@ -723,8 +736,20 @@
       WebkitMaskImage: `radial-gradient(circle at ${cx / half}px ${cy / half}px, #0000 ${vortexSize * 0.62 / half}px, #000 ${vortexSize * 1.05 / half}px)`,
       maskImage: `radial-gradient(circle at ${cx / half}px ${cy / half}px, #0000 ${vortexSize * 0.62 / half}px, #000 ${vortexSize * 1.05 / half}px)`,
     });
-    inkLayer.innerHTML = `<svg width="${vw / half}" height="${vh / half}" aria-hidden="true"><defs>${mk(inkId + "w", 11, "0.0125 0.017", 1, 14.1, 5)}${mk(inkId + "b", 29, "0.015 0.011", 0, 14.6, 4)}</defs>
-      <rect width="100%" height="100%" filter="url(#${inkId}w)"/><rect width="100%" height="100%" filter="url(#${inkId}b)"/></svg>`;
+    // Each noise field is rasterised once and then only moved by the compositor
+    // (drifting, turning and breathing), which keeps the boil smooth.
+    const fw = Math.round((vw / half) * 1.35);
+    const fh = Math.round((vh / half) * 1.35);
+    [["w", 11, "0.0125 0.017", 1, 14.1, 1], ["b", 29, "0.015 0.011", 0, 14.6, -1]].forEach(([tag, seed, freq, color, cutoff, dir]) => {
+      const holder = el("div", "hol-inkfield-layer", inkLayer);
+      Object.assign(holder.style, { width: `${fw}px`, height: `${fh}px`, left: `${-(fw - vw / half) / 2}px`, top: `${-(fh - vh / half) / 2}px` });
+      holder.innerHTML = `<svg width="${fw}" height="${fh}" aria-hidden="true"><defs>${mk(inkId + tag, seed, freq, color, cutoff, 0)}</defs><rect width="100%" height="100%" filter="url(#${inkId + tag})"/></svg>`;
+      holder.animate([
+        { transform: `translate(${-4 * dir}%, ${3 * dir}%) rotate(${-3 * dir}deg) scale(1)` },
+        { transform: `translate(${4 * dir}%, ${-3 * dir}%) rotate(${3 * dir}deg) scale(1.12)`, offset: 0.5 },
+        { transform: `translate(${-4 * dir}%, ${3 * dir}%) rotate(${-3 * dir}deg) scale(1)` },
+      ], { duration: 3600 + dir * 600, iterations: Infinity, easing: "ease-in-out" });
+    });
     inkLayer.animate([{ opacity: 0 }, { opacity: 0.8, offset: 0.35 }, { opacity: 0.8 }], { duration: 1600, delay: T0 + 150, fill: "both" });
     // Debris orbiting the hole.
     for (let i = 0; i < 40; i += 1) {
@@ -1008,6 +1033,17 @@
     const kingPiece = options.kingSquareEl?.querySelector(".piece");
     if (reduced() || !kingPiece || !document.body.animate) return Promise.resolve();
 
+    // A king low on the board can sit under the fold (or behind the effects), so bring it
+    // to the middle of the screen before measuring anything.
+    const preRect = options.kingSquareEl.getBoundingClientRect();
+    const wanted = window.innerHeight * 0.46;
+    const offBy = preRect.top + preRect.height / 2 - wanted;
+    if (Math.abs(offBy) > window.innerHeight * 0.08) {
+      const behavior = document.documentElement.style.scrollBehavior;
+      document.documentElement.style.scrollBehavior = "auto";
+      window.scrollBy(0, offBy);
+      document.documentElement.style.scrollBehavior = behavior;
+    }
     const kingRect = options.kingSquareEl.getBoundingClientRect();
     const frameRect = options.boardFrame.getBoundingClientRect();
     const layer = el("div", `mate-layer mate-${style}`, document.body);

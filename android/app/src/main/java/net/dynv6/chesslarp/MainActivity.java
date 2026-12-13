@@ -1,12 +1,15 @@
 package net.dynv6.chesslarp;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.View;
@@ -93,7 +96,17 @@ public class MainActivity extends Activity {
             }
         });
 
-        if (savedInstanceState != null) {
+        PollReceiver.createChannel(this);
+        PollReceiver.schedule(this);
+        if (Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, 1);
+        }
+
+        String requested = getIntent() != null ? getIntent().getStringExtra("open_url") : null;
+        if (requested != null) {
+            webView.loadUrl(requested);
+        } else if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState);
         } else {
             loadHome();
@@ -101,6 +114,13 @@ public class MainActivity extends Activity {
 
         findViewById(R.id.retry_button).setOnClickListener(v -> loadHome());
         findViewById(R.id.server_button).setOnClickListener(v -> askForServer());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        String requested = intent.getStringExtra("open_url");
+        if (requested != null) webView.loadUrl(requested);
     }
 
     private String serverUrl() {

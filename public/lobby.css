@@ -1214,3 +1214,12 @@ input, textarea, select,
 .piece-preview-neo [data-piece="bk"] { background-image: url("/skins/neo/bk.png"); }
 .piece-preview-neo [data-piece="wn"] { background-image: url("/skins/neo/wn.png"); }
 .piece-preview-neo [data-piece="bn"] { background-image: url("/skins/neo/bn.png"); }
+
+/* Legendary board previews */
+.board-preview-obsidian { --preview-light: #d9d4c8; --preview-dark: #1b1b22; background-image: conic-gradient(var(--preview-dark) 25%,var(--preview-light) 0 50%,var(--preview-dark) 0 75%,var(--preview-light) 0); background-size: 25px 25px; }
+.board-preview-inferno { --preview-light: #f0cfa8; --preview-dark: #4a1410; background-image: conic-gradient(var(--preview-dark) 25%,var(--preview-light) 0 50%,var(--preview-dark) 0 75%,var(--preview-light) 0); background-size: 25px 25px; }
+.board-preview-frost { --preview-light: #eaf6ff; --preview-dark: #6f9fc4; background-image: conic-gradient(var(--preview-dark) 25%,var(--preview-light) 0 50%,var(--preview-dark) 0 75%,var(--preview-light) 0); background-size: 25px 25px; }
+.board-preview-dynasty { --preview-light: #efe6c8; --preview-dark: #2f6b57; background-image: conic-gradient(var(--preview-dark) 25%,var(--preview-light) 0 50%,var(--preview-dark) 0 75%,var(--preview-light) 0); background-size: 25px 25px; }
+
+#daily-mode-badge { font-size: 12px; white-space: normal; text-align: right; }
+#daily-mode-badge.done { color: #3f7d2e; }

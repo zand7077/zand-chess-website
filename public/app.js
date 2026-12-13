@@ -1347,6 +1347,12 @@ function renderGameReview() {
     available && state.reviewPly !== null,
   );
   if (!available) return;
+  if (state.reviewPly !== null && state.reviewPly !== state.lastReviewSfx && state.reviewPly > 0) {
+    const entry = state.game.history[state.reviewPly - 1];
+    const san = entry?.san || "";
+    playSfx(window.ChessSfx ? window.ChessSfx.forSan(san) : "move");
+  }
+  state.lastReviewSfx = state.reviewPly;
   renderReviewSummary();
   const reviewing = state.reviewPly !== null;
   document.querySelector("#start-game-review").classList.toggle("hidden", reviewing);
@@ -1636,6 +1642,41 @@ function botBubble() {
   return document.querySelector("#black-chat-bubble");
 }
 
+const playSfx = (kind) => { try { window.ChessSfx?.play(kind); } catch (_error) { /* sound is optional */ } };
+
+/* Coach voices: each persona gets its own pitch and rate from the browser's speech engine. */
+const VOICE_PROFILES = {
+  ben: { pitch: 1.7, rate: 1.1, gender: "f" },
+  rowan: { pitch: 0.9, rate: 0.95, gender: "m" },
+  mia: { pitch: 1.35, rate: 1.05, gender: "f" },
+  ava: { pitch: 1.1, rate: 1.0, gender: "f" },
+  karti: { pitch: 0.8, rate: 1.05, gender: "m" },
+  magnus: { pitch: 0.7, rate: 0.92, gender: "m" },
+};
+function voiceEnabled() { return state.boardSettings.voice !== false && "speechSynthesis" in window; }
+function pickVoice(gender) {
+  const voices = window.speechSynthesis.getVoices().filter((voice) => /^en/i.test(voice.lang));
+  const female = /female|samantha|zira|susan|karen|fiona|victoria|google uk english female|aria|jenny/i;
+  const male = /(^|\s)male|daniel|david|alex|fred|george|google uk english male|guy|ryan/i;
+  const wanted = gender === "f" ? female : male;
+  return voices.find((voice) => wanted.test(voice.name)) || voices[0] || null;
+}
+function speakBotLine(text) {
+  const persona = botPersona();
+  if (!persona || !text || !voiceEnabled()) return;
+  const profile = VOICE_PROFILES[persona.key] || { pitch: 1, rate: 1, gender: "m" };
+  try {
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.pitch = profile.pitch;
+    utterance.rate = profile.rate;
+    utterance.volume = 0.9;
+    const voice = pickVoice(profile.gender);
+    if (voice) utterance.voice = voice;
+    window.speechSynthesis.speak(utterance);
+  } catch (_error) { /* speech is optional */ }
+}
+
 function renderBotBubble(text, typing = false) {
   const persona = botPersona();
   const bubble = botBubble();
@@ -1661,6 +1702,7 @@ function renderBotBubble(text, typing = false) {
     body.textContent = text;
     bubble.append(body);
     bubble.setAttribute("aria-label", `${persona.name}: ${text}`);
+    speakBotLine(text);
     void bubble.offsetWidth;
     bubble.classList.add("bot-speech-pop");
   }
@@ -1683,9 +1725,6 @@ function showNextBotLine(force = false) {
   window.clearTimeout(botTalk.timer);
   const text = botTalk.queue.shift();
   if (!text) {
-    botTalk.timer = window.setTimeout(() => {
-      if (!botTalk.queue.length && Date.now() >= botTalk.showingUntil) botBubble()?.classList.add("hidden");
-    }, 400);
     return;
   }
   renderBotBubble(text);
@@ -1695,7 +1734,6 @@ function showNextBotLine(force = false) {
   botTalk.timer = window.setTimeout(() => {
     botTalk.showingUntil = 0;
     if (botTalk.queue.length) showNextBotLine(true);
-    else botBubble()?.classList.add("hidden");
   }, duration);
 }
 
@@ -2016,6 +2054,15 @@ async function updateGame(next, animate = false) {
     next.history.length > previousPly && !state.isSkinPreview &&
     /checkmate/i.test(next.result || "") && mateEffectEnabled();
   if (playMate) state.mateFxActive = true;
+  if (state.game && next.history.length > previousPly && next.history.length !== state.sfxPly &&
+      state.reviewPly === null && !next.isSkinPreview) {
+    const last = next.history[next.history.length - 1];
+    const san = last?.san || last?.move || (typeof last === "string" ? last : "");
+    if (!next.over || !/checkmate/i.test(next.result || "") || !mateEffectEnabled()) {
+      playSfx(window.ChessSfx ? window.ChessSfx.forSan(san) : "move");
+    }
+  }
+  if (next.history.length) state.sfxPly = next.history.length;
   state.game = next;
   state.requiresAcceptance = Boolean(next.requiresAcceptance);
   state.clockSyncAt = Date.now();
@@ -2141,6 +2188,9 @@ async function sendMove(from, to, promotion, isPremove = false) {
   if (guess) {
     state.game.board = guess;
     state.game.lastMove = { ...(previousLastMove || {}), from, to };
+    const targetBefore = previousBoard[squareCoords(to).row][squareCoords(to).col];
+    state.sfxPly = (state.game.history?.length || 0) + 1;
+    playSfx(targetBefore ? "capture" : "move");
     renderBoard();
     if (!state.dropped) slidePiece(from, to);
   }
@@ -2209,6 +2259,7 @@ async function onSquareClick(name) {
     }
     if (piece?.[0] === state.game.playerSide) {
       state.selected = name;
+      playSfx("select");
       renderBoard();
       return;
     }
@@ -2223,6 +2274,7 @@ async function onSquareClick(name) {
   if (!state.selected) {
     if (piece?.[0] === state.game.turn) {
       state.selected = name;
+      playSfx("select");
       renderBoard();
     }
     return;
@@ -2234,6 +2286,7 @@ async function onSquareClick(name) {
   }
   if (piece?.[0] === state.game.turn) {
     state.selected = name;
+    playSfx("select");
     renderBoard();
     return;
   }
@@ -2524,6 +2577,8 @@ function openBoardSettings() {
   document.querySelector("#setting-highlights").checked = state.boardSettings.highlights;
   document.querySelector("#setting-autoflip").checked = state.boardSettings.autoflip;
   document.querySelector("#setting-sound").checked = state.boardSettings.sound;
+  const voiceBox = document.querySelector("#setting-voice");
+  if (voiceBox) voiceBox.checked = state.boardSettings.voice !== false;
   document.querySelector("#setting-animations").checked = state.boardSettings.animations;
   document.querySelector("#setting-mate").value = state.boardSettings.mateEffect;
   document.querySelector("#setting-mate-sound").value = state.boardSettings.mateSound;
@@ -2551,6 +2606,7 @@ document.querySelector("#save-settings").addEventListener("click", () => {
     highlights: document.querySelector("#setting-highlights").checked,
     autoflip: document.querySelector("#setting-autoflip").checked,
     sound: document.querySelector("#setting-sound").checked,
+    voice: document.querySelector("#setting-voice")?.checked ?? true,
     animations: document.querySelector("#setting-animations").checked,
     mateEffect: document.querySelector("#setting-mate").value,
     mateSound: document.querySelector("#setting-mate-sound").value,
