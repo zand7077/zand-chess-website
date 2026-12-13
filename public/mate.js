@@ -113,6 +113,12 @@
     });
   }
 
+  // Phones and low-core devices get a lighter version: fewer streaks, no noise field,
+  // and no blur / blend / drop-shadow filters (those are what make mobile GPUs stutter).
+  const LITE = Math.min(window.innerWidth, window.innerHeight) < 700
+    || (window.matchMedia && window.matchMedia("(pointer: coarse)").matches)
+    || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4);
+
   function el(tag, className, parent) {
     const node = document.createElement(tag);
     if (className) node.className = className;
@@ -788,7 +794,7 @@
     // White-out explodes outward into a dense, bright tunnel of speed lines.
     const tunnel = el("div", "hol-tunnel", intro);
     tunnel.animate([{ opacity: 0 }, { opacity: 0, offset: BURST / T0 }, { opacity: 0.55, offset: (BURST + 220) / T0 }, { opacity: 1, offset: (BURST + 700) / T0 }, { opacity: 1, offset: 0.94 }, { opacity: 0 }], { duration: T0, fill: "forwards" });
-    streamLines(tunnel, cx, cy, sq, Math.max(vw, vh) * 0.8, 340, ["#ffffff", "#f0d4ff", "#c77dff", "#a24dff", "#ff4fa8", "#ff5a5a", "#7aa8ff"]);
+    streamLines(tunnel, cx, cy, sq, Math.max(vw, vh) * 0.8, LITE ? 110 : 340, ["#ffffff", "#f0d4ff", "#c77dff", "#a24dff", "#ff4fa8", "#ff5a5a", "#7aa8ff"]);
     const burst = el("div", "hol-burst", intro);
     Object.assign(burst.style, { left: `${cx}px`, top: `${cy}px`, opacity: "0" });
     burst.animate([{ transform: "translate(-50%,-50%) scale(.05)", opacity: 1 }, { transform: "translate(-50%,-50%) scale(1)", opacity: 0 }],
@@ -834,7 +840,7 @@
     // (drifting, turning and breathing), which keeps the boil smooth.
     const fw = Math.round((vw / half) * 1.35);
     const fh = Math.round((vh / half) * 1.35);
-    [["w", 11, "0.0125 0.017", 1, 14.1, 1], ["b", 29, "0.015 0.011", 0, 14.6, -1]].forEach(([tag, seed, freq, color, cutoff, dir]) => {
+    (LITE ? [] : [["w", 11, "0.0125 0.017", 1, 14.1, 1], ["b", 29, "0.015 0.011", 0, 14.6, -1]]).forEach(([tag, seed, freq, color, cutoff, dir]) => {
       const holder = el("div", "hol-inkfield-layer", inkLayer);
       Object.assign(holder.style, { width: `${fw}px`, height: `${fh}px`, left: `${-(fw - vw / half) / 2}px`, top: `${-(fh - vh / half) / 2}px` });
       holder.innerHTML = `<svg width="${fw}" height="${fh}" aria-hidden="true"><defs>${mk(inkId + tag, seed, freq, color, cutoff, 0)}</defs><rect width="100%" height="100%" filter="url(#${inkId + tag})"/></svg>`;
@@ -1140,7 +1146,7 @@
     }
     const kingRect = options.kingSquareEl.getBoundingClientRect();
     const frameRect = options.boardFrame.getBoundingClientRect();
-    const layer = el("div", `mate-layer mate-${style}`, document.body);
+    const layer = el("div", `mate-layer mate-${style}${LITE ? " lite" : ""}`, document.body);
     const vignette = el("div", "mate-vignette", layer);
     vignette.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, fill: "forwards", easing: "ease-out" });
 
