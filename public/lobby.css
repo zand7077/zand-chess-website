@@ -1270,3 +1270,32 @@ input, textarea, select,
 .feature-menu-popover .menu-download.hidden { display: none; }
 .feature-menu-popover a.menu-download { display: grid; grid-template-columns: 38px minmax(0, 1fr); align-items: center; gap: 8px; width: auto; padding: 8px; border-radius: 8px; color: #292a2c; }
 .feature-menu-popover a.menu-download.hidden { display: none; }
+
+/* ===== Puzzles: bigger board, chess.com-style toolbar ===== */
+.pz-layout { grid-template-columns: minmax(0, 700px) minmax(280px, 340px); }
+.pz-back-link { border: 0; color: #5f605b; background: transparent; font: 800 13px inherit; cursor: pointer; }
+.pz-panel-top { justify-content: flex-start; gap: 12px; }
+.pz-panel-top .pz-theme { margin-left: auto; }
+@media (max-width: 1000px) { .pz-layout { grid-template-columns: minmax(0, 640px); } }
+@media (max-width: 760px) {
+  .pz-layout { display: flex; flex-direction: column; gap: 8px; margin: 6px -10px 0; padding-bottom: 92px; }
+  .pz-panel { display: contents; }
+  .pz-panel-top { order: 0; padding: 0 12px; }
+  .pz-rush { order: 1; margin: 0 10px; }
+  .pz-feedback { order: 1; margin: 0 10px; }
+  .pz-board-column { order: 2; }
+  .pz-board-column .mb-frame { padding: 3px; border-radius: 0; box-shadow: none; }
+  .pz-result { order: 3; margin: 0 10px; }
+  .pz-actions { position: fixed; z-index: 210; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.5fr); align-items: stretch; gap: 6px; margin: 0; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); background: #262522; border-top: 1px solid #3a3835; box-shadow: 0 -6px 16px #00000040; }
+  .pz-tools { display: contents; }
+  .pz-tool { flex-direction: column; min-height: 56px; gap: 2px; border: 0; color: #f1f0ed; background: transparent; box-shadow: none; font-size: 11px; }
+  .pz-tool span { font-size: 22px; }
+  .pz-tool:hover:not(:disabled) { background: #3a3835; border-color: transparent; }
+  .pz-actions .pz-next { grid-column: 4; min-height: 56px; margin: 0; }
+}
+/* While a puzzle is on screen, give the board the whole width */
+.puzzles-panel:has(#puzzle-layout:not(.hidden)) > .puzzles-heading,
+.puzzles-panel:has(#puzzle-layout:not(.hidden)) #puzzle-profile { display: none; }
+@media (max-width: 760px) {
+  .puzzles-panel:has(#puzzle-layout:not(.hidden)) { padding: 6px 4px 0; border-radius: 10px; }
+}

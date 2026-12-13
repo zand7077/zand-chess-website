@@ -9,7 +9,7 @@
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <link rel="manifest" href="/manifest.webmanifest">
   <title>Chess</title>
-  <link rel="stylesheet" href="/style.css?v=fix-3">
+  <link rel="stylesheet" href="/style.css?v=fix-5">
 </head>
 <body>
   <main class="app-shell">
@@ -39,6 +39,7 @@
           <div class="captured-list" id="captured-black" aria-label="Black captured pieces"></div>
           <span class="material" id="black-material"></span>
         </div>
+        <div id="review-evalbar" class="review-evalbar hidden" aria-hidden="true"><span id="review-evalbar-white"></span><b id="review-evalbar-score">0.0</b></div>
         <div class="board-frame">
           <div id="board" class="board" role="grid" aria-label="Chess board"></div>
           <div id="capture-effects" class="capture-effects" aria-hidden="true"></div>
@@ -89,6 +90,7 @@
               <span class="eyebrow">STOCKFISH REVIEW</span>
               <h2 id="review-move-title">Game review</h2>
             </div>
+            <button id="review-close" class="gr-close" type="button" aria-label="Close game review">×</button>
           </header>
           <div id="review-summary" class="review-summary"></div>
           <button id="start-game-review" class="gr-start review-start" type="button">Start review</button>
@@ -174,15 +176,21 @@
   </div>
   <span id="low-time-announcement" class="visually-hidden" role="status" aria-live="polite"></span>
   <div id="toast" class="toast" role="status"></div>
-  <div id="elo-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="result-title">
-    <div class="modal-card">
+  <div id="elo-modal" class="modal gameover-modal hidden" role="dialog" aria-modal="true" aria-labelledby="result-title">
+    <div class="modal-card gameover-card">
       <button class="modal-close" id="close-modal" aria-label="Close">×</button>
-      <div class="result-emblem">♛</div>
-      <span class="eyebrow">MATCH COMPLETE</span>
-      <h2 id="result-title">Game over</h2>
-      <p class="modal-subtitle">Account ratings update automatically based on both players’ ratings and the match result.</p>
-      <div id="elo-result" class="elo-result"></div>
-      <button id="open-game-review" class="action-button primary review-modal-button hidden" type="button">REVIEW GAME</button>
+      <div id="go-head" class="go-head">
+        <h2 id="result-title">Game over</h2>
+        <p id="go-reason" class="go-reason"></p>
+      </div>
+      <div id="elo-result" class="go-players"></div>
+      <button id="open-game-review" class="go-review hidden" type="button">
+        <span class="go-review-icon" aria-hidden="true">♞</span><span><b>Game Review</b><small>See your accuracy and key moments</small></span>
+      </button>
+      <div class="go-actions">
+        <button id="go-rematch" class="go-secondary" type="button">Rematch</button>
+        <a id="go-home" class="go-secondary" href="/">New game</a>
+      </div>
     </div>
   </div>
   <div id="rematch-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="rematch-title">
@@ -277,7 +285,7 @@
   </div>
   <script src="/sfx.js?v=1" defer></script>
   <script src="/bots.js?v=2" defer></script>
-  <script src="/mate.js?v=24" defer></script>
-  <script src="/app.js?v=fix-1" defer></script>
+  <script src="/mate.js?v=25" defer></script>
+  <script src="/app.js?v=fix-2" defer></script>
 </body>
 </html>

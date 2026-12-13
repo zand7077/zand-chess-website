@@ -663,6 +663,11 @@ async function reportPuzzle(move, progress, { practice = false } = {}) {
 
 function showRatingDelta(before, result) {
   const deltaEl = document.querySelector("#puzzle-rating-delta");
+  if (result?.daily && puzzleProfile) {
+    puzzleProfile = { ...puzzleProfile, ...result.daily };
+    renderPuzzleProfile();
+    if (pz.mode === "daily") tell(`🔥 Daily streak: ${result.daily.dailyStreak} day${result.daily.dailyStreak === 1 ? "" : "s"}!`);
+  }
   if (result?.profile && before !== null && pz.mode === "rated") {
     const delta = result.profile.rating - before;
     deltaEl.textContent = `${delta >= 0 ? "+" : ""}${delta}`;

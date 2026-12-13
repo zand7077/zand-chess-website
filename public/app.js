@@ -69,6 +69,7 @@ const state = {
   modalShown: false,
   mateFxActive: false,
   reviewPly: null,
+  reviewOpen: false,
   reviewTimer: null,
   reviewPlaying: false,
   reviewAnalysisPly: null,
@@ -631,7 +632,7 @@ function showGradePopup(move) {
     window.setTimeout(() => showGradePopup(move), 600);
     return;
   }
-  if (move.grade === "Brilliant" && mateEffectEnabled() && state.reviewPly === null) {
+  if (move.grade === "Brilliant" && !/#$/.test(move.san || "") && mateEffectEnabled() && state.reviewPly === null) {
     const target = squares.get(move.to);
     if (target?.querySelector(".piece")?.dataset.piece) {
       void window.ChessMate.brilliant({
@@ -835,29 +836,11 @@ function makeBoard() {
   overlay.id = "review-arrow-overlay";
   overlay.setAttribute("viewBox", "0 0 1000 1000");
   overlay.setAttribute("aria-hidden", "true");
-  const defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
-  const marker = document.createElementNS("http://www.w3.org/2000/svg", "marker");
-  marker.id = "review-arrow-head";
-  marker.setAttribute("viewBox", "0 0 12 12");
-  marker.setAttribute("refX", "10");
-  marker.setAttribute("refY", "6");
-  marker.setAttribute("markerWidth", "7");
-  marker.setAttribute("markerHeight", "7");
-  marker.setAttribute("markerUnits", "userSpaceOnUse");
-  marker.setAttribute("orient", "auto");
-  const arrowHead = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  arrowHead.setAttribute("d", "M 1 1 L 11 6 L 1 11 L 3.5 6 Z");
-  arrowHead.classList.add("review-arrow-head");
-  marker.append(arrowHead);
-  defs.append(marker);
-  const arrowHalo = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  arrowHalo.id = "review-move-arrow-halo";
-  arrowHalo.classList.add("review-move-arrow-halo");
+  // One filled polygon per arrow (shaft + head), so it scales with the board exactly.
   const arrow = document.createElementNS("http://www.w3.org/2000/svg", "path");
   arrow.id = "review-move-arrow";
-  arrow.setAttribute("marker-end", "url(#review-arrow-head)");
   arrow.classList.add("review-move-arrow");
-  overlay.append(defs, arrowHalo, arrow);
+  overlay.append(arrow);
   boardElement.append(overlay);
   boardElement.addEventListener("pointerdown", beginPiecePointer);
   boardElement.addEventListener("pointermove", movePiecePointer, { passive: false });
@@ -1002,36 +985,44 @@ function setBoardOrientation() {
   renderReviewArrow(selectedCandidate);
 }
 
+function arrowPolygon(x1, y1, x2, y2) {
+  const length = Math.hypot(x2 - x1, y2 - y1);
+  if (!length) return "";
+  const ux = (x2 - x1) / length;
+  const uy = (y2 - y1) / length;
+  const nx = -uy;
+  const ny = ux;
+  const shaft = 17;
+  const headWidth = 40;
+  const headLength = Math.min(46, length * 0.55);
+  const bx = x2 - ux * headLength;
+  const by = y2 - uy * headLength;
+  const pts = [
+    [x1 + nx * shaft, y1 + ny * shaft], [bx + nx * shaft, by + ny * shaft], [bx + nx * headWidth, by + ny * headWidth],
+    [x2, y2],
+    [bx - nx * headWidth, by - ny * headWidth], [bx - nx * shaft, by - ny * shaft], [x1 - nx * shaft, y1 - ny * shaft],
+  ];
+  return `M ${pts.map((p) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(" L ")} Z`;
+}
+
 function renderReviewArrow(candidate) {
   const arrow = document.querySelector("#review-move-arrow");
-  const halo = document.querySelector("#review-move-arrow-halo");
   if (!arrow) return;
   if (!candidate || state.reviewPly === null) {
     arrow.setAttribute("d", "");
-    halo?.setAttribute("d", "");
     return;
   }
   const from = squareCoords(candidate.from);
   const to = squareCoords(candidate.to);
-  const fromRow = state.flipped ? 7 - from.row : from.row;
-  const fromCol = state.flipped ? 7 - from.col : from.col;
-  const toRow = state.flipped ? 7 - to.row : to.row;
-  const toCol = state.flipped ? 7 - to.col : to.col;
-  let x1 = (fromCol + 0.5) * 125;
-  let y1 = (fromRow + 0.5) * 125;
-  let x2 = (toCol + 0.5) * 125;
-  let y2 = (toRow + 0.5) * 125;
-  const length = Math.hypot(x2 - x1, y2 - y1);
-  const inset = Math.min(46, length * 0.28);
-  const unitX = (x2 - x1) / length;
-  const unitY = (y2 - y1) / length;
-  x1 += unitX * inset;
-  y1 += unitY * inset;
-  x2 -= unitX * inset;
-  y2 -= unitY * inset;
-  const path = `M ${x1} ${y1} L ${x2} ${y2}`;
-  arrow.setAttribute("d", path);
-  halo?.setAttribute("d", path);
+  const centre = (row, col) => [(( state.flipped ? 7 - col : col) + 0.5) * 125, ((state.flipped ? 7 - row : row) + 0.5) * 125];
+  const [x1, y1] = centre(from.row, from.col);
+  const [x2, y2] = centre(to.row, to.col);
+  // Start just off the piece's centre so the arrow does not hide it.
+  const length = Math.hypot(x2 - x1, y2 - y1) || 1;
+  const startInset = 18;
+  const sx = x1 + ((x2 - x1) / length) * startInset;
+  const sy = y1 + ((y2 - y1) / length) * startInset;
+  arrow.setAttribute("d", arrowPolygon(sx, sy, x2, y2));
 }
 
 function reviewPositionBoard(ply) {
@@ -1335,6 +1326,21 @@ function jumpToMistake(direction) {
   showToast(direction > 0 ? "No more mistakes ahead." : "No earlier mistakes.");
 }
 
+function renderReviewEvalBar() {
+  const bar = document.querySelector("#review-evalbar");
+  const reviewing = state.reviewPly !== null;
+  bar.classList.toggle("hidden", !reviewing);
+  if (!reviewing) return;
+  const entry = state.game.history[state.reviewPly - 1];
+  const cp = Number.isFinite(entry?.evaluation) ? entry.evaluation : null;
+  const whiteShare = cp === null ? 50 : 100 / (1 + Math.exp(-cp / 290));
+  document.querySelector("#review-evalbar-white").style.width = `${whiteShare.toFixed(1)}%`;
+  const label = cp === null ? "—" : Math.abs(cp) >= 9000 ? "M" : `${cp >= 0 ? "+" : "−"}${(Math.abs(cp) / 100).toFixed(1)}`;
+  const score = document.querySelector("#review-evalbar-score");
+  score.textContent = label;
+  score.classList.toggle("on-black", cp !== null && cp < 0);
+}
+
 function renderGameReview() {
   const available = state.game.over && !state.isSpectator &&
     !state.isSkinPreview &&
@@ -1344,9 +1350,12 @@ function renderGameReview() {
   document.querySelector("#open-game-review").classList.toggle("hidden", !available);
   document.querySelector(".app-shell").classList.toggle(
     "review-mode",
-    available && state.reviewPly !== null,
+    available && (state.reviewPly !== null || state.reviewOpen),
   );
-  if (!available) return;
+  if (!available) {
+    state.reviewOpen = false;
+    return;
+  }
   if (state.reviewPly !== null && state.reviewPly !== state.lastReviewSfx && state.reviewPly > 0) {
     const entry = state.game.history[state.reviewPly - 1];
     const san = entry?.san || "";
@@ -1355,6 +1364,8 @@ function renderGameReview() {
   state.lastReviewSfx = state.reviewPly;
   renderReviewSummary();
   const reviewing = state.reviewPly !== null;
+  panel.classList.toggle("reviewing", reviewing);
+  renderReviewEvalBar();
   document.querySelector("#start-game-review").classList.toggle("hidden", reviewing);
   document.querySelector("#review-controls").classList.toggle("hidden", !reviewing);
   if (!reviewing) {
@@ -1394,6 +1405,7 @@ function renderGameReview() {
 function openGameReview(ply = 0) {
   if (!state.game?.over || state.isSpectator) return;
   stopReviewPlayback();
+  state.reviewOpen = true;
   state.reviewPly = Math.max(
     state.game.history.length ? 1 : 0,
     Math.min(state.game.history.length, ply),
@@ -2322,18 +2334,44 @@ function choosePromotion(color) {
 
 function openEloModal(result) {
   const modal = document.querySelector("#elo-modal");
-  document.querySelector("#result-title").textContent = result;
+  const text = String(result || "Game over");
+  const side = /^white/i.test(text) ? "w" : /^black/i.test(text) ? "b" : null;
+  const mine = state.game.playerSide;
+  let title;
+  if (side === null) title = "Draw";
+  else if (!mine) title = `${side === "w" ? "White" : "Black"} won`;
+  else title = side === mine ? "You won!" : "You lost";
+  const reason = text.replace(/^(white|black)\s+(wins|won)\s*/i, "").replace(/^draw\s*/i, "").trim();
+  document.querySelector("#result-title").textContent = title;
+  document.querySelector("#go-reason").textContent = reason || text;
+  const head = document.querySelector("#go-head");
+  head.classList.toggle("win", side !== null && side === mine);
+  head.classList.toggle("loss", side !== null && Boolean(mine) && side !== mine);
+  head.classList.toggle("draw", side === null);
   const changes = state.game.ratingChanges;
-  if (changes?.white && changes?.black) {
-    const describeChange = (color, name) => {
-      const change = changes[color].change;
-      return `${name}: ${change >= 0 ? "+" : ""}${change} (${changes[color].before} → ${changes[color].after})`;
-    };
-    document.querySelector("#elo-result").textContent =
-      `${describeChange("white", state.game.whiteName)}\n${describeChange("black", state.game.blackName)}`;
-  } else {
-    document.querySelector("#elo-result").textContent =
-      "No rating change. Ratings update for matches between two registered accounts.";
+  const rows = document.querySelector("#elo-result");
+  rows.replaceChildren();
+  for (const [color, name] of [["white", state.game.whiteName], ["black", state.game.blackName]]) {
+    const row = document.createElement("div");
+    row.className = `go-player${color[0] === side ? " winner" : ""}`;
+    const avatar = document.createElement("span");
+    avatar.className = `go-avatar ${color}`;
+    avatar.textContent = color === "white" ? "♔" : "♚";
+    const label = document.createElement("span");
+    label.className = "go-name";
+    label.textContent = name || (color === "white" ? "White" : "Black");
+    row.append(avatar, label);
+    const change = changes?.[color];
+    if (change) {
+      const rating = document.createElement("span");
+      rating.className = "go-rating";
+      rating.textContent = String(change.after);
+      const delta = document.createElement("span");
+      delta.className = `go-delta ${change.change >= 0 ? "up" : "down"}`;
+      delta.textContent = `${change.change >= 0 ? "+" : "−"}${Math.abs(change.change)}`;
+      row.append(rating, delta);
+    }
+    rows.append(row);
   }
   modal.classList.remove("hidden");
 }
@@ -2490,9 +2528,17 @@ function renderClocks() {
 document.querySelector("#new-game").addEventListener("click", newGame);
 document.querySelector("#open-game-review").addEventListener("click", () => {
   document.querySelector("#elo-modal").classList.add("hidden");
-  openGameReview();
+  state.reviewOpen = true;
+  render();
+  window.scrollTo({ top: 0 });
 });
-document.querySelector("#start-game-review").addEventListener("click", () => openGameReview());
+document.querySelector("#start-game-review").addEventListener("click", () => {
+  openGameReview();
+  window.scrollTo({ top: 0 });
+});
+document.querySelector("#go-rematch").addEventListener("click", () => {
+  void newGame();
+});
 document.querySelector("#review-first").addEventListener("click", () => openGameReview(1));
 document.querySelector("#review-last").addEventListener("click", () => openGameReview(state.game.history.length));
 document.querySelector("#review-previous").addEventListener("click", () => {
@@ -2522,6 +2568,15 @@ document.querySelector("#review-play").addEventListener("click", () => {
     startReviewPlayback();
   }
 });
+function closeReview() {
+  stopReviewPlayback();
+  state.reviewOpen = false;
+  state.reviewPly = null;
+  state.reviewCandidates = [];
+  state.reviewSelectedCandidate = null;
+  render();
+}
+document.querySelector("#review-close").addEventListener("click", closeReview);
 document.querySelector("#review-exit").addEventListener("click", () => {
   stopReviewPlayback();
   state.reviewPly = null;

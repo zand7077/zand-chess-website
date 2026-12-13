@@ -1455,11 +1455,35 @@ def solve_puzzle(puzzle_id: str):
                 "dailyStreak": daily_streak,
                 "dailyDone": daily_date == today_key,
             }
+        daily = None
+        if user is not None and practice:
+            # Practice solves earn no rating, but finishing the daily puzzle still counts for the streak.
+            today = datetime.now(timezone.utc).date()
+            today_key = today.isoformat()
+            yesterday_key = today.fromordinal(today.toordinal() - 1).isoformat()
+            if puzzle["id"] == todays_daily_puzzle(today_key)["id"]:
+                connection = database()
+                row = connection.execute(
+                    "SELECT daily_puzzle_streak, daily_puzzle_date FROM users WHERE id = ?",
+                    (user["id"],),
+                ).fetchone()
+                streak = row["daily_puzzle_streak"] if row["daily_puzzle_date"] in (today_key, yesterday_key) else 0
+                if row["daily_puzzle_date"] != today_key:
+                    streak += 1
+                    connection.execute(
+                        "UPDATE users SET daily_puzzle_streak = ?, daily_puzzle_date = ? WHERE id = ?",
+                        (streak, today_key, user["id"]),
+                    )
+                    connection.commit()
+                daily = {"dailyStreak": streak, "dailyDone": True}
+        elif profile is not None:
+            daily = {"dailyStreak": profile["dailyStreak"], "dailyDone": profile["dailyDone"]}
         return jsonify(
             correct=True,
             san=san,
             checkmate=board.is_checkmate(),
             profile=profile,
+            daily=daily,
             fen=board.fen(),
             completed=True,
         )
@@ -3107,10 +3131,11 @@ def _history_entry(
         "piece": piece.symbol().lower() if piece else "",
         "captured": captured_piece.symbol().lower() if captured_piece else None,
         "promotion": chess.piece_symbol(move.promotion) if move.promotion else None,
-        "grade": clean_grade(grade.get("grade")),
+        "grade": clean_grade(grade.get("grade"), san),
         "centipawnLoss": grade.get("centipawnLoss"),
+        "evaluation": grade.get("evaluation"),
         "bestMoveSan": grade.get("bestMoveSan"),
-        "targets": grade.get("targets"),
+        "targets": grade.get("targets") if clean_grade(grade.get("grade"), san) == "Brilliant" else None,
         "fen": board.fen(),
         "check": board.is_check(),
         "capturedAt": captured_at if captured_piece else None,
@@ -3155,10 +3180,11 @@ def room_board(room: sqlite3.Row) -> tuple[chess.Board, list[dict[str, Any]]]:
         grade = grades[index] if index < len(grades) else {}
         history.append({
             **entry,
-            "grade": clean_grade(grade.get("grade")),
+            "grade": clean_grade(grade.get("grade"), entry["san"]),
             "centipawnLoss": grade.get("centipawnLoss"),
+            "evaluation": grade.get("evaluation"),
             "bestMoveSan": grade.get("bestMoveSan"),
-            "targets": grade.get("targets"),
+            "targets": grade.get("targets") if clean_grade(grade.get("grade"), entry["san"]) == "Brilliant" else None,
         })
     return board.copy(), history
 
@@ -3240,8 +3266,12 @@ def is_brilliant_fork(board: chess.Board, move: chess.Move) -> bool:
     return safe and total >= 12
 
 
-def clean_grade(grade: str | None) -> str | None:
-    return "Blunder" if grade == "Grave error" else grade
+def clean_grade(grade: str | None, san: str | None = None) -> str | None:
+    if grade == "Grave error":
+        return "Blunder"
+    if grade == "Brilliant" and san and san.endswith("#"):
+        return "Best"  # older games graded a mating move as brilliant
+    return grade
 
 
 def brilliant_targets(board: chess.Board, move: chess.Move) -> list[str]:
@@ -4017,8 +4047,13 @@ def submit_move_analysis(code: str):
             connection.rollback()
             return error("Stockfish's recommended move is not legal in this position.")
         best_move_san = board_before.san(best_move)
+    mating_move = board_before.copy()
+    mating_move.push(played_move)
+    gives_mate = mating_move.is_checkmate()
     if missed_win:
         grade = "Missed win"
+    elif gives_mate:
+        grade = "Best"  # delivering checkmate is never "brilliant"
     elif centipawn_loss <= 35 and (
         is_brilliant_sacrifice(board_before, played_move)
         or (centipawn_loss <= 15 and is_brilliant_fork(board_before, played_move))
