@@ -1200,7 +1200,7 @@ input, textarea, select,
 
 /* Mobile: the sign-in panel stacks instead of squeezing the headline into a sliver. */
 @media (max-width: 760px) {
-  .account-panel { display: flex !important; flex-direction: column; align-items: stretch; gap: 22px; padding: 26px 0 24px; }
+  .account-panel:not(.hidden) { display: flex !important; flex-direction: column; align-items: stretch; gap: 22px; padding: 26px 0 24px; }
   .account-panel .intro { width: 100%; }
   .account-panel .intro h1 { max-width: none; font-size: clamp(30px, 9vw, 40px); line-height: 1.08; }
   .account-panel .intro p { max-width: none; }
