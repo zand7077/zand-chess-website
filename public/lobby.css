@@ -1261,3 +1261,12 @@ input, textarea, select,
 .ls-account { margin-top: 22px; padding-top: 18px; border-top: 1px solid #d2cec4; text-align: left; }
 .ls-account .eyebrow { text-align: left; }
 .ls-account h3 { margin: 14px 0 6px; font-size: 14px; }
+
+.feature-menu-popover .menu-download { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border: 0; color: inherit; background: transparent; text-align: left; text-decoration: none; cursor: pointer; }
+.feature-menu-popover .menu-download:hover { background: #f1ede5; }
+.feature-menu-popover .menu-download > span:last-child { display: grid; gap: 2px; }
+.feature-menu-popover .menu-download b { font-size: 12px; }
+.feature-menu-popover .menu-download small { color: #77766f; font-size: 10px; }
+.feature-menu-popover .menu-download.hidden { display: none; }
+.feature-menu-popover a.menu-download { display: grid; grid-template-columns: 38px minmax(0, 1fr); align-items: center; gap: 8px; width: auto; padding: 8px; border-radius: 8px; color: #292a2c; }
+.feature-menu-popover a.menu-download.hidden { display: none; }

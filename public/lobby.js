@@ -1975,7 +1975,10 @@ document.addEventListener("keydown", (event) => {
 });
 
 /* The download card is only for Android phones that are not already using the app. */
-const onAndroidBrowser = /Android/i.test(navigator.userAgent) && !/ChessLarpApp/.test(navigator.userAgent);
+const inAndroidApp = /ChessLarpApp/.test(navigator.userAgent);
+// "Desktop site" mode hides "Android" from the user agent, so also ask the platform hint.
+const onAndroidBrowser = !inAndroidApp && (/Android/i.test(navigator.userAgent) || navigator.userAgentData?.platform === "Android");
+if (inAndroidApp) document.querySelector("#download-menu")?.classList.add("hidden");
 function hideAppDownload() {
   const card = document.querySelector("#app-download");
   if (card) card.hidden = true;
@@ -1985,6 +1988,10 @@ function appCardAllowed() {
   return onAndroidBrowser;
 }
 hideAppDownload();
+document.querySelector("#app-already")?.addEventListener("click", () => {
+  try { localStorage.setItem("chessLarpAppInstalled", "1"); } catch (_error) { /* ignore */ }
+  hideAppDownload();
+});
 document.querySelector("#app-download-link")?.addEventListener("click", () => {
   // Assume it gets installed once they download it; the app itself confirms it on first sign-in.
   try { localStorage.setItem("chessLarpAppInstalled", "1"); } catch (_error) { /* ignore */ }
@@ -1997,7 +2004,7 @@ api("/api/session")
       try { localStorage.setItem("chessLarpAppInstalled", "1"); } catch (_error) { /* ignore */ }
       if (user) void api("/api/app/installed", { method: "POST", body: "{}" }).catch(() => {});
     }
-    if (appCardAllowed() && !(user && user.appInstalled)) document.querySelector("#app-download").hidden = false;
+    if (appCardAllowed()) document.querySelector("#app-download").hidden = false;
     return setAccountView(user);
   })
   .catch((error) => tell(error.message));

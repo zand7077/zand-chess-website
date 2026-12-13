@@ -9,13 +9,13 @@
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <link rel="manifest" href="/manifest.webmanifest">
   <title>Chess | Play with friends</title>
-  <link rel="stylesheet" href="/lobby.css?v=fix-7">
+  <link rel="stylesheet" href="/lobby.css?v=fix-9">
   <link rel="stylesheet" href="/miniboard.css?v=1">
   <script src="/vendor/chess.js?v=0.12.1" defer></script>
   <script src="/sfx.js?v=1" defer></script>
   <script src="/miniboard.js?v=3" defer></script>
   <script src="/bots.js?v=2" defer></script>
-  <script src="/lobby.js?v=fix-6" defer></script>
+  <script src="/lobby.js?v=fix-7" defer></script>
 </head>
 <body>
   <main class="lobby-shell">
@@ -45,6 +45,9 @@
             <button id="shop-toggle" type="button" aria-controls="shop-panel">
               <span class="feature-menu-icon">◆</span><span><b>Shop</b><small>Boards & piece sets</small></span>
             </button>
+            <a id="download-menu" class="menu-download" href="/download/android" download="ChessLarp.apk">
+              <span class="feature-menu-icon">⬇</span><span><b>Downloads</b><small>Android app (APK)</small></span>
+            </a>
             <button id="settings-toggle" type="button">
               <span class="feature-menu-icon">⚙</span><span><b>Settings</b><small>Email, password & sound</small></span>
             </button>
@@ -132,6 +135,7 @@
           Download for Android
         </a>
         <small>On your phone, allow installs from your browser if asked.</small>
+        <button id="app-already" class="text-button" type="button">I already have it</button>
       </div>
     </section>
 
