@@ -637,26 +637,93 @@
     }
   }
 
-  // Hand sign in three stop-motion poses (fingers apart, together, crossed), white
-  // line art on black like the reference frames.
+  // Hand sign in three stop-motion poses (fingers apart, together, crossed), drawn in
+  // white line art with cel shading. Every finger is built from a centre curve with a
+  // tapering width, so it gets real joints, a nail and a rounded tip.
+  const INK = "#0b0910";
+  function bezier(c, t) {
+    const u = 1 - t;
+    return [0, 1].map((k) => u * u * u * c[0][k] + 3 * u * u * t * c[1][k] + 3 * u * t * t * c[2][k] + t * t * t * c[3][k]);
+  }
+  function fingerParts(ctrl, w0, w1, steps = 22) {
+    const pts = [];
+    const normals = [];
+    const widths = [];
+    for (let i = 0; i <= steps; i += 1) {
+      const t = i / steps;
+      const [x, y] = bezier(ctrl, t);
+      const [x2, y2] = bezier(ctrl, Math.min(1, t + 0.01));
+      const [x1, y1] = bezier(ctrl, Math.max(0, t - 0.01));
+      const len = Math.hypot(x2 - x1, y2 - y1) || 1;
+      pts.push([x, y]);
+      normals.push([-(y2 - y1) / len, (x2 - x1) / len]);
+      // Slightly swollen at the knuckles, narrowing to the tip.
+      widths.push((w0 + (w1 - w0) * t) * (1 + 0.06 * Math.sin(t * Math.PI * 3)));
+    }
+    return { pts, normals, widths };
+  }
+  const fmt = (p) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`;
+  function finger(ctrl, w0, w1, { nail = true, creases = [0.38, 0.66], shade = true } = {}) {
+    const { pts, normals, widths } = fingerParts(ctrl, w0, w1);
+    const side = (sign) => pts.map((p, i) => [p[0] + normals[i][0] * widths[i] / 2 * sign, p[1] + normals[i][1] * widths[i] / 2 * sign]);
+    const left = side(1);
+    const right = side(-1);
+    const last = pts.length - 1;
+    const tip = [];
+    const dir = [pts[last][0] - pts[last - 1][0], pts[last][1] - pts[last - 1][1]];
+    const dl = Math.hypot(dir[0], dir[1]) || 1;
+    for (let k = 1; k < 6; k += 1) {
+      const a = (k / 6) * Math.PI;
+      const r = widths[last] / 2;
+      const nx = normals[last][0];
+      const ny = normals[last][1];
+      tip.push([pts[last][0] + nx * Math.cos(a) * r + (dir[0] / dl) * Math.sin(a) * r, pts[last][1] + ny * Math.cos(a) * r + (dir[1] / dl) * Math.sin(a) * r]);
+    }
+    const outline = [...left, ...tip, ...right.slice().reverse()];
+    const d = `M${outline.map(fmt).join("L")}Z`;
+    let out = `<path d="${d}" fill="#fff" stroke="${INK}" stroke-width="3.2" stroke-linejoin="round"/>`;
+    if (shade) {
+      // Cel shadow along one side of the finger.
+      const inner = pts.map((p, i) => [p[0] - normals[i][0] * widths[i] * 0.06, p[1] - normals[i][1] * widths[i] * 0.06]);
+      const shadow = [...right.slice(0, last + 1), ...tip.slice(3), ...inner.slice().reverse()];
+      out += `<path d="M${shadow.map(fmt).join("L")}Z" fill="#c9cde2" opacity=".9"/>`;
+    }
+    out += `<path d="${d}" fill="none" stroke="${INK}" stroke-width="3.2" stroke-linejoin="round"/>`;
+    creases.forEach((t) => {
+      const i = Math.round(t * last);
+      const w = widths[i] * 0.34;
+      const p = pts[i];
+      const n = normals[i];
+      out += `<path d="M${fmt([p[0] - n[0] * w, p[1] - n[1] * w])}Q${fmt([p[0] + (dir[0] / dl) * 1.5, p[1] + (dir[1] / dl) * 1.5])} ${fmt([p[0] + n[0] * w, p[1] + n[1] * w])}" fill="none" stroke="${INK}" stroke-width="1.7" stroke-linecap="round"/>`;
+    });
+    if (nail) {
+      const n0 = Math.round(last * 0.8);
+      const n1 = last;
+      const nailPts = [];
+      for (let i = n0; i <= n1; i += 1) nailPts.push([pts[i][0] + normals[i][0] * widths[i] * 0.3, pts[i][1] + normals[i][1] * widths[i] * 0.3]);
+      for (let i = n1; i >= n0; i -= 1) nailPts.push([pts[i][0] - normals[i][0] * widths[i] * 0.3, pts[i][1] - normals[i][1] * widths[i] * 0.3]);
+      out += `<path d="M${nailPts.map(fmt).join("L")}Z" fill="#f4f5fb" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>`;
+    }
+    return out;
+  }
+  // Index and middle in the three poses; the middle finger is drawn over the index.
   const POSES = [
-    ["M96 166C94 120 90 76 84 34", "M124 166C126 120 132 66 140 18"],
-    ["M97 166C98 120 100 78 102 34", "M123 166C120 120 110 76 104 22"],
-    ["M97 166C100 124 114 86 124 42", "M123 166C118 124 102 84 94 30"],
+    [[[104, 190], [100, 140], [92, 88], [80, 34]], [[130, 184], [132, 132], [140, 70], [154, 12]]],
+    [[[104, 190], [104, 140], [106, 90], [107, 40]], [[130, 184], [126, 132], [116, 72], [108, 24]]],
+    [[[104, 190], [106, 142], [122, 96], [136, 48]], [[130, 184], [126, 138], [104, 94], [92, 38]]],
   ];
-  const HAND_SVG = `<svg viewBox="0 0 200 300" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    ${POSES.map(([a, b], n) => `<g class="hol-pose" style="opacity:0" fill="none" stroke-linecap="round" stroke-linejoin="round">
-      <path d="${a}" stroke="#05030a" stroke-width="25"/><path d="${a}" stroke="#fff" stroke-width="18"/>
-      <path d="${b}" stroke="#05030a" stroke-width="25"/><path d="${b}" stroke="#fff" stroke-width="18"/></g>`).join("")}
-    <g fill="#fff" stroke="#05030a" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
-      <path d="M70 300L74 222C66 196 72 170 92 162L128 162C146 174 150 200 144 226L138 300Z"/>
-      <path d="M134 168C156 162 168 180 160 198C154 210 140 206 136 198"/>
-      <path d="M142 200C162 196 172 216 160 230C152 238 140 230 140 224"/>
-      <path d="M64 236C46 216 56 188 82 194C100 198 114 204 128 198C140 196 142 212 128 218C112 226 90 232 64 236Z"/>
-    </g>
-    <g fill="none" stroke="#05030a" stroke-width="2" stroke-linecap="round" opacity=".7">
-      <path d="M92 176c8 4 18 4 28 0M84 160c-4 8-2 14 2 18"/>
-    </g></svg>`;
+  function buildHandSvg() {
+    const base = `<path d="M98 346C96 316 90 292 82 268C72 240 68 216 76 200C82 190 92 186 104 184L160 184C178 190 186 208 183 232C180 258 168 284 160 310L156 346Z" fill="#fff" stroke="${INK}" stroke-width="3.2" stroke-linejoin="round"/>
+      <path d="M150 190C172 200 178 232 170 262L164 300L162 344L172 344L180 270C186 236 184 206 168 188Z" fill="#c9cde2" opacity=".9"/>
+      <path d="M96 300C100 280 98 262 92 246M110 316C114 296 112 276 108 258M128 322L128 288" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linecap="round" opacity=".55"/>`;
+    const poses = POSES.map(([index, middle]) => `<g class="hol-pose" style="opacity:0">${finger(index, 32, 22)}${finger(middle, 33, 22)}</g>`).join("");
+    // Ring and little finger curled into the palm, thumb pressing over them.
+    const curled = finger([[158, 188], [178, 180], [190, 200], [176, 218]], 24, 20, { creases: [0.35, 0.65], nail: false })
+      + finger([[88, 270], [84, 244], [104, 222], [142, 218]], 29, 21, { creases: [0.5], nail: true });
+    const knuckles = `<path d="M110 196q8 -6 16 0M134 192q8 -6 16 0" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linecap="round"/>`;
+    return `<svg viewBox="0 0 220 350" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${base}${poses}${knuckles}${curled}</svg>`;
+  }
+  const HAND_SVG = buildHandSvg();
 
   function hollow(ctx, fired = false) {
     const { layer, kingRect, kingEl, boardFrame } = ctx;
@@ -679,9 +746,9 @@
     whiteSheet.animate([{ backgroundColor: "#06030c" }, { backgroundColor: "#06030c", offset: (BURST - 420) / SHEET },
       { backgroundColor: "#ffffff", offset: (BURST - 150) / SHEET }, { backgroundColor: "#ffffff" }], { duration: SHEET, fill: "forwards" });
     whiteSheet.animate([{ opacity: 1 }, { opacity: 1, offset: BURST / SHEET }, { opacity: 0 }], { duration: SHEET, fill: "forwards" });
-    const handSize = sq * 5.6;
+    const handSize = Math.min(vh * 0.86, sq * 11);
     const hand = el("div", "hol-hand", intro);
-    Object.assign(hand.style, { width: `${handSize * 0.67}px`, height: `${handSize}px`, left: `${cx - handSize * 0.335}px`, top: `${cy - handSize * 0.62}px` });
+    Object.assign(hand.style, { width: `${handSize * 0.63}px`, height: `${handSize}px`, left: `${vw / 2 - handSize * 0.315}px`, top: `${vh / 2 - handSize * 0.5}px` });
     hand.innerHTML = HAND_SVG;
     hand.animate([{ opacity: 0, transform: "translateY(30px) scale(.94)" }, { opacity: 1, transform: "translateY(0) scale(1)", offset: 0.14 },
       { opacity: 1, transform: "translateY(-6px) scale(1.06)", offset: 0.8 }, { opacity: 1, transform: "translateY(-8px) scale(1.12)", offset: 0.93 }, { opacity: 0, transform: "translateY(-8px) scale(1.2)" }],
@@ -1417,5 +1484,5 @@
     });
   }
 
-  window.ChessMate = { play, brilliant, slash, STYLES };
+  window.ChessMate = { play, brilliant, slash, STYLES, handSvg: HAND_SVG };
 })();
