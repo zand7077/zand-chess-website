@@ -9,13 +9,13 @@
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <link rel="manifest" href="/manifest.webmanifest">
   <title>Chess | Play with friends</title>
-  <link rel="stylesheet" href="/lobby.css?v=fix-6">
+  <link rel="stylesheet" href="/lobby.css?v=fix-7">
   <link rel="stylesheet" href="/miniboard.css?v=1">
   <script src="/vendor/chess.js?v=0.12.1" defer></script>
   <script src="/sfx.js?v=1" defer></script>
   <script src="/miniboard.js?v=3" defer></script>
   <script src="/bots.js?v=2" defer></script>
-  <script src="/lobby.js?v=fix-5" defer></script>
+  <script src="/lobby.js?v=fix-6" defer></script>
 </head>
 <body>
   <main class="lobby-shell">
@@ -412,36 +412,73 @@
       <div id="profile-games" class="profile-games"></div>
     </section>
   </div>
-  <div id="settings-modal" class="invite-time-modal hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
-    <section class="invite-time-card settings-card">
-      <button id="close-settings" class="profile-close" type="button" aria-label="Close settings">×</button>
-      <span class="eyebrow">SETTINGS</span>
-      <h2 id="settings-title">Your settings</h2>
-      <div id="settings-account">
-        <h3>Email</h3>
-        <p id="email-status" class="muted"></p>
-        <form id="email-form" class="settings-form">
-          <label>Email address<input id="email-input" type="email" autocomplete="email" maxlength="254" required></label>
-          <label>Current password<input id="email-password" type="password" autocomplete="current-password" required></label>
-          <div class="settings-actions">
-            <button class="button primary" type="submit">Save email</button>
-            <button id="email-resend" class="button hidden" type="button">Resend confirmation</button>
-            <button id="email-remove" class="button hidden" type="button">Remove email</button>
-          </div>
-        </form>
-        <h3>Change password</h3>
-        <form id="password-form" class="settings-form">
-          <label>Current password<input id="pw-current" type="password" autocomplete="current-password" required></label>
-          <label>New password<input id="pw-new" type="password" autocomplete="new-password" minlength="10" maxlength="128" required></label>
-          <div class="settings-actions"><button class="button primary" type="submit">Change password</button></div>
-        </form>
+  <div id="settings-modal" class="lobby-settings hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="ls-card">
+      <button class="ls-close" id="close-settings" type="button" aria-label="Close settings">×</button>
+      <span class="eyebrow">BOARD & GAME</span>
+      <h2 id="settings-title">Settings</h2>
+      <div class="settings-grid">
+        <label class="setting-row">
+          <span><b>Appearance</b><small>Choose the interface theme</small></span>
+          <select id="ls-theme"><option value="light">Light</option><option value="dark">Dark</option></select>
+        </label>
+        <fieldset class="setting-row setting-fieldset">
+          <legend>Premoves</legend>
+          <label><input type="radio" name="ls-premove" value="multiple" checked> Allow multiple</label>
+          <label><input type="radio" name="ls-premove" value="once"> Allow once</label>
+          <label><input type="radio" name="ls-premove" value="disabled"> Disable</label>
+        </fieldset>
+        <label class="setting-row"><span><b>Board coordinates</b><small>Show files and ranks</small></span><input id="ls-coordinates" type="checkbox" checked></label>
+        <label class="setting-row"><span><b>Move highlights</b><small>Mark selected and previous moves</small></span><input id="ls-highlights" type="checkbox" checked></label>
+        <label class="setting-row"><span><b>Auto-flip board</b><small>Keep your side at the bottom</small></span><input id="ls-autoflip" type="checkbox" checked></label>
+        <label class="setting-row"><span><b>Move sounds</b><small>Play feedback for moves</small></span><input id="ls-sound" type="checkbox" checked></label>
+        <label class="setting-row"><span><b>Coach voices</b><small>Bots and coaches speak their lines aloud</small></span><input id="ls-voice" type="checkbox" checked></label>
+        <label class="setting-row">
+          <span><b>Checkmate effect</b><small>Finisher when a game ends in mate</small></span>
+          <select id="ls-mate">
+            <option value="edit">Edit (beat drop)</option>
+            <option value="shatter">Shatter</option>
+            <option value="fall">Topple</option>
+            <option value="glitch">Glitch</option>
+            <option value="malevolent">Malevolent Mate</option>
+            <option value="hollow">Hollow Mate (Honored One)</option>
+            <option value="hollow-fired">Hollow Mate (Fired)</option>
+            <option value="off">Off</option>
+          </select>
+        </label>
+        <label class="setting-row">
+          <span><b>Checkmate sound</b><small>Custom plays public/sounds/checkmate.mp3 if you add one</small></span>
+          <select id="ls-mate-sound"><option value="built-in">Built-in</option><option value="custom">Custom file</option></select>
+        </label>
+        <label class="setting-row"><span><b>Animations</b><small>Animate captures and move updates</small></span><input id="ls-animations" type="checkbox" checked></label>
       </div>
-      <p id="settings-signin-note" class="muted hidden">Sign in to manage your email and password.</p>
-      <h3>On this device</h3>
-      <label class="setting-line"><input id="pref-sound" type="checkbox"><span>Move and click sounds</span></label>
-      <label class="setting-line"><input id="pref-voice" type="checkbox"><span>Coach voices</span></label>
+      <button id="save-settings" class="ls-save" type="button">Save settings</button>
       <p id="settings-message" class="settings-message" role="status"></p>
-    </section>
+
+      <div class="ls-account">
+        <span class="eyebrow">ACCOUNT</span>
+        <p id="settings-signin-note" class="muted hidden">Sign in to manage your email and password.</p>
+        <div id="settings-account">
+          <h3>Email</h3>
+          <p id="email-status" class="muted"></p>
+          <form id="email-form" class="settings-form">
+            <label>Email address<input id="email-input" type="email" autocomplete="email" maxlength="254" required></label>
+            <label>Current password<input id="email-password" type="password" autocomplete="current-password" required></label>
+            <div class="settings-actions">
+              <button class="button primary" type="submit">Save email</button>
+              <button id="email-resend" class="button hidden" type="button">Resend confirmation</button>
+              <button id="email-remove" class="button hidden" type="button">Remove email</button>
+            </div>
+          </form>
+          <h3>Change password</h3>
+          <form id="password-form" class="settings-form">
+            <label>Current password<input id="pw-current" type="password" autocomplete="current-password" required></label>
+            <label>New password<input id="pw-new" type="password" autocomplete="new-password" minlength="10" maxlength="128" required></label>
+            <div class="settings-actions"><button class="button primary" type="submit">Change password</button></div>
+          </form>
+        </div>
+      </div>
+    </div>
   </div>
   <div id="forgot-modal" class="invite-time-modal hidden" role="dialog" aria-modal="true" aria-labelledby="forgot-title">
     <form id="forgot-form" class="invite-time-card settings-card">

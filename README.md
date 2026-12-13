@@ -163,7 +163,7 @@ python chess_gui.py
 
 ## Email (password resets)
 
-Email is optional. To send confirmation and password-reset emails, set these before starting the server:
+Email is optional. To send confirmation and password-reset emails, put these lines in a file named `.env` next to `app.py` (or set them as environment variables), then restart the server:
 
 ```
 SMTP_HOST=smtp.example.com

@@ -439,10 +439,28 @@ def start_session(user_id: int, remember: bool) -> None:
     session["user_id"] = user_id
 
 
+def load_env_file() -> None:
+    """Read KEY=value lines from a .env file next to app.py (real environment variables win)."""
+    try:
+        text = (ROOT / ".env").read_text(encoding="utf-8")
+    except OSError:
+        return
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+            value = value[1:-1]
+        os.environ.setdefault(key.strip(), value)
+
+
 def create_app(
     database_path: str | Path | None = None,
     secret_key: str | None = None,
 ) -> Flask:
+    load_env_file()
     app = Flask(__name__, static_folder="public", static_url_path="")
     secure_cookies = os.environ.get("CHESS_SECURE_COOKIES")
     if secure_cookies is None:

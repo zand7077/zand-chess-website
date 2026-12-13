@@ -2027,10 +2027,6 @@ function say(id, text, good = false) {
 function readBoardPrefs() {
   try { return JSON.parse(localStorage.getItem("chessBoardSettings") || "{}"); } catch (_error) { return {}; }
 }
-function savePref(key, value) {
-  const current = readBoardPrefs();
-  try { localStorage.setItem("chessBoardSettings", JSON.stringify({ ...current, [key]: value })); } catch (_error) { /* ignore */ }
-}
 async function refreshAccountSettings() {
   const signedIn = Boolean(signedInUser);
   document.querySelector("#settings-account").classList.toggle("hidden", !signedIn);
@@ -2047,19 +2043,45 @@ async function refreshAccountSettings() {
     document.querySelector("#email-remove").classList.toggle("hidden", !info.email);
   } catch (error) { say("#settings-message", error.message); }
 }
+const SETTING_DEFAULTS = { theme: "light", premoves: "multiple", coordinates: true, highlights: true, autoflip: true,
+  sound: true, voice: true, animations: true, mateEffect: "edit", mateSound: "built-in" };
+function fillSettingsForm() {
+  const prefs = { ...SETTING_DEFAULTS, ...readBoardPrefs() };
+  document.querySelector("#ls-theme").value = prefs.theme;
+  const radio = document.querySelector(`input[name="ls-premove"][value="${prefs.premoves}"]`);
+  if (radio) radio.checked = true;
+  ["coordinates", "highlights", "autoflip", "sound", "voice", "animations"].forEach((key) => {
+    document.querySelector(`#ls-${key}`).checked = prefs[key] !== false;
+  });
+  document.querySelector("#ls-mate").value = prefs.mateEffect;
+  document.querySelector("#ls-mate-sound").value = prefs.mateSound;
+}
 document.querySelector("#settings-toggle").addEventListener("click", () => {
   document.querySelector(".feature-menu")?.removeAttribute("open");
-  const prefs = readBoardPrefs();
-  document.querySelector("#pref-sound").checked = prefs.sound !== false;
-  document.querySelector("#pref-voice").checked = prefs.voice !== false;
+  fillSettingsForm();
   say("#settings-message", "");
   settingsModal.classList.remove("hidden");
   void refreshAccountSettings();
 });
+document.querySelector("#save-settings").addEventListener("click", () => {
+  const next = {
+    ...readBoardPrefs(),
+    theme: document.querySelector("#ls-theme").value,
+    premoves: document.querySelector('input[name="ls-premove"]:checked')?.value || "multiple",
+    coordinates: document.querySelector("#ls-coordinates").checked,
+    highlights: document.querySelector("#ls-highlights").checked,
+    autoflip: document.querySelector("#ls-autoflip").checked,
+    sound: document.querySelector("#ls-sound").checked,
+    voice: document.querySelector("#ls-voice").checked,
+    animations: document.querySelector("#ls-animations").checked,
+    mateEffect: document.querySelector("#ls-mate").value,
+    mateSound: document.querySelector("#ls-mate-sound").value,
+  };
+  try { localStorage.setItem("chessBoardSettings", JSON.stringify(next)); } catch (_error) { /* ignore */ }
+  say("#settings-message", "Settings saved.", true);
+});
 document.querySelector("#close-settings").addEventListener("click", () => settingsModal.classList.add("hidden"));
 settingsModal.addEventListener("click", (event) => { if (event.target === settingsModal) settingsModal.classList.add("hidden"); });
-document.querySelector("#pref-sound").addEventListener("change", (event) => savePref("sound", event.target.checked));
-document.querySelector("#pref-voice").addEventListener("change", (event) => savePref("voice", event.target.checked));
 
 document.querySelector("#email-form").addEventListener("submit", async (event) => {
   event.preventDefault();
