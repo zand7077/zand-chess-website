@@ -8,3 +8,4 @@ Palindrome code 2025.py
 test_*.py
 .secret_key
 public/downloads/*.apk
+.env

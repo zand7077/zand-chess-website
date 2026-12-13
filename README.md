@@ -160,3 +160,18 @@ The standalone Python desktop game is still available separately:
 ```powershell
 python chess_gui.py
 ```
+
+## Email (password resets)
+
+Email is optional. To send confirmation and password-reset emails, put these lines in a file named `.env` next to `app.py` (or set them as environment variables), then restart the server:
+
+```
+SMTP_HOST=smtp.example.com
+SMTP_PORT=587          # 465 with SMTP_SSL=1 for implicit TLS
+SMTP_USER=you@example.com
+SMTP_PASSWORD=app-password
+SMTP_FROM="Chess <you@example.com>"
+SITE_URL=https://chesslarp.dynv6.net
+```
+
+Without them, players can still save an email but it can't be confirmed, and reset emails are disabled.

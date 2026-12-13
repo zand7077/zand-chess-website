@@ -1223,3 +1223,41 @@ input, textarea, select,
 
 #daily-mode-badge { font-size: 12px; white-space: normal; text-align: right; }
 #daily-mode-badge.done { color: #3f7d2e; }
+
+/* Settings, forgot-password and reset dialogs */
+.settings-card h3 { margin: 18px 0 8px; font-size: 14px; }
+.settings-form { display: grid; gap: 10px; }
+.settings-form label { display: grid; gap: 4px; font-size: 13px; font-weight: 700; }
+.settings-form input { min-height: 42px; padding: 0 12px; border: 1px solid var(--edge); border-radius: 8px; font: inherit; }
+.settings-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.setting-line { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 14px; }
+.settings-message { min-height: 20px; margin: 12px 0 0; font-size: 13px; font-weight: 700; }
+.settings-message.bad { color: #b3392f; }
+.settings-message.good { color: #3f7d2e; }
+#forgot-open { display: block; margin-top: 6px; }
+#settings-modal, #forgot-modal, #reset-modal { z-index: 950; }
+.invite-time-card label.setting-line { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 10px; text-align: left; }
+.setting-line input { flex: none; width: 18px; height: 18px; min-height: 0; margin: 0; }
+.setting-line span { flex: 1; text-align: left; font-weight: 600; }
+
+/* Settings dialog: same look as the in-game settings */
+.lobby-settings { position: fixed; z-index: 950; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(36,34,31,.62); }
+.lobby-settings.hidden { display: none; }
+.ls-card { position: relative; width: min(520px, calc(100vw - 32px)); max-height: 88vh; overflow: auto; padding: 30px; border: 1px solid #d2cec4; border-radius: 6px; color: #292a2c; background: #f5f2eb; box-shadow: 0 18px 55px #17161440; text-align: center; }
+.ls-card h2 { margin: 7px 0 0; font-size: 23px; }
+.ls-card .eyebrow { display: block; }
+.ls-close { position: absolute; top: 12px; right: 15px; border: 0; color: #77766f; background: transparent; cursor: pointer; font-size: 24px; }
+.settings-grid { display: grid; gap: 8px; margin: 14px 0; text-align: left; }
+.setting-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 54px; border: 1px solid #d2cec4; border-radius: 8px; padding: 9px 11px; background: #fffefa; }
+.setting-row span { display: grid; gap: 2px; }
+.setting-row span b { font-size: 12px; }
+.setting-row span small { color: #77766f; font-size: 11px; }
+.setting-row select { width: 112px; border: 1px solid #d2cec4; border-radius: 6px; padding: 8px; background: #fffefa; color: #292a2c; }
+.setting-row input[type="checkbox"] { flex: none; width: 18px; height: 18px; accent-color: #303237; }
+.setting-fieldset { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.setting-fieldset legend { grid-column: 1 / -1; padding: 0 3px; color: #77766f; font-size: 10px; font-weight: 800; text-transform: uppercase; }
+.setting-fieldset label { display: flex; align-items: center; gap: 5px; color: #292a2c; font-size: 11px; }
+.ls-save { width: 100%; min-height: 44px; border: 1px solid #303237; border-radius: 8px; color: #fffefa; background: #303237; box-shadow: 0 3px 0 #17191c; font-weight: 800; cursor: pointer; }
+.ls-account { margin-top: 22px; padding-top: 18px; border-top: 1px solid #d2cec4; text-align: left; }
+.ls-account .eyebrow { text-align: left; }
+.ls-account h3 { margin: 14px 0 6px; font-size: 14px; }
