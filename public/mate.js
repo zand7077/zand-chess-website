@@ -706,22 +706,41 @@
     }
     return out;
   }
-  // Index and middle in the three poses; the middle finger is drawn over the index.
-  const POSES = [
-    [[[104, 190], [100, 140], [92, 88], [80, 34]], [[130, 184], [132, 132], [140, 70], [154, 12]]],
-    [[[104, 190], [104, 140], [106, 90], [107, 40]], [[130, 184], [126, 132], [116, 72], [108, 24]]],
-    [[[104, 190], [106, 142], [122, 96], [136, 48]], [[130, 184], [126, 138], [104, 94], [92, 38]]],
+  // Key poses for index and middle (apart, together, crossed); the frames in between
+  // are interpolated so the fingers glide into the cross instead of jumping.
+  const KEYS = [
+    { index: [[104, 190], [100, 140], [92, 88], [80, 34]], middle: [[130, 184], [132, 132], [140, 70], [154, 12]], thumb: [[80, 276], [74, 250], [96, 232], [128, 236]] },
+    { index: [[104, 190], [104, 140], [106, 90], [107, 40]], middle: [[130, 184], [126, 132], [116, 72], [108, 24]], thumb: [[84, 272], [80, 246], [102, 226], [136, 228]] },
+    { index: [[104, 190], [106, 142], [122, 96], [136, 48]], middle: [[130, 184], [126, 138], [104, 94], [92, 38]], thumb: [[88, 270], [84, 244], [104, 222], [142, 218]] },
   ];
+  const lerpCurve = (a, b, t) => a.map((p, i) => [p[0] + (b[i][0] - p[0]) * t, p[1] + (b[i][1] - p[1]) * t]);
+  const HAND_FRAMES = 14;
+  function poseAt(t) {
+    // Slow start, quicker cross, soft landing.
+    const e = t < 0.5 ? 2 * t * t : 1 - ((-2 * t + 2) ** 2) / 2;
+    const seg = e * 2;
+    const [from, to, k] = seg < 1 ? [KEYS[0], KEYS[1], seg] : [KEYS[1], KEYS[2], seg - 1];
+    const curl = Math.sin(e * Math.PI) * 5; // fingers flex a little as they pass each other
+    const lift = (c) => c.map((p, i) => (i === 3 ? [p[0], p[1] + curl] : p));
+    return {
+      index: lift(lerpCurve(from.index, to.index, k)),
+      middle: lift(lerpCurve(from.middle, to.middle, k)),
+      thumb: lerpCurve(from.thumb, to.thumb, k),
+    };
+  }
   function buildHandSvg() {
     const base = `<path d="M98 346C96 316 90 292 82 268C72 240 68 216 76 200C82 190 92 186 104 184L160 184C178 190 186 208 183 232C180 258 168 284 160 310L156 346Z" fill="#fff" stroke="${INK}" stroke-width="3.2" stroke-linejoin="round"/>
       <path d="M150 190C172 200 178 232 170 262L164 300L162 344L172 344L180 270C186 236 184 206 168 188Z" fill="#c9cde2" opacity=".9"/>
       <path d="M96 300C100 280 98 262 92 246M110 316C114 296 112 276 108 258M128 322L128 288" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linecap="round" opacity=".55"/>`;
-    const poses = POSES.map(([index, middle]) => `<g class="hol-pose" style="opacity:0">${finger(index, 32, 22)}${finger(middle, 33, 22)}</g>`).join("");
-    // Ring and little finger curled into the palm, thumb pressing over them.
-    const curled = finger([[158, 188], [178, 180], [190, 200], [176, 218]], 24, 20, { creases: [0.35, 0.65], nail: false })
-      + finger([[88, 270], [84, 244], [104, 222], [142, 218]], 29, 21, { creases: [0.5], nail: true });
     const knuckles = `<path d="M110 196q8 -6 16 0M134 192q8 -6 16 0" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linecap="round"/>`;
-    return `<svg viewBox="0 0 220 350" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${base}${poses}${knuckles}${curled}</svg>`;
+    const frames = [];
+    for (let n = 0; n < HAND_FRAMES; n += 1) {
+      const pose = poseAt(n / (HAND_FRAMES - 1));
+      frames.push(`<g class="hol-pose" style="opacity:0">${finger(pose.index, 32, 22)}${finger(pose.middle, 33, 22)}${knuckles}`
+        + finger([[158, 188], [178, 180], [190, 200], [176, 218]], 24, 20, { creases: [0.35, 0.65], nail: false })
+        + finger(pose.thumb, 29, 21, { creases: [0.5], nail: true }) + "</g>");
+    }
+    return `<svg viewBox="0 0 220 350" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${base}${frames.join("")}</svg>`;
   }
   const HAND_SVG = buildHandSvg();
 
@@ -750,13 +769,21 @@
     const hand = el("div", "hol-hand", intro);
     Object.assign(hand.style, { width: `${handSize * 0.63}px`, height: `${handSize}px`, left: `${vw / 2 - handSize * 0.315}px`, top: `${vh / 2 - handSize * 0.5}px` });
     hand.innerHTML = HAND_SVG;
-    hand.animate([{ opacity: 0, transform: "translateY(30px) scale(.94)" }, { opacity: 1, transform: "translateY(0) scale(1)", offset: 0.14 },
-      { opacity: 1, transform: "translateY(-6px) scale(1.06)", offset: 0.8 }, { opacity: 1, transform: "translateY(-8px) scale(1.12)", offset: 0.93 }, { opacity: 0, transform: "translateY(-8px) scale(1.2)" }],
-      { duration: BURST - 20, delay: 60, easing: "linear", fill: "both" });
-    // Stop-motion: apart -> together -> crossed, then held while the white-out builds.
+    // The whole hand moves too: it rises in tilted, sways as the fingers cross, then settles.
+    hand.animate([
+      { opacity: 0, transform: "translate(-18px, 46px) rotate(-9deg) scale(.92)" },
+      { opacity: 1, transform: "translate(-8px, 20px) rotate(-6deg) scale(.96)", offset: 0.12 },
+      { opacity: 1, transform: "translate(4px, 4px) rotate(-1deg) scale(1)", offset: 0.4 },
+      { opacity: 1, transform: "translate(8px, -6px) rotate(4deg) scale(1.03)", offset: 0.62 },
+      { opacity: 1, transform: "translate(2px, -10px) rotate(1deg) scale(1.08)", offset: 0.88 },
+      { opacity: 0, transform: "translate(0, -14px) rotate(0deg) scale(1.2)" },
+    ], { duration: BURST - 20, delay: 60, easing: "cubic-bezier(.3,.1,.3,1)", fill: "both" });
+    // Frame-by-frame fingers (14 drawn frames at ~70ms each), then the last frame is held.
     const poses = hand.querySelectorAll(".hol-pose");
-    [[0, 0, 330], [1, 330, 640], [2, 640, BURST]].forEach(([n, from, to]) => {
-      poses[n]?.animate([{ opacity: 1 }, { opacity: 1 }], { duration: to - from, delay: from + 60, fill: "none" });
+    const FRAME_MS = 70;
+    poses.forEach((pose, n) => {
+      const last = n === poses.length - 1;
+      pose.animate([{ opacity: 1 }, { opacity: 1 }], { duration: last ? BURST : FRAME_MS, delay: 160 + n * FRAME_MS, fill: "none" });
     });
     // White-out explodes outward into a dense, bright tunnel of speed lines.
     const tunnel = el("div", "hol-tunnel", intro);
