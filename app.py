@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import smtplib
+import sys
 from email.message import EmailMessage
 import json
 import os
@@ -2093,6 +2094,7 @@ def send_email_in_background(to: str, subject: str, body: str) -> None:
     def work() -> None:
         try:
             send_email(to, subject, body)
+            print(f"Email sent to {to}: {subject}", flush=True)
         except Exception as exc:  # never break a request over a mail failure
             print(f"Could not send email to {to}: {exc}", flush=True)
 
@@ -2297,7 +2299,11 @@ def forgot_password():
         """,
         (identifier, identifier.lower()),
     ).fetchone()
+    if row is None:
+        print(f"Password reset: no account with a confirmed email matches {identifier!r}. "
+              "Add an email in Settings and open the confirmation link first.", flush=True)
     if row is not None:
+        print(f"Password reset: sending a reset link to {row['email']}.", flush=True)
         token = make_token(row["id"], "reset")
         send_email_in_background(
             row["email"],
@@ -4248,6 +4254,13 @@ def respond_to_new_game(code: str):
 
 app = create_app()
 
+
+if __name__ == "__main__" and len(sys.argv) > 2 and sys.argv[1] == "test-email":
+    # python3 app.py test-email you@example.com  -> sends one test message and shows any error
+    load_env_file()
+    send_email(sys.argv[2], "Chess email test", "If you can read this, email sending works.")
+    print("Sent.")
+    raise SystemExit(0)
 
 if __name__ == "__main__":
     production = os.environ.get("CHESS_ENV", "").lower() == "production"
