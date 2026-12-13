@@ -764,7 +764,7 @@ async function finishPuzzle(finalMove) {
   document.querySelector("#puzzle-solution").disabled = true;
   document.querySelector("#puzzle-retry").disabled = false;
   document.querySelector("#puzzle-next").classList.toggle("hidden", rush.active);
-  document.querySelector("#puzzle-next").textContent = pz.mode === "daily" ? "Play rated puzzles" : "Next puzzle";
+  document.querySelector("#puzzle-next").textContent = "Next puzzle";
   if (rush.active) {
     rush.solved += 1;
     updateRushHud();
