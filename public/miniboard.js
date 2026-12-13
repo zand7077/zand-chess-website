@@ -101,6 +101,7 @@
       this.marks.clear();
       this.render();
       if (animate) this.animate(move.from, move.to);
+      try { window.ChessSfx?.play(window.ChessSfx.forSan(move.san)); } catch (_error) { /* optional */ }
       return move;
     }
 
@@ -115,6 +116,7 @@
     flashWrong(squareName) {
       const square = this.squares.get(squareName);
       if (!square) return;
+      try { window.ChessSfx?.play("wrong"); } catch (_error) { /* optional */ }
       square.classList.remove("mb-wrong");
       void square.offsetWidth;
       square.classList.add("mb-wrong");
@@ -151,12 +153,13 @@
     handleClick(name) {
       if (!this.interactive || !name) return;
       if (!this.selected) {
-        if (this.ownsPiece(name)) { this.selected = name; this.render(); }
+        if (this.ownsPiece(name)) { this.selected = name; this.render(); try { window.ChessSfx?.play("select"); } catch (_error) { /* optional */ } }
         return;
       }
       if (this.ownsPiece(name)) {
         this.selected = name === this.selected ? null : name;
         this.render();
+        if (this.selected) { try { window.ChessSfx?.play("select"); } catch (_error) { /* optional */ } }
         return;
       }
       void this.attempt(this.selected, name);

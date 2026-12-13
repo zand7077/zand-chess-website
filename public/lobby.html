@@ -9,12 +9,13 @@
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <link rel="manifest" href="/manifest.webmanifest">
   <title>Chess | Play with friends</title>
-  <link rel="stylesheet" href="/lobby.css?v=neo-puzzles-1">
+  <link rel="stylesheet" href="/lobby.css?v=fix-3">
   <link rel="stylesheet" href="/miniboard.css?v=1">
   <script src="/vendor/chess.js?v=0.12.1" defer></script>
-  <script src="/miniboard.js?v=1" defer></script>
-  <script src="/bots.js?v=1" defer></script>
-  <script src="/lobby.js?v=neo-puzzles-1" defer></script>
+  <script src="/sfx.js?v=1" defer></script>
+  <script src="/miniboard.js?v=2" defer></script>
+  <script src="/bots.js?v=2" defer></script>
+  <script src="/lobby.js?v=fix-2" defer></script>
 </head>
 <body>
   <main class="lobby-shell">
@@ -44,9 +45,11 @@
             <button id="shop-toggle" type="button" aria-controls="shop-panel">
               <span class="feature-menu-icon">◆</span><span><b>Shop</b><small>Boards & piece sets</small></span>
             </button>
+            <button id="logout-button" class="menu-signout hidden" type="button">
+              <span class="feature-menu-icon">⎋</span><span><b>Sign out</b><small>Log out of this device</small></span>
+            </button>
           </div>
         </details>
-        <button id="logout-button" class="button quiet hidden" type="button">Sign out</button>
       </div>
     </header>
     <div id="home-content">
@@ -112,7 +115,7 @@
       <p class="hint">Choose a clock for both players. No account is needed to play in a room.</p>
     </section>
 
-    <section id="app-download" class="app-download" aria-labelledby="app-download-title">
+    <section id="app-download" class="app-download" hidden aria-labelledby="app-download-title">
       <img class="app-download-icon" src="/icons/icon.svg" alt="" width="64" height="64">
       <div class="app-download-text">
         <span class="eyebrow">ANDROID APP</span>
@@ -185,7 +188,7 @@
       <section id="puzzle-profile" class="puzzle-profile">
         <div><span class="eyebrow">PUZZLE RATING</span><strong id="puzzle-profile-rating">800</strong></div>
         <div><span class="eyebrow">SOLVED</span><strong id="puzzle-profile-solved">0</strong></div>
-        <div><span class="eyebrow">DAILY STREAK</span><strong id="puzzle-profile-streak">0</strong></div>
+        <div><span class="eyebrow">DAILY PUZZLE STREAK</span><strong id="puzzle-profile-streak">0</strong></div>
       </section>
       <section id="puzzle-mode-grid" class="puzzle-mode-grid">
         <button type="button" class="puzzle-mode-card" data-puzzle-mode="rated">
@@ -196,7 +199,7 @@
         <button type="button" class="puzzle-mode-card" data-puzzle-mode="daily">
           <span class="puzzle-mode-icon" aria-hidden="true">▣</span>
           <span><b>Daily Puzzle</b><small>One new challenge every day</small></span>
-          <strong>Today</strong>
+          <strong id="daily-mode-badge">Today</strong>
         </button>
         <button type="button" class="puzzle-mode-card" data-puzzle-mode="rush">
           <span class="puzzle-mode-icon" aria-hidden="true">⚡</span>

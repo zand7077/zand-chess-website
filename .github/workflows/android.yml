@@ -64,3 +64,5 @@ jobs:
               --target "$GITHUB_SHA"
           fi
           gh release upload android-latest ChessLarp.apk --clobber
+          gh release edit android-latest \
+            --notes "Latest Android build. Download ChessLarp.apk and open it on your phone to install. versionCode=${{ github.run_number }}"

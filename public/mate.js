@@ -3,7 +3,7 @@
 // "glitch" (RGB-split glitch-out). Everything is drawn in a temporary overlay,
 // so the real board is never modified.
 (function () {
-  const STYLES = ["edit", "shatter", "fall", "glitch", "malevolent"];
+  const STYLES = ["edit", "shatter", "fall", "glitch", "malevolent", "hollow", "hollow-fired"];
   const reduced = () =>
     window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -34,6 +34,7 @@
     const now = ctx.currentTime;
     // The drop lands after the three beat hits in the edit style.
     if (style === "malevolent") { malevolentSound(ctx, now); return; }
+    if (style === "hollow" || style === "hollow-fired") { hollowSound(ctx, now, style === "hollow-fired"); return; }
     const t = now + (style === "edit" ? 1.09 : 0);
     if (style === "edit") {
       // Three punchy hits on the beat, then the drop.
@@ -139,7 +140,7 @@
   function banner(layer, winner, style) {
     const wrap = el("div", `mate-banner mate-banner-${style}`, layer);
     const word = el("div", "mate-word", wrap);
-    word.textContent = style === "malevolent" ? "MALEVOLENT MATE" : "CHECKMATE";
+    word.textContent = style === "malevolent" ? "MALEVOLENT MATE" : style === "hollow" || style === "hollow-fired" ? "HOLLOW MATE" : "CHECKMATE";
     word.dataset.text = word.textContent;
     const sub = el("div", "mate-sub", wrap);
     sub.textContent = `${winner} wins`;
@@ -516,6 +517,446 @@
     });
   }
 
+
+  // "Hollow Mate": the honored-one moment. A calm blue cosmos, the line
+  // spoken over it, a blue and a red orb drawn toward each other, merging
+  // into a purple sphere that fires a beam through the king and erases it.
+  // INTRO is the opening: white flash, ink burst, purple speed-line tunnel.
+  const INTRO = 3000;
+  const HOL = { orbs: INTRO + 300, merge: INTRO + 2700, fire: INTRO + 3150, end: INTRO + 4000 };
+
+  function hollowSound(ctx, now, fired) {
+    const master = ctx.createGain();
+    master.gain.value = 0.6;
+    master.connect(ctx.destination);
+    // Two tones, one for each orb, gliding toward each other until they meet.
+    [[220, 330], [330, 330]].forEach(([from, to], idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = idx ? "sawtooth" : "sine";
+      osc.frequency.setValueAtTime(from * (idx ? 1.5 : 1), now + HOL.orbs / 1000);
+      osc.frequency.exponentialRampToValueAtTime(to, now + HOL.merge / 1000);
+      gain.gain.setValueAtTime(0.0001, now + HOL.orbs / 1000);
+      gain.gain.exponentialRampToValueAtTime(0.16, now + HOL.merge / 1000);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + HOL.fire / 1000);
+      osc.connect(gain).connect(master);
+      osc.start(now + HOL.orbs / 1000);
+      osc.stop(now + HOL.fire / 1000 + 0.1);
+    });
+    // Energy crackle as the two orbs spiral around each other.
+    const crackle = noise(ctx, (HOL.merge - HOL.orbs) / 1000);
+    const crackleFilter = ctx.createBiquadFilter();
+    const crackleGain = ctx.createGain();
+    crackleFilter.type = "highpass";
+    crackleFilter.frequency.value = 4500;
+    crackleGain.gain.setValueAtTime(0.0001, now + HOL.orbs / 1000);
+    crackleGain.gain.exponentialRampToValueAtTime(0.35, now + HOL.merge / 1000);
+    crackle.connect(crackleFilter).connect(crackleGain).connect(master);
+    crackle.start(now + HOL.orbs / 1000);
+    // Merge: a deep thump and rising whine while the purple charges.
+    const merge = HOL.merge / 1000;
+    const thump = ctx.createOscillator();
+    const thumpGain = ctx.createGain();
+    thump.type = "sine";
+    thump.frequency.setValueAtTime(100, now + merge);
+    thump.frequency.exponentialRampToValueAtTime(40, now + merge + 0.5);
+    thumpGain.gain.setValueAtTime(0.0001, now + merge);
+    thumpGain.gain.exponentialRampToValueAtTime(0.9, now + merge + 0.02);
+    thumpGain.gain.exponentialRampToValueAtTime(0.0001, now + merge + 0.7);
+    thump.connect(thumpGain).connect(master);
+    thump.start(now + merge);
+    thump.stop(now + merge + 0.8);
+    const whine = ctx.createOscillator();
+    const whineGain = ctx.createGain();
+    whine.type = "triangle";
+    whine.frequency.setValueAtTime(300, now + merge);
+    whine.frequency.exponentialRampToValueAtTime(2400, now + HOL.fire / 1000);
+    whineGain.gain.setValueAtTime(0.0001, now + merge);
+    whineGain.gain.exponentialRampToValueAtTime(0.14, now + HOL.fire / 1000 - 0.02);
+    whineGain.gain.exponentialRampToValueAtTime(0.0001, now + HOL.fire / 1000);
+    whine.connect(whineGain).connect(master);
+    whine.start(now + merge);
+    whine.stop(now + HOL.fire / 1000 + 0.05);
+    // Fire: a huge low boom plus a long rushing roar.
+    const fire = HOL.fire / 1000 + (fired ? 0.24 : 0);
+    const boom = ctx.createOscillator();
+    const boomGain = ctx.createGain();
+    boom.type = "sine";
+    boom.frequency.setValueAtTime(90, now + fire);
+    boom.frequency.exponentialRampToValueAtTime(24, now + fire + 1.2);
+    boomGain.gain.setValueAtTime(0.0001, now + fire);
+    boomGain.gain.exponentialRampToValueAtTime(1, now + fire + 0.02);
+    boomGain.gain.exponentialRampToValueAtTime(0.0001, now + fire + 1.5);
+    boom.connect(boomGain).connect(master);
+    boom.start(now + fire);
+    boom.stop(now + fire + 1.6);
+    const roar = noise(ctx, 1.4);
+    const roarFilter = ctx.createBiquadFilter();
+    const roarGain = ctx.createGain();
+    roarFilter.type = "bandpass";
+    roarFilter.frequency.setValueAtTime(3000, now + fire);
+    roarFilter.frequency.exponentialRampToValueAtTime(300, now + fire + 1.2);
+    roarGain.gain.setValueAtTime(0.0001, now + fire);
+    roarGain.gain.exponentialRampToValueAtTime(0.9, now + fire + 0.03);
+    roarGain.gain.exponentialRampToValueAtTime(0.0001, now + fire + 1.3);
+    roar.connect(roarFilter).connect(roarGain).connect(master);
+    roar.start(now + fire);
+  }
+
+  // Organic ink-splat silhouette: a wobbly blob with a few flicked edges.
+  function inkBlobSvg(color, spikes = 30) {
+    const n = Math.max(60, spikes * 3);
+    const waves = Array.from({ length: 6 }, (_, k) => ({ k: k + 3, a: (0.1 / (1 + k * 0.35)) * (0.6 + Math.random()), p: Math.random() * 6.28 }));
+    let pts = "";
+    for (let i = 0; i < n; i += 1) {
+      const ang = (i / n) * Math.PI * 2;
+      let r = 0.62;
+      waves.forEach((w) => { r += w.a * Math.sin(w.k * ang + w.p); });
+      if (Math.random() < 0.09) r += 0.16 + Math.random() * 0.14; // flicked drip
+      r = Math.min(r, 0.98);
+      pts += `${(50 + 50 * r * Math.cos(ang)).toFixed(1)},${(50 + 50 * r * Math.sin(ang)).toFixed(1)} `;
+    }
+    return `<svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden="true"><polygon points="${pts}" fill="${color}" stroke="${color}" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
+  }
+
+  // A single, continuous tunnel of speed lines: every line streams outward
+  // forever on its own clock, so nothing ever "pops" in as a new frame.
+  function streamLines(container, cx, cy, sq, reach, count, palette) {
+    for (let i = 0; i < count; i += 1) {
+      const ang = (Math.random() * 360).toFixed(1);
+      const len = reach * (0.25 + Math.random() * 0.5);
+      const line = el("div", "hol-streak", container);
+      const color = palette[Math.floor(Math.random() * palette.length)];
+      Object.assign(line.style, { left: `${cx}px`, top: `${cy}px`, width: `${len}px`, height: `${(0.8 + Math.random() * 2.8).toFixed(1)}px`, background: `linear-gradient(90deg, #0000, ${color} 70%, #fff)`, boxShadow: `0 0 8px ${color}` });
+      line.animate(
+        [{ transform: `rotate(${ang}deg) translateX(${sq * 0.7}px) scaleX(.15)`, opacity: 0 },
+         { transform: `rotate(${ang}deg) translateX(${reach * 0.3}px) scaleX(.7)`, opacity: 1, offset: 0.35 },
+         { transform: `rotate(${ang}deg) translateX(${reach}px) scaleX(1)`, opacity: 0.9 }],
+        { duration: 520 + Math.random() * 520, delay: -Math.random() * 1000, iterations: Infinity, easing: "cubic-bezier(.45,0,.9,.6)" },
+      );
+    }
+  }
+
+  // Hand sign in three stop-motion poses (fingers apart, together, crossed), white
+  // line art on black like the reference frames.
+  const POSES = [
+    ["M96 166C94 120 90 76 84 34", "M124 166C126 120 132 66 140 18"],
+    ["M97 166C98 120 100 78 102 34", "M123 166C120 120 110 76 104 22"],
+    ["M97 166C100 124 114 86 124 42", "M123 166C118 124 102 84 94 30"],
+  ];
+  const HAND_SVG = `<svg viewBox="0 0 200 300" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    ${POSES.map(([a, b], n) => `<g class="hol-pose" style="opacity:0" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="${a}" stroke="#05030a" stroke-width="25"/><path d="${a}" stroke="#fff" stroke-width="18"/>
+      <path d="${b}" stroke="#05030a" stroke-width="25"/><path d="${b}" stroke="#fff" stroke-width="18"/></g>`).join("")}
+    <g fill="#fff" stroke="#05030a" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M70 300L74 222C66 196 72 170 92 162L128 162C146 174 150 200 144 226L138 300Z"/>
+      <path d="M134 168C156 162 168 180 160 198C154 210 140 206 136 198"/>
+      <path d="M142 200C162 196 172 216 160 230C152 238 140 230 140 224"/>
+      <path d="M64 236C46 216 56 188 82 194C100 198 114 204 128 198C140 196 142 212 128 218C112 226 90 232 64 236Z"/>
+    </g>
+    <g fill="none" stroke="#05030a" stroke-width="2" stroke-linecap="round" opacity=".7">
+      <path d="M92 176c8 4 18 4 28 0M84 160c-4 8-2 14 2 18"/>
+    </g></svg>`;
+
+  function hollow(ctx, fired = false) {
+    const { layer, kingRect, kingEl, boardFrame } = ctx;
+    const cx = kingRect.left + kingRect.width / 2;
+    const cy = kingRect.top + kingRect.height / 2;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const sq = kingRect.width;
+
+    // The void: pitch black, a swirling blue vortex around a black hole at the
+    // king, white ink splashing in from the edges, black ink splatted on the vortex.
+    // Opening, as in the domain-expansion cut: a white flash, black ink erupting
+    // behind the king, then a purple speed-line tunnel ending in a white-out.
+    const T0 = INTRO;
+    const intro = el("div", "hol-intro", layer);
+    const BURST = 1200; // the white-out explodes into the speed lines here
+    const whiteSheet = el("div", "hol-sheet", intro);
+    const SHEET = BURST + 150;
+    // Black stage for the hand, then a white-out that explodes into the speed lines.
+    whiteSheet.animate([{ backgroundColor: "#06030c" }, { backgroundColor: "#06030c", offset: (BURST - 420) / SHEET },
+      { backgroundColor: "#ffffff", offset: (BURST - 150) / SHEET }, { backgroundColor: "#ffffff" }], { duration: SHEET, fill: "forwards" });
+    whiteSheet.animate([{ opacity: 1 }, { opacity: 1, offset: BURST / SHEET }, { opacity: 0 }], { duration: SHEET, fill: "forwards" });
+    const handSize = sq * 5.6;
+    const hand = el("div", "hol-hand", intro);
+    Object.assign(hand.style, { width: `${handSize * 0.67}px`, height: `${handSize}px`, left: `${cx - handSize * 0.335}px`, top: `${cy - handSize * 0.62}px` });
+    hand.innerHTML = HAND_SVG;
+    hand.animate([{ opacity: 0, transform: "translateY(30px) scale(.94)" }, { opacity: 1, transform: "translateY(0) scale(1)", offset: 0.14 },
+      { opacity: 1, transform: "translateY(-6px) scale(1.06)", offset: 0.8 }, { opacity: 1, transform: "translateY(-8px) scale(1.12)", offset: 0.93 }, { opacity: 0, transform: "translateY(-8px) scale(1.2)" }],
+      { duration: BURST - 20, delay: 60, easing: "linear", fill: "both" });
+    // Stop-motion: apart -> together -> crossed, then held while the white-out builds.
+    const poses = hand.querySelectorAll(".hol-pose");
+    [[0, 0, 330], [1, 330, 640], [2, 640, BURST]].forEach(([n, from, to]) => {
+      poses[n]?.animate([{ opacity: 1 }, { opacity: 1 }], { duration: to - from, delay: from + 60, fill: "none" });
+    });
+    // White-out explodes outward into a dense, bright tunnel of speed lines.
+    const tunnel = el("div", "hol-tunnel", intro);
+    tunnel.animate([{ opacity: 0 }, { opacity: 0, offset: BURST / T0 }, { opacity: 0.55, offset: (BURST + 220) / T0 }, { opacity: 1, offset: (BURST + 700) / T0 }, { opacity: 1, offset: 0.94 }, { opacity: 0 }], { duration: T0, fill: "forwards" });
+    streamLines(tunnel, cx, cy, sq, Math.max(vw, vh) * 0.8, 340, ["#ffffff", "#f0d4ff", "#c77dff", "#a24dff", "#ff4fa8", "#ff5a5a", "#7aa8ff"]);
+    const burst = el("div", "hol-burst", intro);
+    Object.assign(burst.style, { left: `${cx}px`, top: `${cy}px`, opacity: "0" });
+    burst.animate([{ transform: "translate(-50%,-50%) scale(.05)", opacity: 1 }, { transform: "translate(-50%,-50%) scale(1)", opacity: 0 }],
+      { duration: 520, delay: BURST - 40, easing: "cubic-bezier(.1,.8,.2,1)", fill: "forwards" });
+    window.setTimeout(() => shake(boardFrame, 12, 350), BURST);
+    window.setTimeout(() => { flash(layer, "#ffffff", 380); shake(boardFrame, 10, 300); }, T0 - 120);
+    window.setTimeout(() => intro.remove(), T0 + 40);
+
+    const sky = el("div", "hol-sky", layer);
+    sky.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: T0 - 120, fill: "both" });
+    // Pale mist streaming across the void, like the band beside the black hole.
+    for (let i = 0; i < 2; i += 1) {
+      const mist = el("div", "hol-fog", layer);
+      Object.assign(mist.style, { top: `${cy - sq * (1.4 - i * 1.1)}px`, height: `${sq * 2.2}px` });
+      mist.animate([{ opacity: 0, transform: `translateX(${i ? 12 : -12}%)` }, { opacity: 0.8, offset: 0.2 }, { opacity: 0.8, transform: `translateX(${i ? -8 : 8}%)` }],
+        { duration: 3400, delay: T0 - 100, fill: "both" });
+    }
+    const vortexSize = sq * 7.5;
+    const vortex = el("div", "hol-vortex-wrap", layer);
+    Object.assign(vortex.style, { width: `${vortexSize}px`, height: `${vortexSize}px`, left: `${cx - vortexSize / 2}px`, top: `${cy - vortexSize / 2}px` });
+    vortex.innerHTML = '<div class="hol-vortex hol-vortex-a"></div><div class="hol-vortex hol-vortex-b"></div><div class="hol-vortex hol-vortex-c"></div><div class="hol-hole"></div>';
+    vortex.animate([{ opacity: 0, transform: "scale(.3) rotate(-40deg)" }, { opacity: 1, transform: "scale(1) rotate(0deg)", offset: 0.3 }, { opacity: 1, transform: "scale(1.06) rotate(20deg)" }],
+      { duration: HOL.merge - T0, delay: T0 - 60, easing: "cubic-bezier(.2,.8,.2,1)", fill: "both" });
+    vortex.querySelector(".hol-vortex-a").animate([{ transform: "rotate(0)" }, { transform: "rotate(360deg)" }], { duration: 2600, iterations: 4 });
+    vortex.querySelector(".hol-vortex-b").animate([{ transform: "rotate(0)" }, { transform: "rotate(-360deg)" }], { duration: 1800, iterations: 6 });
+    // The inner world: boiling ink. Two noise fields, thresholded into white
+    // and black splotches over the blue mist, that bloom, drift and dissolve
+    // continuously. They keep clear of the black hole in the middle.
+    const inkId = `holInk${Math.floor(Math.random() * 1e6)}`;
+    const half = 2; // render at half resolution and scale up: much cheaper
+    const mk = (id, seed, freq, color, cutoff, dur) => `
+      <filter id="${id}" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="${freq}" numOctaves="3" seed="${seed}" result="n"/>
+        <feColorMatrix in="n" type="matrix" values="0 0 0 0 ${color} 0 0 0 0 ${color} 0 0 0 0 ${color} 24 0 0 0 ${-cutoff}"/>
+      </filter>`;
+    const inkLayer = el("div", "hol-inkfield", layer);
+    Object.assign(inkLayer.style, {
+      width: `${vw / half}px`, height: `${vh / half}px`, transform: `scale(${half})`,
+      WebkitMaskImage: `radial-gradient(circle at ${cx / half}px ${cy / half}px, #0000 ${vortexSize * 0.62 / half}px, #000 ${vortexSize * 1.05 / half}px)`,
+      maskImage: `radial-gradient(circle at ${cx / half}px ${cy / half}px, #0000 ${vortexSize * 0.62 / half}px, #000 ${vortexSize * 1.05 / half}px)`,
+    });
+    // Each noise field is rasterised once and then only moved by the compositor
+    // (drifting, turning and breathing), which keeps the boil smooth.
+    const fw = Math.round((vw / half) * 1.35);
+    const fh = Math.round((vh / half) * 1.35);
+    [["w", 11, "0.0125 0.017", 1, 14.1, 1], ["b", 29, "0.015 0.011", 0, 14.6, -1]].forEach(([tag, seed, freq, color, cutoff, dir]) => {
+      const holder = el("div", "hol-inkfield-layer", inkLayer);
+      Object.assign(holder.style, { width: `${fw}px`, height: `${fh}px`, left: `${-(fw - vw / half) / 2}px`, top: `${-(fh - vh / half) / 2}px` });
+      holder.innerHTML = `<svg width="${fw}" height="${fh}" aria-hidden="true"><defs>${mk(inkId + tag, seed, freq, color, cutoff, 0)}</defs><rect width="100%" height="100%" filter="url(#${inkId + tag})"/></svg>`;
+      holder.animate([
+        { transform: `translate(${-4 * dir}%, ${3 * dir}%) rotate(${-3 * dir}deg) scale(1)` },
+        { transform: `translate(${4 * dir}%, ${-3 * dir}%) rotate(${3 * dir}deg) scale(1.12)`, offset: 0.5 },
+        { transform: `translate(${-4 * dir}%, ${3 * dir}%) rotate(${-3 * dir}deg) scale(1)` },
+      ], { duration: 3600 + dir * 600, iterations: Infinity, easing: "ease-in-out" });
+    });
+    inkLayer.animate([{ opacity: 0 }, { opacity: 0.8, offset: 0.35 }, { opacity: 0.8 }], { duration: 1600, delay: T0 + 150, fill: "both" });
+    // Debris orbiting the hole.
+    for (let i = 0; i < 40; i += 1) {
+      const speck = el("div", "hol-speck", layer);
+      const size = 2 + Math.random() * 4;
+      const r = vortexSize * (0.3 + Math.random() * 0.2);
+      Object.assign(speck.style, { left: `${cx}px`, top: `${cy}px`, width: `${size}px`, height: `${size}px` });
+      const start = Math.random() * 360;
+      speck.animate([{ transform: `rotate(${start}deg) translateX(${r}px)`, opacity: 0 }, { opacity: 0.9, offset: 0.15 }, { transform: `rotate(${start + 360}deg) translateX(${r * 0.9}px)`, opacity: 0.9 }],
+        { duration: 2400 + Math.random() * 2000, delay: T0 + Math.random() * 500, iterations: Infinity });
+    }
+    // Everything ambient clears just before the purple is fired.
+    window.setTimeout(() => {
+      [inkLayer].forEach((node) => node.animate([{ opacity: 0.8 }, { opacity: 0 }], { duration: 350, fill: "forwards" }));
+    }, HOL.fire - 150);
+    // Floating motes.
+    for (let i = 0; i < 40; i += 1) {
+      const star = el("div", "hol-star", layer);
+      const size = 1 + Math.random() * 2.5;
+      Object.assign(star.style, { left: `${Math.random() * vw}px`, top: `${Math.random() * vh}px`, width: `${size}px`, height: `${size}px` });
+      star.animate([{ opacity: 0 }, { opacity: 0.4 + Math.random() * 0.6 }, { opacity: 0.2 }],
+        { duration: 700 + Math.random() * 900, delay: T0 + Math.random() * 600, fill: "both", iterations: 3, direction: "alternate" });
+    }
+
+    // The spoken line, in two beats.
+    const line1 = el("div", "hol-line", layer);
+    line1.textContent = "Throughout Heaven and Earth,";
+    line1.style.top = `${Math.min(vh * 0.8, cy + sq * 2.2)}px`;
+    const line2 = el("div", "hol-line hol-line-big", layer);
+    line2.textContent = "I alone am the honored one.";
+    line2.style.top = `${Math.min(vh * 0.8, cy + sq * 2.2) + 46}px`;
+    line1.animate([{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "translateY(0)", offset: 0.2 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }],
+      { duration: 2500, delay: T0 + 150, fill: "both" });
+    line2.animate([{ opacity: 0, transform: "translateY(10px) scale(.96)" }, { opacity: 1, transform: "translateY(0) scale(1)", offset: 0.15 }, { opacity: 1, offset: 0.85 }, { opacity: 0 }],
+      { duration: 2700, delay: T0 + 800, fill: "both" });
+
+    // Where the two orbs meet. In the nuke version that is the king itself; in
+    // the fired version it is out to the side, and the purple is launched at the king.
+    const side = cx > vw / 2 ? -1 : 1;
+    const px = fired ? Math.min(vw - sq, Math.max(sq, cx + side * sq * 5.5)) : cx;
+    const py = fired ? Math.max(sq, cy - sq * 1.6) : cy;
+    const aim = Math.atan2(cy - py, cx - px);
+    const range = Math.hypot(cx - px, cy - py);
+
+    // The king stands still, lit from the sides.
+    const king = cloneOf(kingEl, kingRect, layer, "mate-piece hol-king");
+    king.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250, delay: 1150, fill: "both" });
+
+    // Blue (left) and red (right) orbs drift in, then spiral around each other
+    // faster and tighter, crackling, until they overlap and fuse.
+    const orbSize = sq * 1.5;
+    const mkOrb = (cls) => {
+      const node = el("div", `hol-orb ${cls}`, layer);
+      Object.assign(node.style, { width: `${orbSize}px`, height: `${orbSize}px`, left: `${px - orbSize / 2}px`, top: `${py - orbSize / 2}px` });
+      return node;
+    };
+    const blue = mkOrb("hol-blue");
+    const red = mkOrb("hol-red");
+    const arc = el("div", "hol-arc", layer);
+    Object.assign(arc.style, { left: `${px}px`, top: `${py}px` });
+    const orbitMs = HOL.merge - HOL.orbs;
+    const orbitStart = performance.now() + HOL.orbs;
+    const place = (node, base, t) => {
+      const r = sq * 4.4 * Math.pow(1 - t, 1.5) + sq * 0.28 * t;
+      const th = base + 0.5 * Math.PI * t + 5.5 * Math.PI * Math.pow(t, 2.3);
+      const x = r * Math.cos(th);
+      const y = r * Math.sin(th) * 0.85;
+      const sc = 0.5 + 0.95 * t + (t > 0.9 ? (t - 0.9) * 4 : 0);
+      node.style.transform = `translate(${x}px, ${y}px) scale(${sc})`;
+      node.style.opacity = String(Math.min(1, t * 6));
+      return { x, y };
+    };
+    const tick = (now) => {
+      if (!layer.isConnected) return;
+      const t = Math.min(1, Math.max(0, (now - orbitStart) / orbitMs));
+      if (now >= orbitStart + orbitMs) { blue.remove(); red.remove(); arc.remove(); return; }
+      const a1 = place(blue, Math.PI, t);
+      const a2 = place(red, 0, t);
+      if (t > 0.45) {
+        const dx = a2.x - a1.x;
+        const dy = a2.y - a1.y;
+        arc.style.width = `${Math.hypot(dx, dy)}px`;
+        arc.style.transform = `translate(${a1.x}px, ${a1.y}px) rotate(${Math.atan2(dy, dx)}rad)`;
+        arc.style.opacity = String((0.35 + Math.random() * 0.65) * Math.min(1, (t - 0.45) * 4));
+        arc.style.height = `${2 + Math.random() * 4 * t}px`;
+      } else {
+        arc.style.opacity = "0";
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+    // Pulses and rising tremors as they get closer.
+    [0.5, 0.68, 0.82, 0.93].forEach((frac, i) => {
+      window.setTimeout(() => {
+        const pulse = el("div", "hol-pulse", layer);
+        Object.assign(pulse.style, { left: `${px}px`, top: `${py}px` });
+        pulse.animate([{ transform: "translate(-50%,-50%) scale(.2)", opacity: 0.9 }, { transform: "translate(-50%,-50%) scale(1)", opacity: 0 }],
+          { duration: 700, easing: "ease-out", fill: "forwards" });
+        window.setTimeout(() => pulse.remove(), 720);
+        shake(boardFrame, 2 + i * 2.5, 240);
+      }, HOL.orbs + orbitMs * frac);
+    });
+
+    return new Promise((resolve) => {
+      // Merge: the purple sphere ignites and grows, then holds and charges.
+      window.setTimeout(() => {
+        flash(layer, "#ffffff", 220);
+        shake(boardFrame, 8, 300);
+        const ring = el("div", "hol-ring", layer);
+        Object.assign(ring.style, { left: `${px}px`, top: `${py}px` });
+        ring.animate([{ transform: "translate(-50%,-50%) scale(0)", opacity: 1 }, { transform: "translate(-50%,-50%) scale(1)", opacity: 0 }],
+          { duration: 650, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" });
+        const big = sq * (fired ? 2.4 : 3.6);
+        const purple = el("div", "hol-purple", layer);
+        Object.assign(purple.style, { width: `${big}px`, height: `${big}px`, left: `${px - big / 2}px`, top: `${py - big / 2}px` });
+        purple.animate(
+          [{ transform: "scale(.2)", opacity: 0 }, { transform: "scale(1)", opacity: 1, offset: 0.2 },
+           { transform: "scale(1.08)", opacity: 1, offset: 0.7 }, { transform: `scale(${fired ? 1.2 : 1.5})`, opacity: 1 }],
+          { duration: HOL.fire - HOL.merge, easing: "ease-out", fill: "forwards" },
+        );
+        // Orbiting debris being pulled in.
+        for (let i = 0; i < 14; i += 1) {
+          const bit = el("div", "hol-bit", layer);
+          const a = (i / 14) * Math.PI * 2;
+          const r = sq * (2 + Math.random() * 1.6);
+          Object.assign(bit.style, { left: `${px}px`, top: `${py}px` });
+          bit.animate(
+            [{ transform: `translate(${Math.cos(a) * r}px, ${Math.sin(a) * r}px) scale(1)`, opacity: 0.9 },
+             { transform: `translate(${Math.cos(a + 1.6) * r * 0.5}px, ${Math.sin(a + 1.6) * r * 0.5}px) scale(.6)`, opacity: 0.9, offset: 0.6 },
+             { transform: "translate(0,0) scale(.1)", opacity: 0 }],
+            { duration: HOL.fire - HOL.merge, delay: Math.random() * 150, easing: "ease-in", fill: "both" },
+          );
+        }
+        king.animate(
+          [{ transform: "translate(0,0)" }, { transform: "translate(-1px,1px)" }, { transform: "translate(1px,-1px)" }, { transform: "translate(0,0)" }],
+          { duration: 70, iterations: 8, easing: "steps(2)" },
+        );
+
+        // Fire: a beam through the king, the king is erased into particles.
+        window.setTimeout(() => {
+          const launch = fired ? 240 : 0;
+          if (fired) {
+            // The sphere is hurled at the king, trailing a streak of purple light.
+            const trail = el("div", "hol-trail", layer);
+            Object.assign(trail.style, { left: `${px}px`, top: `${py - sq * 0.4}px`, width: `${range}px`, height: `${sq * 0.8}px`, transformOrigin: "0 50%" });
+            trail.animate(
+              [{ transform: `rotate(${aim}rad) scaleX(0)`, opacity: 1 }, { transform: `rotate(${aim}rad) scaleX(1)`, opacity: 1, offset: 0.8 }, { transform: `rotate(${aim}rad) scaleX(1)`, opacity: 0 }],
+              { duration: launch + 200, easing: "ease-in", fill: "forwards" },
+            );
+            purple.animate(
+              [{ transform: "scale(1.2)" }, { transform: `translate(${Math.cos(aim) * -sq * 0.3}px, ${Math.sin(aim) * -sq * 0.3}px) scale(1.05)`, offset: 0.12 },
+               { transform: `translate(${cx - px}px, ${cy - py}px) scale(.9)` }],
+              { duration: launch, easing: "cubic-bezier(.5,0,1,.6)", fill: "forwards" },
+            );
+          }
+          window.setTimeout(() => {
+          king.remove();
+          purple.remove();
+          flash(layer, "#e6d0ff", 320);
+          shake(boardFrame, 20, 700);
+          const thick = sq * 1.7;
+          const ang = fired ? (aim * 180) / Math.PI : 0;
+          const beam = el("div", "hol-beam", layer);
+          Object.assign(beam.style, { left: "-60%", width: "220%", height: `${thick}px`, top: `${cy - thick / 2}px`, transformOrigin: `${cx + vw * 0.6}px 50%` });
+          beam.animate(
+            [{ transform: `rotate(${ang}deg) scaleY(.05)`, opacity: 1 },
+             { transform: `rotate(${ang}deg) scaleY(1.15)`, opacity: 1, offset: 0.12 },
+             { transform: `rotate(${ang}deg) scaleY(1)`, opacity: 1, offset: 0.55 },
+             { transform: `rotate(${ang}deg) scaleY(.05)`, opacity: 0 }],
+            { duration: 900, easing: "ease-out", fill: "forwards" },
+          );
+          const core = el("div", "hol-beam-core", layer);
+          Object.assign(core.style, { left: "-60%", width: "220%", height: `${thick * 0.45}px`, top: `${cy - thick * 0.225}px`, transformOrigin: `${cx + vw * 0.6}px 50%` });
+          core.animate([{ transform: `rotate(${ang}deg) scaleY(.05)`, opacity: 1 }, { transform: `rotate(${ang}deg) scaleY(1)`, opacity: 1, offset: 0.12 }, { transform: `rotate(${ang}deg) scaleY(.05)`, opacity: 0 }],
+            { duration: 850, easing: "ease-out", fill: "forwards" });
+          // Disintegrate the king into columns that blow away along the beam.
+          const cols = 10;
+          const rows = 12;
+          for (let r = 0; r < rows; r += 1) {
+            for (let c = 0; c < cols; c += 1) {
+              const bit = cloneOf(kingEl, kingRect, layer, "mate-piece hol-dust");
+              bit.style.clipPath = `inset(${(r / rows) * 100}% ${100 - ((c + 1) / cols) * 100}% ${100 - ((r + 1) / rows) * 100}% ${(c / cols) * 100}%)`;
+              const dir = fired ? Math.sign(Math.cos(aim)) || 1 : c < cols / 2 ? -1 : 1;
+              const dist = (200 + Math.random() * 700) * dir;
+              bit.animate(
+                [{ transform: "translate(0,0)", opacity: 1 }, { transform: `translate(${dist * 0.4}px, ${(Math.random() - 0.5) * 60}px) scale(.9)`, opacity: 1, offset: 0.35 },
+                 { transform: `translate(${dist}px, ${(Math.random() - 0.5) * 140}px) scale(.3)`, opacity: 0 }],
+                { duration: 700 + Math.random() * 500, delay: Math.random() * 120, easing: "cubic-bezier(.3,.1,.5,1)", fill: "both" },
+              );
+            }
+          }
+          sky.animate([{ opacity: 1 }, { opacity: 0.5 }], { duration: 900, fill: "forwards" });
+          vortex.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: "forwards" });
+          if (fired) {
+            // Impact blast: a purple sphere of erasure swells out from the king.
+            const blast = el("div", "hol-blast", layer);
+            Object.assign(blast.style, { left: `${cx}px`, top: `${cy}px` });
+            blast.animate([{ transform: "translate(-50%,-50%) scale(0)", opacity: 1 }, { transform: "translate(-50%,-50%) scale(1)", opacity: 0 }],
+              { duration: 700, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" });
+          }
+          resolve();
+          }, launch);
+        }, HOL.fire - HOL.merge);
+      }, HOL.merge);
+    });
+  }
+
   function fall(ctx) {
     const { layer, kingRect, kingEl, boardFrame } = ctx;
     const king = cloneOf(kingEl, kingRect, layer);
@@ -583,7 +1024,7 @@
     });
   }
 
-  const RUNNERS = { edit, shatter, fall, glitch, malevolent };
+  const RUNNERS = { edit, shatter, fall, glitch, malevolent, hollow, "hollow-fired": (ctx) => hollow(ctx, true) };
 
   // options: {style, sound, winner, kingSquareEl, moverSquareEl, boardFrame}
   // Resolves when the finisher is done so the caller can show the result.
@@ -592,6 +1033,17 @@
     const kingPiece = options.kingSquareEl?.querySelector(".piece");
     if (reduced() || !kingPiece || !document.body.animate) return Promise.resolve();
 
+    // A king low on the board can sit under the fold (or behind the effects), so bring it
+    // to the middle of the screen before measuring anything.
+    const preRect = options.kingSquareEl.getBoundingClientRect();
+    const wanted = window.innerHeight * 0.46;
+    const offBy = preRect.top + preRect.height / 2 - wanted;
+    if (Math.abs(offBy) > window.innerHeight * 0.08) {
+      const behavior = document.documentElement.style.scrollBehavior;
+      document.documentElement.style.scrollBehavior = "auto";
+      window.scrollBy(0, offBy);
+      document.documentElement.style.scrollBehavior = behavior;
+    }
     const kingRect = options.kingSquareEl.getBoundingClientRect();
     const frameRect = options.boardFrame.getBoundingClientRect();
     const layer = el("div", `mate-layer mate-${style}`, document.body);
