@@ -119,6 +119,9 @@
     || (window.matchMedia && window.matchMedia("(pointer: coarse)").matches)
     || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4);
 
+  // Scale particle counts down on phones.
+  const LITE_N = (n) => (LITE ? Math.max(3, Math.ceil(n * 0.35)) : n);
+
   function el(tag, className, parent) {
     const node = document.createElement(tag);
     if (className) node.className = className;
@@ -794,7 +797,7 @@
     // White-out explodes outward into a dense, bright tunnel of speed lines.
     const tunnel = el("div", "hol-tunnel", intro);
     tunnel.animate([{ opacity: 0 }, { opacity: 0, offset: BURST / T0 }, { opacity: 0.55, offset: (BURST + 220) / T0 }, { opacity: 1, offset: (BURST + 700) / T0 }, { opacity: 1, offset: 0.94 }, { opacity: 0 }], { duration: T0, fill: "forwards" });
-    streamLines(tunnel, cx, cy, sq, Math.max(vw, vh) * 0.8, LITE ? 110 : 340, ["#ffffff", "#f0d4ff", "#c77dff", "#a24dff", "#ff4fa8", "#ff5a5a", "#7aa8ff"]);
+    streamLines(tunnel, cx, cy, sq, Math.max(vw, vh) * 0.8, LITE ? 60 : 340, ["#ffffff", "#f0d4ff", "#c77dff", "#a24dff", "#ff4fa8", "#ff5a5a", "#7aa8ff"]);
     const burst = el("div", "hol-burst", intro);
     Object.assign(burst.style, { left: `${cx}px`, top: `${cy}px`, opacity: "0" });
     burst.animate([{ transform: "translate(-50%,-50%) scale(.05)", opacity: 1 }, { transform: "translate(-50%,-50%) scale(1)", opacity: 0 }],
@@ -852,7 +855,7 @@
     });
     inkLayer.animate([{ opacity: 0 }, { opacity: 0.8, offset: 0.35 }, { opacity: 0.8 }], { duration: 1600, delay: T0 + 150, fill: "both" });
     // Debris orbiting the hole.
-    for (let i = 0; i < 40; i += 1) {
+    for (let i = 0; i < LITE_N(40); i += 1) {
       const speck = el("div", "hol-speck", layer);
       const size = 2 + Math.random() * 4;
       const r = vortexSize * (0.3 + Math.random() * 0.2);
@@ -866,7 +869,7 @@
       [inkLayer].forEach((node) => node.animate([{ opacity: 0.8 }, { opacity: 0 }], { duration: 350, fill: "forwards" }));
     }, HOL.fire - 150);
     // Floating motes.
-    for (let i = 0; i < 40; i += 1) {
+    for (let i = 0; i < LITE_N(40); i += 1) {
       const star = el("div", "hol-star", layer);
       const size = 1 + Math.random() * 2.5;
       Object.assign(star.style, { left: `${Math.random() * vw}px`, top: `${Math.random() * vh}px`, width: `${size}px`, height: `${size}px` });
@@ -971,7 +974,7 @@
           { duration: HOL.fire - HOL.merge, easing: "ease-out", fill: "forwards" },
         );
         // Orbiting debris being pulled in.
-        for (let i = 0; i < 14; i += 1) {
+        for (let i = 0; i < LITE_N(14); i += 1) {
           const bit = el("div", "hol-bit", layer);
           const a = (i / 14) * Math.PI * 2;
           const r = sq * (2 + Math.random() * 1.6);
@@ -1075,7 +1078,7 @@
       window.setTimeout(() => {
         shake(boardFrame, 10, 420);
         flash(layer, "#ffffff", 180);
-        for (let i = 0; i < 14; i += 1) {
+        for (let i = 0; i < LITE_N(14); i += 1) {
           const dust = el("div", "mate-dust", layer);
           const size = 8 + Math.random() * 16;
           dust.style.cssText += `width:${size}px;height:${size}px;left:${kingRect.left + kingRect.width * (0.2 + Math.random() * 0.6)}px;top:${kingRect.top + kingRect.height * 0.9}px;`;
@@ -1096,7 +1099,7 @@
     const cyan = cloneOf(kingEl, kingRect, layer, "mate-piece mate-ghost-cyan");
     const base = cloneOf(kingEl, kingRect, layer);
     const frames = [];
-    for (let i = 0; i < 14; i += 1) {
+    for (let i = 0; i < LITE_N(14); i += 1) {
       frames.push({
         transform: `translate(${(Math.random() - 0.5) * 18}px, ${(Math.random() - 0.5) * 6}px) skewX(${(Math.random() - 0.5) * 20}deg)`,
         clipPath: `inset(${Math.random() * 40}% 0 ${Math.random() * 40}% 0)`,
