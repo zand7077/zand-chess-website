@@ -155,7 +155,7 @@ function leaderboardEntry(container, leader) {
   const actions = document.createElement("div");
   actions.className = "leaderboard-actions hidden";
   const profileButton = button("View profile", () => {
-    openPlayerProfile(leader.id).catch((error) => tell(error.message));
+    window.location.href = `/member/${encodeURIComponent(leader.username)}`;
   });
 
   let friendButton;
@@ -494,6 +494,9 @@ function setAccountView(user) {
   friendsPanel.classList.toggle("hidden", !signedIn);
 
   document.querySelector("#logout-button").classList.toggle("hidden", !signedIn);
+  const profileMenu = document.querySelector("#profile-menu");
+  profileMenu.classList.toggle("hidden", !signedIn);
+  if (signedIn) profileMenu.href = `/member/${encodeURIComponent(user.username)}`;
   document.querySelector("#global-chat-form").classList.toggle("hidden", !signedIn);
   document.querySelector("#global-chat-login").classList.toggle("hidden", signedIn);
   document.querySelector(".global-chat-prompts").classList.toggle("hidden", !signedIn);

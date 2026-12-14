@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#262421">
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <title>Player profile | Chess</title>
+  <link rel="stylesheet" href="/profile.css?v=1">
+  <script src="/profile.js?v=1" defer></script>
+</head>
+<body>
+  <header class="pf-top">
+    <a class="pf-brand" href="/"><img src="/icons/icon.svg" alt="" width="30" height="30"><b>Chess</b></a>
+    <a class="pf-home" href="/">← Back to lobby</a>
+  </header>
+  <main class="pf-shell">
+    <p id="pf-loading" class="pf-muted">Loading profile…</p>
+    <section id="pf-card" class="pf-card pf-head hidden">
+      <div id="pf-avatar" class="pf-avatar"></div>
+      <div class="pf-id">
+        <h1><span id="pf-name"></span> <span id="pf-flag" class="pf-flag"></span></h1>
+        <p id="pf-bio" class="pf-bio"></p>
+        <ul class="pf-meta">
+          <li><span>Joined</span><b id="pf-joined"></b></li>
+          <li><span>Last online</span><b id="pf-seen"></b></li>
+          <li><span>Friends</span><b id="pf-friend-count"></b></li>
+          <li id="pf-country-item"><span>From</span><b id="pf-country"></b></li>
+        </ul>
+      </div>
+      <div class="pf-actions">
+        <button id="pf-edit" class="pf-btn hidden" type="button">Edit profile</button>
+        <button id="pf-friend" class="pf-btn pf-btn-green hidden" type="button">Add friend</button>
+      </div>
+    </section>
+
+    <nav id="pf-tabs" class="pf-tabs hidden" aria-label="Profile sections">
+      <button data-tab="overview" class="on" type="button">Overview</button>
+      <button data-tab="games" type="button">Games</button>
+      <button data-tab="stats" type="button">Stats</button>
+      <button data-tab="friends" type="button">Friends</button>
+    </nav>
+
+    <div id="pf-body" class="pf-grid hidden">
+      <div class="pf-main">
+        <section data-panel="overview" class="pf-panel">
+          <div class="pf-card">
+            <h2>Stats</h2>
+            <div id="pf-modes" class="pf-modes"></div>
+          </div>
+          <div class="pf-card">
+            <h2>Rating history</h2>
+            <div id="pf-chart-overview"></div>
+          </div>
+          <div class="pf-card">
+            <h2>Recent games</h2>
+            <div id="pf-recent" class="pf-games"></div>
+            <button class="pf-link" data-go="games" type="button">View all games →</button>
+          </div>
+        </section>
+
+        <section data-panel="games" class="pf-panel hidden">
+          <div class="pf-card">
+            <div class="pf-row-head"><h2>Game history</h2>
+              <div id="pf-filters" class="pf-chips">
+                <button data-filter="all" class="on" type="button">All</button>
+                <button data-filter="rapid" type="button">Rapid</button>
+                <button data-filter="blitz" type="button">Blitz</button>
+                <button data-filter="bullet" type="button">Bullet</button>
+              </div></div>
+            <div id="pf-all-games" class="pf-games"></div>
+            <button id="pf-more" class="pf-btn hidden" type="button">Show more</button>
+          </div>
+        </section>
+
+        <section data-panel="stats" class="pf-panel hidden">
+          <div id="pf-stats-cards"></div>
+        </section>
+
+        <section data-panel="friends" class="pf-panel hidden">
+          <div class="pf-card"><h2>Friends</h2><div id="pf-friends-full" class="pf-friends"></div></div>
+        </section>
+      </div>
+
+      <aside class="pf-side">
+        <div class="pf-card">
+          <h2>Overall</h2>
+          <div id="pf-overall"></div>
+        </div>
+        <div class="pf-card">
+          <h2>Puzzles</h2>
+          <div id="pf-puzzles" class="pf-puzzles"></div>
+        </div>
+        <div class="pf-card">
+          <h2>Friends <small id="pf-side-count"></small></h2>
+          <div id="pf-friends-side" class="pf-friends"></div>
+          <button class="pf-link" data-go="friends" type="button">See all →</button>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <div id="pf-edit-modal" class="pf-modal hidden" role="dialog" aria-modal="true" aria-labelledby="pf-edit-title">
+    <form class="pf-dialog" id="pf-edit-form">
+      <h2 id="pf-edit-title">Edit profile</h2>
+      <label>Avatar</label>
+      <div id="pf-avatar-grid" class="pf-avatar-grid"></div>
+      <label for="pf-bio-input">Bio <small id="pf-bio-count">0/160</small></label>
+      <textarea id="pf-bio-input" maxlength="160" rows="3" placeholder="Tell people about yourself"></textarea>
+      <label for="pf-country-input">Country</label>
+      <select id="pf-country-input"><option value="">Prefer not to say</option></select>
+      <p id="pf-edit-error" class="pf-error"></p>
+      <div class="pf-dialog-actions">
+        <button class="pf-btn" id="pf-edit-cancel" type="button">Cancel</button>
+        <button class="pf-btn pf-btn-green" type="submit">Save</button>
+      </div>
+    </form>
+  </div>
+</body>
+</html>

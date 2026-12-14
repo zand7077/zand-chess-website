@@ -682,6 +682,10 @@ def initialize_database(backend: str, config: dict[str, Any]) -> None:
                 ("app_installed", "INTEGER NOT NULL DEFAULT 0"),
                 ("email", "TEXT"),
                 ("email_verified", "INTEGER NOT NULL DEFAULT 0"),
+                ("bio", "TEXT"),
+                ("country", "TEXT"),
+                ("avatar_style", "INTEGER NOT NULL DEFAULT 0"),
+                ("last_seen_at", "INTEGER"),
             ):
                 if name not in user_columns:
                     connection.execute(f"ALTER TABLE users ADD COLUMN {name} {definition}")
@@ -901,6 +905,10 @@ def initialize_database(backend: str, config: dict[str, Any]) -> None:
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS app_installed INTEGER NOT NULL DEFAULT 0",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS email VARCHAR(254)",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS bio TEXT",
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS country VARCHAR(2)",
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_style INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS last_seen_at BIGINT",
             "ALTER TABLE games ADD COLUMN IF NOT EXISTS rating_changes_json TEXT",
             "ALTER TABLE games ADD COLUMN IF NOT EXISTS creator_side VARCHAR(1) NOT NULL DEFAULT 'w'",
             "ALTER TABLE games ADD COLUMN IF NOT EXISTS bot_elo INTEGER",
@@ -1115,6 +1123,10 @@ def initialize_database(backend: str, config: dict[str, Any]) -> None:
             "app_installed": "INTEGER NOT NULL DEFAULT 0",
             "email": "VARCHAR(254)",
             "email_verified": "INTEGER NOT NULL DEFAULT 0",
+            "bio": "TEXT",
+            "country": "VARCHAR(2)",
+            "avatar_style": "INTEGER NOT NULL DEFAULT 0",
+            "last_seen_at": "BIGINT",
             "bullet_rating": "INTEGER NOT NULL DEFAULT 800",
             "blitz_rating": "INTEGER NOT NULL DEFAULT 800",
             "rapid_rating": "INTEGER NOT NULL DEFAULT 800",
@@ -1559,6 +1571,8 @@ def user_json(user: sqlite3.Row | None) -> dict[str, Any] | None:
 def session_info():
     user = current_user()
     payload = user_json(user)
+    if user is not None:
+        touch_last_seen(user["id"])
     if payload is not None and user is not None:
         row = database().execute(
             "SELECT app_installed FROM users WHERE id = ?", (user["id"],)
@@ -2034,6 +2048,205 @@ def user_profile(user_id: int):
             "recentGames": recent_games,
         }
     )
+
+
+def touch_last_seen(user_id: int) -> None:
+    """Record that the account is active, at most once a minute."""
+    now = int(time.time())
+    if session.get("seen_at", 0) > now - 60:
+        return
+    session["seen_at"] = now
+    try:
+        connection = database()
+        connection.execute("UPDATE users SET last_seen_at = ? WHERE id = ?", (now, user_id))
+        connection.commit()
+    except Exception:  # last-seen is cosmetic; never break a request over it
+        pass
+
+
+COUNTRIES = {
+    "US": "United States", "GB": "United Kingdom", "CA": "Canada", "AU": "Australia", "NZ": "New Zealand",
+    "IE": "Ireland", "DE": "Germany", "FR": "France", "ES": "Spain", "IT": "Italy", "PT": "Portugal",
+    "NL": "Netherlands", "BE": "Belgium", "CH": "Switzerland", "AT": "Austria", "SE": "Sweden",
+    "NO": "Norway", "DK": "Denmark", "FI": "Finland", "PL": "Poland", "CZ": "Czechia", "UA": "Ukraine",
+    "RU": "Russia", "TR": "Türkiye", "GR": "Greece", "RO": "Romania", "HU": "Hungary", "IN": "India",
+    "PK": "Pakistan", "BD": "Bangladesh", "CN": "China", "JP": "Japan", "KR": "South Korea",
+    "SG": "Singapore", "MY": "Malaysia", "ID": "Indonesia", "PH": "Philippines", "VN": "Vietnam",
+    "TH": "Thailand", "SA": "Saudi Arabia", "AE": "United Arab Emirates", "EG": "Egypt", "MA": "Morocco",
+    "NG": "Nigeria", "ZA": "South Africa", "KE": "Kenya", "BR": "Brazil", "AR": "Argentina",
+    "MX": "Mexico", "CL": "Chile", "CO": "Colombia", "PE": "Peru", "IL": "Israel", "IR": "Iran",
+}
+RATING_POOLS = ("rapid", "blitz", "bullet")
+
+
+def pool_for_time_control(time_control: str) -> str:
+    return "bullet" if time_control.startswith("bullet") else "blitz" if time_control.startswith("blitz") else "rapid"
+
+
+def count_moves(moves_json: str | None) -> int:
+    try:
+        return len(json.loads(moves_json or "[]"))
+    except ValueError:
+        return 0
+
+
+@bp.get("/member/<username>")
+def member_page(username: str):
+    return send_from_directory(ROOT / "public", "profile.html")
+
+
+@bp.get("/api/members/<username>")
+def member_profile(username: str):
+    db = database()
+    profile = db.execute(
+        "SELECT id, username, rating, bullet_rating, blitz_rating, rapid_rating, puzzle_rating, "
+        "puzzle_solved, daily_puzzle_streak, created_at, bio, country, avatar_style, last_seen_at "
+        "FROM users WHERE username = ? COLLATE NOCASE",
+        (username,),
+    ).fetchone()
+    if profile is None:
+        return error("That account could not be found.", 404)
+    uid = profile["id"]
+    viewer = current_user()
+
+    rows = db.execute(
+        """
+        SELECT g.room_code, g.result, g.created_at, g.bot_elo, g.time_control, g.moves_json,
+            g.rating_changes_json,
+            CASE WHEN g.white_user_id = ? THEN 'white' ELSE 'black' END AS side,
+            CASE WHEN g.white_user_id = ? THEN black.username ELSE white.username END AS opponent,
+            CASE WHEN g.white_user_id = ? THEN black.id ELSE white.id END AS opponent_id
+        FROM games g
+        LEFT JOIN users white ON white.id = g.white_user_id
+        LEFT JOIN users black ON black.id = g.black_user_id
+        WHERE (g.white_user_id = ? OR g.black_user_id = ?)
+            AND g.status = 'completed' AND g.result IS NOT NULL AND g.is_skin_preview = 0
+        ORDER BY g.created_at DESC, g.id DESC
+        """,
+        (uid, uid, uid, uid, uid),
+    ).fetchall()
+
+    stats = {pool: {"games": 0, "wins": 0, "draws": 0, "losses": 0, "best": None} for pool in RATING_POOLS}
+    history = {pool: [] for pool in RATING_POOLS}
+    games = []
+    for game in rows:
+        won = game["result"].startswith("White wins" if game["side"] == "white" else "Black wins")
+        drawn = game["result"].startswith("Draw")
+        outcome = "win" if won else "draw" if drawn else "loss"
+        pool = pool_for_time_control(game["time_control"])
+        bucket = stats[pool]
+        bucket["games"] += 1
+        bucket["wins" if won else "draws" if drawn else "losses"] += 1
+        change = after = before = None
+        if game["rating_changes_json"]:
+            side_change = json.loads(game["rating_changes_json"]).get(game["side"])
+            if side_change:
+                change, after, before = side_change.get("change"), side_change.get("after"), side_change.get("before")
+        if after is not None:
+            history[pool].append({"t": str(game["created_at"]), "rating": after})
+            bucket["best"] = after if bucket["best"] is None else max(bucket["best"], after)
+        games.append({
+            "code": game["room_code"],
+            "outcome": outcome,
+            "result": game["result"],
+            "opponent": bot_display_name(game["bot_elo"]) if game["bot_elo"] is not None else game["opponent"] or "Guest",
+            "opponentIsBot": game["bot_elo"] is not None,
+            "opponentRating": game["bot_elo"],
+            "side": game["side"],
+            "ratingChange": change,
+            "ratingAfter": after,
+            "timeControl": TIME_CONTROLS.get(game["time_control"], {}).get("label", game["time_control"]),
+            "pool": pool,
+            "moves": (count_moves(game["moves_json"]) + 1) // 2,
+            "playedAt": str(game["created_at"]),
+        })
+    for pool in RATING_POOLS:
+        history[pool].reverse()  # oldest first for the chart
+        current = profile[f"{pool}_rating"]
+        stats[pool]["rating"] = current
+        stats[pool]["best"] = max(stats[pool]["best"] or current, current)
+        stats[pool]["history"] = history[pool][-120:]
+
+    friends = db.execute(
+        """
+        SELECT u.id, u.username, u.rating, u.country, u.avatar_style, u.last_seen_at FROM friendships f
+        JOIN users u ON u.id = CASE WHEN f.user_one = ? THEN f.user_two ELSE f.user_one END
+        WHERE f.user_one = ? OR f.user_two = ?
+        ORDER BY u.rating DESC, LOWER(u.username)
+        """,
+        (uid, uid, uid),
+    ).fetchall()
+    relation = None
+    if viewer is not None and viewer["id"] != uid:
+        low, high = sorted((viewer["id"], uid))
+        if db.execute("SELECT 1 FROM friendships WHERE user_one = ? AND user_two = ?", (low, high)).fetchone():
+            relation = "friends"
+        elif db.execute(
+            "SELECT 1 FROM friend_requests WHERE sender_id = ? AND receiver_id = ?", (viewer["id"], uid)
+        ).fetchone():
+            relation = "requested"
+    total = sum(stats[pool]["games"] for pool in RATING_POOLS)
+    return jsonify(profile={
+        "id": uid,
+        "username": profile["username"],
+        "joinedAt": str(profile["created_at"]),
+        "lastSeen": profile["last_seen_at"],
+        "serverNow": int(time.time()),
+        "bio": profile["bio"] or "",
+        "country": profile["country"],
+        "countryName": COUNTRIES.get(profile["country"] or ""),
+        "avatarStyle": profile["avatar_style"] or 0,
+        "isSelf": viewer is not None and viewer["id"] == uid,
+        "signedIn": viewer is not None,
+        "relation": relation,
+        "stats": stats,
+        "record": {
+            "games": total,
+            "wins": sum(stats[pool]["wins"] for pool in RATING_POOLS),
+            "draws": sum(stats[pool]["draws"] for pool in RATING_POOLS),
+            "losses": sum(stats[pool]["losses"] for pool in RATING_POOLS),
+        },
+        "puzzles": {
+            "rating": profile["puzzle_rating"],
+            "solved": profile["puzzle_solved"],
+            "dailyStreak": profile["daily_puzzle_streak"],
+        },
+        "friends": [
+            {"username": f["username"], "rating": f["rating"], "country": f["country"],
+             "avatarStyle": f["avatar_style"] or 0}
+            for f in friends
+        ],
+        "games": games[:100],
+    })
+
+
+@bp.post("/api/profile")
+def update_profile():
+    user = require_user()
+    if user is None:
+        return error("Sign in to edit your profile.", 401)
+    body = json_body()
+    bio = body.get("bio", "")
+    country = body.get("country") or None
+    avatar_style = body.get("avatarStyle", 0)
+    if not isinstance(bio, str) or len(bio) > 160:
+        return error("Your bio can be up to 160 characters.")
+    if country is not None and country not in COUNTRIES:
+        return error("Choose a country from the list.")
+    if not isinstance(avatar_style, int) or isinstance(avatar_style, bool) or not 0 <= avatar_style < 12:
+        return error("Choose one of the avatars.")
+    connection = database()
+    connection.execute(
+        "UPDATE users SET bio = ?, country = ?, avatar_style = ? WHERE id = ?",
+        (bio.strip(), country, avatar_style, user["id"]),
+    )
+    connection.commit()
+    return jsonify(ok=True)
+
+
+@bp.get("/api/countries")
+def countries():
+    return jsonify(countries=COUNTRIES)
 
 
 @bp.post("/api/register")
