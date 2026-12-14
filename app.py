@@ -3266,6 +3266,35 @@ def is_brilliant_fork(board: chess.Board, move: chess.Move) -> bool:
     return safe and total >= 12
 
 
+def brilliant_candidates(board: chess.Board) -> list[dict[str, Any]]:
+    """Legal moves that look brilliant (sacrifice or fork). The browser confirms them
+    with Stockfish before the move is played so the effect can start immediately."""
+    found = []
+    for move in board.legal_moves:
+        if move.promotion:
+            continue
+        piece = board.piece_at(move.from_square)
+        if piece is None or piece.piece_type in (chess.PAWN, chess.KING):
+            continue
+        sacrifice = is_brilliant_sacrifice(board, move)
+        if not sacrifice and not is_brilliant_fork(board, move):
+            continue
+        after = board.copy()
+        after.push(move)
+        if after.is_checkmate():
+            continue
+        found.append({
+            "from": chess.square_name(move.from_square),
+            "to": chess.square_name(move.to_square),
+            "afterFen": after.fen(),
+            "maxLoss": 35 if sacrifice else 15,
+            "targets": brilliant_targets(board, move),
+        })
+        if len(found) >= 6:
+            break
+    return found
+
+
 def clean_grade(grade: str | None, san: str | None = None) -> str | None:
     if grade == "Grave error":
         return "Blunder"
@@ -3576,6 +3605,12 @@ def room_snapshot(
             }
             for move in board.legal_moves
         ],
+        "brilliantCandidates": (
+            brilliant_candidates(board)
+            if not over and room["status"] == "active"
+            and side == ("w" if board.turn == chess.WHITE else "b")
+            else []
+        ),
         "history": history,
         "lastMove": last_move,
         "evaluation": (
