@@ -2881,11 +2881,12 @@ def pick_fake_opponent(connection: DatabaseConnection, pool: str, rating: int):
         (FAKE_PREFIX + "%", rating),
     ).fetchall()
     chosen = secrets.choice(rows)
-    target = max(100, rating + secrets.randbelow(121) - 60)
-    if abs(chosen["rating"] - rating) > 80:
-        connection.execute(
-            f"UPDATE users SET rating = ?, {pool}_rating = ? WHERE id = ?", (target, target, chosen["id"])
-        )
+    # Close to the player's rating but never identical: 8 to 50 points either way.
+    offset = (8 + secrets.randbelow(43)) * (1 if secrets.randbelow(2) else -1)
+    target = max(100, rating + offset)
+    connection.execute(
+        f"UPDATE users SET rating = ?, {pool}_rating = ? WHERE id = ?", (target, target, chosen["id"])
+    )
     return chosen["id"], chosen["username"]
 
 
