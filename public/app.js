@@ -419,7 +419,19 @@ async function playBotMove() {
     const persona = botPersona();
     if (persona && Math.random() < 0.35) botSay(BotPersonas.pick(persona.thinking));
     else botTyping();
-    const coachDelay = state.game.ratedBot ? 900 + Math.random() * 2600 : elo === 200 ? 1800 : elo === 400 ? 2200 :
+    // A matchmaking opponent keeps its clock within about 30 seconds of yours, so it
+    // never looks like it is playing on a different timer than a person would.
+    const ratedDelay = () => {
+      const g = state.game;
+      const botLeft = g.blackTimeMs - (g.clockStartedAt !== null ? Date.now() - state.clockSyncAt : 0);
+      const gap = botLeft - g.whiteTimeMs; // positive: the bot has more time than you
+      const target = (Math.random() * 30000) - 15000; // wander inside +/- 15s so it is not exact
+      let delay = 900 + Math.random() * 2600;
+      if (gap - target > 15000) delay += Math.min(gap - target - 10000, 90000); // ahead: think longer
+      else if (gap - target < -15000) delay = 500 + Math.random() * 700; // behind: move quickly
+      return Math.max(400, Math.min(delay, botLeft * 0.4));
+    };
+    const coachDelay = state.game.ratedBot ? ratedDelay() : elo === 200 ? 1800 : elo === 400 ? 2200 :
       elo === 1000 ? 1400 : elo === 1200 ? 1900 :
       elo === 1600 ? 1050 : 1600;
     let slipChance = BOT_SLIP_CHANCE[elo] ?? 0;
