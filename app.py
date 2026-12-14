@@ -1879,7 +1879,7 @@ def live_matches():
             "whiteName": match["white_name"] or "Guest",
             "blackName": (
                 bot_display_name(match["bot_elo"])
-                if match["bot_elo"] is not None else match["black_name"] or "Guest"
+                if match["bot_elo"] is not None and not match["black_name"] else match["black_name"] or "Guest"
             ),
             "timeControl": TIME_CONTROLS.get(
                 match["time_control"], TIME_CONTROLS["rapid_10_0"]
@@ -1957,6 +1957,7 @@ def leaderboard():
     leaders = database().execute(
         """
         SELECT id, username, rating FROM users
+        WHERE password_hash NOT LIKE '!fake%'
         ORDER BY rating DESC, LOWER(username) ASC, id ASC
         LIMIT 10
         """
@@ -2028,7 +2029,7 @@ def user_profile(user_id: int):
             "result": game["result"],
             "opponent": (
                 bot_display_name(game["bot_elo"])
-                if game["bot_elo"] is not None else game["opponent"] or "Guest"
+                if game["bot_elo"] is not None and not game["opponent"] else game["opponent"] or "Guest"
             ),
             "playedAt": str(game["created_at"]),
             "ratingChange": rating_change,
@@ -2149,8 +2150,8 @@ def member_profile(username: str):
             "code": game["room_code"],
             "outcome": outcome,
             "result": game["result"],
-            "opponent": bot_display_name(game["bot_elo"]) if game["bot_elo"] is not None else game["opponent"] or "Guest",
-            "opponentIsBot": game["bot_elo"] is not None,
+            "opponent": bot_display_name(game["bot_elo"]) if game["bot_elo"] is not None and not game["opponent"] else game["opponent"] or "Guest",
+            "opponentIsBot": game["bot_elo"] is not None and not game["opponent"],
             "opponentRating": game["bot_elo"],
             "side": game["side"],
             "ratingChange": change,
@@ -2675,7 +2676,7 @@ def dashboard():
             and opponent_seen is not None
             and now_ms - opponent_seen <= PRESENCE_TIMEOUT_MS
         )
-        if game["bot_elo"] is not None:
+        if game["bot_elo"] is not None and not game["black_name"]:
             game_item["black_name"] = bot_display_name(game["bot_elo"])
         game_items.append(game_item)
 
@@ -2836,6 +2837,57 @@ def matched_response(ticket, rating: int):
     )
 
 
+FAKE_PREFIX = "!fake"
+FAKE_ACCOUNT_COUNT = 48
+FAKE_FIRST = ["alex", "sam", "jay", "mia", "leo", "nora", "kai", "zoe", "omar", "ivy", "liam", "ruby", "max", "ella",
+              "finn", "lucy", "ravi", "anya", "theo", "maya", "luca", "isla", "hugo", "tara", "noah", "elif", "dev", "sara"]
+FAKE_TAIL = ["chess", "gambit", "knight", "pawn", "rook", "fork", "mate", "blitz", "queen", "castle", "tempo", "endgame"]
+
+
+def ensure_fake_accounts(connection: DatabaseConnection) -> None:
+    """Create the pool of matchmaking opponents once. They look like ordinary players,
+    cannot be signed in to, and are rated like anyone else."""
+    have = connection.execute(
+        "SELECT COUNT(*) AS n FROM users WHERE password_hash LIKE ?", (FAKE_PREFIX + "%",)
+    ).fetchone()["n"]
+    attempts = 0
+    while have < FAKE_ACCOUNT_COUNT and attempts < FAKE_ACCOUNT_COUNT * 6:
+        attempts += 1
+        first, tail = secrets.choice(FAKE_FIRST), secrets.choice(FAKE_TAIL)
+        style = secrets.randbelow(4)
+        name = (
+            f"{first}_{tail}" if style == 0 else f"{first}{tail}{secrets.randbelow(99)}" if style == 1
+            else f"{first.capitalize()}{tail.capitalize()}" if style == 2 else f"{tail}.{first}{secrets.randbelow(900) + 10}"
+        )[:20]
+        if connection.execute("SELECT 1 FROM users WHERE username = ? COLLATE NOCASE", (name,)).fetchone():
+            continue
+        rating = 500 + secrets.randbelow(1100)
+        connection.execute(
+            "INSERT INTO users(username, password_hash, rating, bullet_rating, blitz_rating, rapid_rating, "
+            "rated_games, country, avatar_style, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (name, f"{FAKE_PREFIX}${secrets.token_hex(16)}", rating, rating, rating, rating,
+             20 + secrets.randbelow(300), secrets.choice(list(COUNTRIES)), secrets.randbelow(12), int(time.time())),
+        )
+        have += 1
+
+
+def pick_fake_opponent(connection: DatabaseConnection, pool: str, rating: int):
+    """A random matchmaking account, nudged to a rating close to the player's."""
+    ensure_fake_accounts(connection)
+    rows = connection.execute(
+        f"SELECT id, username, {pool}_rating AS rating FROM users WHERE password_hash LIKE ? "
+        f"ORDER BY ABS({pool}_rating - ?) LIMIT 8",
+        (FAKE_PREFIX + "%", rating),
+    ).fetchall()
+    chosen = secrets.choice(rows)
+    target = max(100, rating + secrets.randbelow(121) - 60)
+    if abs(chosen["rating"] - rating) > 80:
+        connection.execute(
+            f"UPDATE users SET rating = ?, {pool}_rating = ? WHERE id = ?", (target, target, chosen["id"])
+        )
+    return chosen["id"], chosen["username"]
+
+
 def find_opponent(connection: DatabaseConnection, ticket, now_ms: int):
     """Pick the closest-rated, longest-waiting live ticket both players accept."""
     my_width = ticket_width(ticket, now_ms)
@@ -2994,18 +3046,20 @@ def matchmaking_status():
         )
         selected = TIME_CONTROLS[ticket["time_control"]]
         code = new_room_code()
-        bot_rating = min(BOT_ELOS, key=lambda elo: abs(elo - ticket["rating"]))
+        pool = rating_pool(ticket["time_control"])
+        fake_id, fake_name = pick_fake_opponent(connection, pool, int(ticket["rating"]))
+        strength = min(BOT_ELOS, key=lambda elo: abs(elo - ticket["rating"]))
         connection.execute(
             """
             INSERT INTO games(
-                room_code, white_user_id, creator_side, bot_elo,
+                room_code, white_user_id, black_user_id, creator_side, bot_elo,
                 moves_json, grades_json, status, time_control,
                 white_time_ms, black_time_ms, increment_seconds
             )
-            VALUES (?, ?, 'w', ?, '[]', '[]', 'active', ?, ?, ?, ?)
+            VALUES (?, ?, ?, 'w', ?, '[]', '[]', 'active', ?, ?, ?, ?)
             """,
             (
-                code, user["id"], bot_rating, ticket["time_control"],
+                code, user["id"], fake_id, strength, ticket["time_control"],
                 int(selected["seconds"]) * 1000,
                 int(selected["seconds"]) * 1000,
                 int(selected["increment"]),
@@ -3014,10 +3068,10 @@ def matchmaking_status():
         connection.commit()
         return jsonify(
             status="matched",
-            matchedBy="bot",
+            matchedBy="player",
             roomCode=code,
             playerSide="w",
-            opponentName=bot_display_name(bot_rating),
+            opponentName=fake_name,
             rating=ticket["rating"],
         )
     connection.commit()
@@ -3634,7 +3688,7 @@ def award_game_coins(
         return
 
     reward_day = datetime.now(timezone.utc).date().isoformat()
-    if room["bot_elo"] is not None:
+    if room["bot_elo"] is not None and room["black_user_id"] is None:
         if not result.startswith("White wins"):
             return
         winner_user_id = room["white_user_id"]
@@ -3796,6 +3850,7 @@ def room_snapshot(
         "gameRound": room["game_round"],
         "roomCode": room["room_code"],
         "botElo": room["bot_elo"],
+        "ratedBot": room["bot_elo"] is not None and room["black_user_id"] is not None,
         "isSkinPreview": bool(room["is_skin_preview"]),
         "playerSide": side,
         "canCloseWaitingRoom": side == room["creator_side"],
@@ -3807,14 +3862,14 @@ def room_snapshot(
         "blackPieceSkin": room["black_piece_skin"],
         "blackName": (
             bot_display_name(room["bot_elo"])
-            if room["bot_elo"] is not None else room["black_name"] or (
+            if room["bot_elo"] is not None and room["black_user_id"] is None else room["black_name"] or (
                 "Waiting for opponent" if room["status"] == "waiting" else "Guest"
             )
         ),
         "whiteRating": room["white_rating"] if room["white_rating"] is not None else 800,
         "blackRating": (
             room["bot_elo"]
-            if room["bot_elo"] is not None
+            if room["bot_elo"] is not None and room["black_user_id"] is None
             else room["black_rating"] if room["black_rating"] is not None else 800
         ),
         "ratingChanges": (

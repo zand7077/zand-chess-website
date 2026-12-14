@@ -337,7 +337,7 @@ async function playBotMove() {
     const persona = botPersona();
     if (persona && Math.random() < 0.35) botSay(BotPersonas.pick(persona.thinking));
     else botTyping();
-    const coachDelay = elo === 200 ? 1800 : elo === 400 ? 2200 :
+    const coachDelay = state.game.ratedBot ? 900 + Math.random() * 2600 : elo === 200 ? 1800 : elo === 400 ? 2200 :
       elo === 1000 ? 1400 : elo === 1200 ? 1900 :
       elo === 1600 ? 1050 : 1600;
     const [bestMove] = await Promise.all([
@@ -1672,7 +1672,7 @@ function renderTurn() {
           ? "White's clock starts when White makes the first move."
           : "Clock paused until both players are in the game."
         : state.game.botElo !== null && state.game.botElo !== undefined &&
-          state.game.turn === "b"
+          state.game.turn === "b" && !state.game.ratedBot
           ? "Stockfish is thinking."
         : state.game.playerSide !== state.game.turn
           ? "Waiting for your opponent. Select a piece and destination to premove."
@@ -1686,7 +1686,7 @@ const botTalk = { queue: [], timer: null, showingUntil: 0, greetedRoom: null, en
 
 function botPersona() {
   const elo = state.game?.botElo;
-  if (elo === null || elo === undefined || state.isSpectator || state.isSkinPreview) return null;
+  if (elo === null || elo === undefined || state.game?.ratedBot || state.isSpectator || state.isSkinPreview) return null;
   return window.BotPersonas?.get(elo) || null;
 }
 
@@ -2440,6 +2440,10 @@ function openEloModal(result) {
 async function newGame() {
   if (!state.game?.over) return;
   try {
+    if (state.game.ratedBot) {
+      window.location.href = "/";
+      return;
+    }
     if (state.game.botElo !== null && state.game.botElo !== undefined) {
       const next = await api("/api/bot-games", {
         method: "POST",

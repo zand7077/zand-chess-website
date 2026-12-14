@@ -9,13 +9,13 @@
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <link rel="manifest" href="/manifest.webmanifest">
   <title>Chess | Play with friends</title>
-  <link rel="stylesheet" href="/lobby.css?v=fix-12">
+  <link rel="stylesheet" href="/lobby.css?v=fix-14">
   <link rel="stylesheet" href="/miniboard.css?v=1">
   <script src="/vendor/chess.js?v=0.12.1" defer></script>
   <script src="/sfx.js?v=1" defer></script>
   <script src="/miniboard.js?v=3" defer></script>
-  <script src="/bots.js?v=2" defer></script>
-  <script src="/lobby.js?v=fix-11" defer></script>
+  <script src="/bots.js?v=2b" defer></script>
+  <script src="/lobby.js?v=fix-12" defer></script>
 </head>
 <body>
   <main class="lobby-shell">
@@ -403,6 +403,13 @@
       </section>
     </section>
   </main>
+  <nav id="bottom-tabs" class="bottom-tabs" aria-label="Main">
+    <button type="button" data-tab-target="home-toggle" class="on"><i>⌂</i><span>Home</span></button>
+    <button type="button" data-tab-target="puzzles-toggle"><i>♞</i><span>Puzzles</span></button>
+    <button type="button" data-tab-target="lessons-toggle"><i>▦</i><span>Learn</span></button>
+    <button type="button" data-tab-target="bots-toggle"><i>♟</i><span>Bots</span></button>
+    <button type="button" data-tab-target="more"><i>☰</i><span>More</span></button>
+  </nav>
   <div id="profile-modal" class="profile-modal hidden" role="dialog" aria-modal="true" aria-labelledby="profile-name">
     <section class="profile-card">
       <button id="close-profile" class="profile-close" type="button" aria-label="Close profile">×</button>
