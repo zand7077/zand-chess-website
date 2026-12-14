@@ -1045,3 +1045,13 @@ body.dark-mode .go-name { color: #f1f0ed; }
 .game-review.reviewing #review-controls { order: -1; }
 .game-review.reviewing .gr-head { order: -2; }
 .game-review.reviewing #review-summary { order: 2; }
+
+/* Lite mode (phones): no glow shadows, smaller full-screen layers, GPU-composited movers. */
+.mate-layer.lite * { box-shadow: none !important; text-shadow: none !important; }
+.mate-layer.lite .hol-burst { width: 120vmax; height: 120vmax; }
+.mate-layer.lite .hol-ring { width: 100vmax; height: 100vmax; }
+.mate-layer.lite .hol-blast { width: 60vmax; height: 60vmax; }
+.mate-layer.lite .hol-streak, .mate-layer.lite .hol-orb, .mate-layer.lite .hol-purple, .mate-layer.lite .hol-burst,
+.mate-layer.lite .hol-ring, .mate-layer.lite .hol-blast, .mate-layer.lite .hol-hand, .mate-layer.lite .hol-tunnel,
+.mate-layer.lite .hol-beam, .mate-layer.lite .hol-vortex-wrap { will-change: transform, opacity; }
+.mate-layer.lite .hol-hand svg { shape-rendering: optimizeSpeed; }
