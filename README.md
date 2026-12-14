@@ -53,7 +53,7 @@ Purchased cosmetics and your balance are saved to your account. Guests can
 play as before, but need an account to collect coins or use the shop.
 
 The shop's Golden Sovereign collection is visible to visitors but reserved for
-the account named `zand`. Its golden pieces recolor Maurizio Monge's Fantasy
+the owner. Its golden pieces recolor Maurizio Monge's Fantasy
 set. Spatial is by Maurizio Monge and distributed under MIT; Chessnut is by
 Alexis Luengas and distributed under Apache 2.0. See the bundled
 [MIT license](./public/skins/CHESS-ART-LICENSE.txt),
