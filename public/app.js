@@ -172,7 +172,10 @@ function initializeStockfish() {
 
 let engineQueue = Promise.resolve();
 
+const scoreCache = new Map();
+
 function stockfishScore(fen) {
+  if (scoreCache.has(fen)) return scoreCache.get(fen);
   const request = engineQueue.then(async () => {
     await initializeStockfish();
     return new Promise((resolve, reject) => {
@@ -195,7 +198,34 @@ function stockfishScore(fen) {
     });
   });
   engineQueue = request.catch(() => {});
+  scoreCache.set(fen, request);
+  request.catch(() => scoreCache.delete(fen));
+  if (scoreCache.size > 40) scoreCache.delete(scoreCache.keys().next().value);
   return request;
+}
+
+// Check the server's "looks brilliant" moves while it is the player's turn, so the
+// effect can play the moment the move is made instead of after the grade arrives.
+async function verifyBrilliantCandidates(game) {
+  state.confirmedBrilliant = null;
+  const candidates = game.brilliantCandidates || [];
+  if (!candidates.length || !mateEffectEnabled() || state.isSkinPreview) return;
+  const fen = game.fen;
+  try {
+    const bestBefore = await stockfishScore(fen);
+    if (bestBefore.mate !== null && bestBefore.mate > 0) return;
+    const confirmed = {};
+    for (const candidate of candidates) {
+      if (state.game?.fen !== fen) return;
+      const after = await stockfishScore(candidate.afterFen);
+      if (after.mate !== null && after.mate > 0) continue;
+      const loss = Math.max(0, Math.round(bestBefore.value + after.value));
+      if (loss <= candidate.maxLoss) confirmed[`${candidate.from}${candidate.to}`] = candidate.targets || [];
+    }
+    if (state.game?.fen === fen) state.confirmedBrilliant = { fen, moves: confirmed };
+  } catch {
+    // Not confirming is harmless: the effect then plays after the grade, as before.
+  }
 }
 
 function stockfishBestMove(fen, elo, skillLevel = BOT_SKILL_LEVELS[elo], movetime = BOT_MOVETIME[elo] ?? 350) {
@@ -630,6 +660,11 @@ function maybePlayBrilliantSlash(previousHistory, nextHistory) {
 function showGradePopup(move) {
   if (state.mateFxActive) {
     window.setTimeout(() => showGradePopup(move), 600);
+    return;
+  }
+  if (move.grade === "Brilliant" && state.earlyBrilliant &&
+      state.earlyBrilliant.from === move.from && state.earlyBrilliant.to === move.to) {
+    state.earlyBrilliant = null;
     return;
   }
   if (move.grade === "Brilliant" && !/#$/.test(move.san || "") && mateEffectEnabled() && state.reviewPly === null) {
@@ -2052,6 +2087,7 @@ async function updateGame(next, animate = false) {
   const previousGameOver = state.game?.over || false;
   const previousHistory = state.game?.history || [];
   const previousPly = state.game?.history.length || 0;
+  const previousFen = state.game?.fen;
   if (next.over || next.status !== "active" ||
       next.history.length < previousHistory.length) {
     state.premoves = [];
@@ -2091,6 +2127,8 @@ async function updateGame(next, animate = false) {
     state.reviewPly = null;
   }
   render();
+  if (next.status === "active" && !next.over && next.brilliantCandidates?.length &&
+      next.fen !== previousFen) void verifyBrilliantCandidates(next);
   if (animate && next.history.length === previousPly + 1 && next.lastMove &&
       next.lastMove.color !== next.playerSide && state.reviewPly === null) {
     slidePiece(next.lastMove.from, next.lastMove.to);
@@ -2205,6 +2243,24 @@ async function sendMove(from, to, promotion, isPremove = false) {
     playSfx(targetBefore ? "capture" : "move");
     renderBoard();
     if (!state.dropped) slidePiece(from, to);
+    const confirmed = state.confirmedBrilliant;
+    if (confirmed && confirmed.fen === beforeFen && confirmed.moves[`${from}${to}`] && !promotion) {
+      state.earlyBrilliant = { from, to };
+      state.confirmedBrilliant = null;
+      state.mateFxActive = true;
+      const targets = confirmed.moves[`${from}${to}`];
+      window.setTimeout(() => {
+        const squareEl = squares.get(to);
+        if (!squareEl?.querySelector(".piece")) { state.mateFxActive = false; return; }
+        void window.ChessMate.brilliant({
+          sound: state.boardSettings.sound,
+          squareEl,
+          fromEl: squares.get(from),
+          targetEls: targets.map((name) => squares.get(name)).filter(Boolean),
+          boardFrame: document.querySelector(".board-frame"),
+        }).catch(() => {}).finally(() => { state.mateFxActive = false; });
+      }, 220);
+    }
   }
   state.dropped = false;
   try {
