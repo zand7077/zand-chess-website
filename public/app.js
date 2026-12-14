@@ -174,6 +174,29 @@ let engineQueue = Promise.resolve();
 
 const scoreCache = new Map();
 
+// Chess.com-style expected points (must match expected_points() in app.py).
+function expectedPoints(centipawns, rating) {
+  const cp = Math.max(-1500, Math.min(1500, centipawns));
+  const clamped = Math.max(400, Math.min(2000, Number.isFinite(rating) ? rating : 800));
+  const scale = 272 + (2000 - clamped) * 0.12;
+  return 1 / (1 + Math.exp(-cp / scale));
+}
+
+// Best and second-best evaluation for the side to move (cached per position).
+function stockfishTop2(fen) {
+  const key = `top2:${fen}`;
+  if (scoreCache.has(key)) return scoreCache.get(key);
+  const request = stockfishCandidates(fen, 2, 140).then((candidates) => ({
+    best: { value: candidates[0].value, mate: candidates[0].mate },
+    second: candidates[1] ? { value: candidates[1].value, mate: candidates[1].mate } : null,
+    bestMove: candidates[0].uci,
+  }));
+  scoreCache.set(key, request);
+  request.catch(() => scoreCache.delete(key));
+  if (scoreCache.size > 60) scoreCache.delete(scoreCache.keys().next().value);
+  return request;
+}
+
 function stockfishScore(fen) {
   if (scoreCache.has(fen)) return scoreCache.get(fen);
   const request = engineQueue.then(async () => {
@@ -194,7 +217,7 @@ function stockfishScore(fen) {
       stockfish.postMessage("setoption name MultiPV value 1");
       stockfish.postMessage("setoption name Skill Level value 20");
       stockfish.postMessage(`position fen ${fen}`);
-      stockfish.postMessage("go movetime 60");
+      stockfish.postMessage("go movetime 100");
     });
   });
   engineQueue = request.catch(() => {});
@@ -211,16 +234,21 @@ async function verifyBrilliantCandidates(game) {
   const candidates = game.brilliantCandidates || [];
   if (!candidates.length || !mateEffectEnabled() || state.isSkinPreview) return;
   const fen = game.fen;
+  const rating = game.playerSide === "w" ? game.whiteRating : game.blackRating;
   try {
-    const bestBefore = await stockfishScore(fen);
-    if (bestBefore.mate !== null && bestBefore.mate > 0) return;
+    const before = (await stockfishTop2(fen)).best;
+    if (before.mate !== null && before.mate > 0) return;
+    const beforePoints = expectedPoints(before.value, rating);
+    if (beforePoints >= 0.90) return; // already completely winning
     const confirmed = {};
     for (const candidate of candidates) {
       if (state.game?.fen !== fen) return;
       const after = await stockfishScore(candidate.afterFen);
       if (after.mate !== null && after.mate > 0) continue;
-      const loss = Math.max(0, Math.round(bestBefore.value + after.value));
-      if (loss <= candidate.maxLoss) confirmed[`${candidate.from}${candidate.to}${candidate.promotion || ""}`] = candidate.targets || [];
+      const afterPoints = expectedPoints(-after.value, rating);
+      if (beforePoints - afterPoints <= 0.02 && afterPoints >= 0.45) {
+        confirmed[`${candidate.from}${candidate.to}${candidate.promotion || ""}`] = candidate.targets || [];
+      }
     }
     if (state.game?.fen === fen) state.confirmedBrilliant = { fen, moves: confirmed };
   } catch {
@@ -253,7 +281,7 @@ function stockfishBestMove(fen, elo, skillLevel = BOT_SKILL_LEVELS[elo], movetim
   return request;
 }
 
-function stockfishCandidates(fen, count = 4) {
+function stockfishCandidates(fen, count = 4, movetime = 450) {
   const request = engineQueue.then(async () => {
     await initializeStockfish();
     return new Promise((resolve, reject) => {
@@ -272,7 +300,7 @@ function stockfishCandidates(fen, count = 4) {
       stockfish.postMessage(`setoption name MultiPV value ${count}`);
       stockfish.postMessage("setoption name Skill Level value 20");
       stockfish.postMessage(`position fen ${fen}`);
-      stockfish.postMessage("go movetime 450");
+      stockfish.postMessage(`go movetime ${movetime}`);
     });
   });
   engineQueue = request.catch(() => {});
@@ -285,20 +313,70 @@ const BOT_SKILL_LEVELS = { 200: 0, 400: 0, 1000: 0, 1200: 1, 1600: 3, 1800: 5 };
 const BOT_MOVETIME = { 200: 15, 400: 25, 1000: 45, 1200: 110, 1600: 220, 1800: 350 };
 const BOT_SLIP_CHANCE = { 200: 0.75, 400: 0.42, 1000: 0.24, 1200: 0.12, 1600: 0.05, 1800: 0 };
 
+// Strength for any rating (used by matchmaking opponents, which play at their own Elo).
+function lerpTable(rating, table) {
+  const points = Object.entries(table).map(([k, v]) => [Number(k), v]).sort((a, b) => a[0] - b[0]);
+  if (rating <= points[0][0]) return points[0][1];
+  for (let i = 1; i < points.length; i += 1) {
+    if (rating <= points[i][0]) {
+      const [x0, y0] = points[i - 1];
+      const [x1, y1] = points[i];
+      return y0 + ((y1 - y0) * (rating - x0)) / (x1 - x0);
+    }
+  }
+  return points[points.length - 1][1];
+}
+function botProfileForRating(rating) {
+  if (rating >= 1350) return { limit: true, uciElo: Math.min(3190, Math.round(rating)), movetime: 150, slip: 0 };
+  return {
+    limit: false,
+    skill: 0,
+    movetime: Math.round(lerpTable(rating, { 200: 15, 400: 25, 1000: 45, 1200: 110, 1350: 150 })),
+    slip: lerpTable(rating, { 200: 0.75, 400: 0.42, 1000: 0.24, 1200: 0.12, 1350: 0.06 }),
+  };
+}
+
+function stockfishMoveAtRating(fen, rating) {
+  const profile = botProfileForRating(rating);
+  const request = engineQueue.then(async () => {
+    await initializeStockfish();
+    return new Promise((resolve, reject) => {
+      const pending = {
+        kind: "move",
+        resolve,
+        reject,
+        timeout: window.setTimeout(() => {
+          state.enginePending = null;
+          reject(new Error("Stockfish bot search timed out."));
+        }, 12000),
+      };
+      state.enginePending = pending;
+      stockfish.postMessage("setoption name MultiPV value 1");
+      if (profile.limit) {
+        stockfish.postMessage("setoption name UCI_LimitStrength value true");
+        stockfish.postMessage(`setoption name UCI_Elo value ${profile.uciElo}`);
+      } else {
+        stockfish.postMessage("setoption name UCI_LimitStrength value false");
+        stockfish.postMessage(`setoption name Skill Level value ${profile.skill}`);
+      }
+      stockfish.postMessage(`position fen ${fen}`);
+      stockfish.postMessage(`go movetime ${profile.movetime}`);
+    });
+  });
+  engineQueue = request.catch(() => {});
+  return { request, profile };
+}
+
 async function analyzeLastMove(beforeFen, next, ply) {
-  const bestBefore = await stockfishScore(beforeFen);
+  const before = await stockfishTop2(beforeFen);
+  const bestBefore = before.best;
   // A move that ends the game has no engine score afterwards: mate is the best
   // possible result, any other ending (stalemate, draw) is worth 0.
   const matedOpponent = next.over && /checkmate/i.test(next.result || "");
   const afterScore = next.over
     ? { value: matedOpponent ? -10000 : 0, mate: matedOpponent ? -0 : null }
     : await stockfishScore(next.fen);
-  let bestMove = null;
-  try {
-    bestMove = await stockfishBestMove(beforeFen, 1600, 20, 180);
-  } catch (error) {
-    showToast(`Stockfish could not find a recommended move: ${error.message}`);
-  }
+  const bestMove = before.bestMove;
   const missedWin = !matedOpponent && bestBefore.mate !== null && bestBefore.mate > 0 &&
     !(afterScore.mate !== null && afterScore.mate < 0);
   const centipawnLoss = missedWin
@@ -312,6 +390,7 @@ async function analyzeLastMove(beforeFen, next, ply) {
       -10000,
       Math.min(10000, Math.round(next.turn === "w" ? afterScore.value : -afterScore.value)),
     );
+  const clampValue = (v) => Math.max(-10000, Math.min(10000, Math.round(v)));
   const analyzed = await api(roomApiPath("/analysis"), {
     method: "POST",
     body: JSON.stringify({
@@ -320,6 +399,9 @@ async function analyzeLastMove(beforeFen, next, ply) {
       evaluation: whiteEvaluation,
       missedWin,
       bestMove,
+      beforeValue: clampValue(bestBefore.value),
+      afterValue: clampValue(-afterScore.value),
+      secondValue: before.second ? clampValue(before.second.value) : null,
     }),
   });
   await updateGame(analyzed);
@@ -337,15 +419,24 @@ async function playBotMove() {
     const persona = botPersona();
     if (persona && Math.random() < 0.35) botSay(BotPersonas.pick(persona.thinking));
     else botTyping();
-    const coachDelay = elo === 200 ? 1800 : elo === 400 ? 2200 :
+    const coachDelay = state.game.ratedBot ? 900 + Math.random() * 2600 : elo === 200 ? 1800 : elo === 400 ? 2200 :
       elo === 1000 ? 1400 : elo === 1200 ? 1900 :
       elo === 1600 ? 1050 : 1600;
+    let slipChance = BOT_SLIP_CHANCE[elo] ?? 0;
+    let engineRequest;
+    if (state.game.ratedBot) {
+      const rated = stockfishMoveAtRating(fen, state.game.blackRating);
+      engineRequest = rated.request;
+      slipChance = rated.profile.slip;
+    } else {
+      engineRequest = stockfishBestMove(fen, elo);
+    }
     const [bestMove] = await Promise.all([
-      stockfishBestMove(fen, elo),
+      engineRequest,
       new Promise((resolve) => window.setTimeout(resolve, coachDelay)),
     ]);
     if (state.game?.fen !== fen || state.game?.over) return;
-    const move = state.game.legalMoves.length > 1 && Math.random() < (BOT_SLIP_CHANCE[elo] ?? 0)
+    const move = state.game.legalMoves.length > 1 && Math.random() < slipChance
       ? state.game.legalMoves[Math.floor(Math.random() * state.game.legalMoves.length)]
       : {
         from: bestMove.slice(0, 2),
@@ -1134,12 +1225,18 @@ function newlyHighlightedGrade(previousMoves, nextMoves) {
 }
 
 function accuracy(moves) {
-  const analyzedMoves = moves.filter((move) => Number.isFinite(move.centipawnLoss));
-  if (!analyzedMoves.length) return "—";
-  const sum = analyzedMoves.reduce(
-    (total, move) => total + Math.exp(-Math.min(move.centipawnLoss || 0, 1000) / 300) * 100,
-    0,
+  const analyzedMoves = moves.filter(
+    (move) => Number.isFinite(move.expectedLoss) || Number.isFinite(move.centipawnLoss),
   );
+  if (!analyzedMoves.length) return "—";
+  const sum = analyzedMoves.reduce((total, move) => {
+    if (Number.isFinite(move.expectedLoss)) {
+      // Same curve chess.com/Lichess use: accuracy falls off with win-chance lost.
+      const value = 103.1668 * Math.exp(-0.04354 * move.expectedLoss * 100) - 3.1669;
+      return total + Math.max(0, Math.min(100, value));
+    }
+    return total + Math.exp(-Math.min(move.centipawnLoss || 0, 1000) / 300) * 100;
+  }, 0);
   return Math.round(sum / analyzedMoves.length);
 }
 
@@ -1213,6 +1310,13 @@ function reviewExplanation(ply) {
   let explanation;
   if (loss === null) {
     explanation = `Stockfish rates ${move.san} as ${move.grade.toLowerCase()}.`;
+  } else if (Number.isFinite(move.expectedLoss)) {
+    const pct = Math.round(move.expectedLoss * 1000) / 10;
+    explanation = move.grade === "Great"
+      ? `${move.san} is a great move: it was the critical move that kept the position together.`
+      : move.expectedLoss === 0
+        ? `${move.san} is ${move.grade === "Brilliant" ? "a brilliant move" : "the best move"} here.`
+        : `${move.san} is ${/^[aeiou]/i.test(move.grade) ? "an" : "a"} ${move.grade.toLowerCase()}: it costs about ${pct}% of your winning chances.`;
   } else if (loss <= 10) {
     explanation = `Stockfish rates ${move.san} as ${move.grade.toLowerCase()}: it keeps the position within 0.1 pawns of its preferred evaluation.`;
   } else {
@@ -1301,7 +1405,9 @@ function renderReviewSummary() {
   moves.forEach((move, index) => {
     const bar = summaryNode("button", `review-bar ${move.color === "w" ? "white" : "black"}`);
     bar.type = "button";
-    const loss = Number.isFinite(move.centipawnLoss) ? Math.min(move.centipawnLoss, 400) : 0;
+    const loss = Number.isFinite(move.expectedLoss)
+      ? Math.min(move.expectedLoss, 0.4) * 1000
+      : Number.isFinite(move.centipawnLoss) ? Math.min(move.centipawnLoss, 400) : 0;
     bar.style.setProperty("--h", `${Math.max(5, (loss / 400) * 100)}%`);
     bar.style.setProperty("--c", REVIEW_COLORS[move.grade] || "#9aa0a8");
     bar.title = `${moveLabel(index)} · ${move.grade || "analyzing"}`;
@@ -1672,7 +1778,7 @@ function renderTurn() {
           ? "White's clock starts when White makes the first move."
           : "Clock paused until both players are in the game."
         : state.game.botElo !== null && state.game.botElo !== undefined &&
-          state.game.turn === "b"
+          state.game.turn === "b" && !state.game.ratedBot
           ? "Stockfish is thinking."
         : state.game.playerSide !== state.game.turn
           ? "Waiting for your opponent. Select a piece and destination to premove."
@@ -1686,7 +1792,7 @@ const botTalk = { queue: [], timer: null, showingUntil: 0, greetedRoom: null, en
 
 function botPersona() {
   const elo = state.game?.botElo;
-  if (elo === null || elo === undefined || state.isSpectator || state.isSkinPreview) return null;
+  if (elo === null || elo === undefined || state.game?.ratedBot || state.isSpectator || state.isSkinPreview) return null;
   return window.BotPersonas?.get(elo) || null;
 }
 
@@ -2403,6 +2509,12 @@ function openEloModal(result) {
   else if (!mine) title = `${side === "w" ? "White" : "Black"} won`;
   else title = side === mine ? "You won!" : "You lost";
   const reason = text.replace(/^(white|black)\s+(wins|won)\s*/i, "").replace(/^draw\s*/i, "").trim();
+  const homeLink = document.querySelector("#go-home");
+  if (homeLink) {
+    const searchable = !state.isSpectator && !state.game.isSkinPreview &&
+      (state.game.ratedBot || (state.game.botElo == null && state.game.playerSide));
+    homeLink.href = searchable ? `/?quickmatch=${encodeURIComponent(state.game.timeControlKey)}` : "/";
+  }
   document.querySelector("#result-title").textContent = title;
   document.querySelector("#go-reason").textContent = reason || text;
   const head = document.querySelector("#go-head");
@@ -2440,6 +2552,10 @@ function openEloModal(result) {
 async function newGame() {
   if (!state.game?.over) return;
   try {
+    if (state.game.ratedBot) {
+      window.location.href = `/?quickmatch=${encodeURIComponent(state.game.timeControlKey)}`;
+      return;
+    }
     if (state.game.botElo !== null && state.game.botElo !== undefined) {
       const next = await api("/api/bot-games", {
         method: "POST",

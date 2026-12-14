@@ -6,6 +6,7 @@ import smtplib
 import sys
 from email.message import EmailMessage
 import json
+import math
 import os
 import re
 import secrets
@@ -682,6 +683,10 @@ def initialize_database(backend: str, config: dict[str, Any]) -> None:
                 ("app_installed", "INTEGER NOT NULL DEFAULT 0"),
                 ("email", "TEXT"),
                 ("email_verified", "INTEGER NOT NULL DEFAULT 0"),
+                ("bio", "TEXT"),
+                ("country", "TEXT"),
+                ("avatar_style", "INTEGER NOT NULL DEFAULT 0"),
+                ("last_seen_at", "INTEGER"),
             ):
                 if name not in user_columns:
                     connection.execute(f"ALTER TABLE users ADD COLUMN {name} {definition}")
@@ -901,6 +906,10 @@ def initialize_database(backend: str, config: dict[str, Any]) -> None:
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS app_installed INTEGER NOT NULL DEFAULT 0",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS email VARCHAR(254)",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS bio TEXT",
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS country VARCHAR(2)",
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_style INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS last_seen_at BIGINT",
             "ALTER TABLE games ADD COLUMN IF NOT EXISTS rating_changes_json TEXT",
             "ALTER TABLE games ADD COLUMN IF NOT EXISTS creator_side VARCHAR(1) NOT NULL DEFAULT 'w'",
             "ALTER TABLE games ADD COLUMN IF NOT EXISTS bot_elo INTEGER",
@@ -1115,6 +1124,10 @@ def initialize_database(backend: str, config: dict[str, Any]) -> None:
             "app_installed": "INTEGER NOT NULL DEFAULT 0",
             "email": "VARCHAR(254)",
             "email_verified": "INTEGER NOT NULL DEFAULT 0",
+            "bio": "TEXT",
+            "country": "VARCHAR(2)",
+            "avatar_style": "INTEGER NOT NULL DEFAULT 0",
+            "last_seen_at": "BIGINT",
             "bullet_rating": "INTEGER NOT NULL DEFAULT 800",
             "blitz_rating": "INTEGER NOT NULL DEFAULT 800",
             "rapid_rating": "INTEGER NOT NULL DEFAULT 800",
@@ -1559,6 +1572,8 @@ def user_json(user: sqlite3.Row | None) -> dict[str, Any] | None:
 def session_info():
     user = current_user()
     payload = user_json(user)
+    if user is not None:
+        touch_last_seen(user["id"])
     if payload is not None and user is not None:
         row = database().execute(
             "SELECT app_installed FROM users WHERE id = ?", (user["id"],)
@@ -1865,7 +1880,7 @@ def live_matches():
             "whiteName": match["white_name"] or "Guest",
             "blackName": (
                 bot_display_name(match["bot_elo"])
-                if match["bot_elo"] is not None else match["black_name"] or "Guest"
+                if match["bot_elo"] is not None and not match["black_name"] else match["black_name"] or "Guest"
             ),
             "timeControl": TIME_CONTROLS.get(
                 match["time_control"], TIME_CONTROLS["rapid_10_0"]
@@ -1943,6 +1958,7 @@ def leaderboard():
     leaders = database().execute(
         """
         SELECT id, username, rating FROM users
+        WHERE password_hash NOT LIKE '!fake%'
         ORDER BY rating DESC, LOWER(username) ASC, id ASC
         LIMIT 10
         """
@@ -2014,7 +2030,7 @@ def user_profile(user_id: int):
             "result": game["result"],
             "opponent": (
                 bot_display_name(game["bot_elo"])
-                if game["bot_elo"] is not None else game["opponent"] or "Guest"
+                if game["bot_elo"] is not None and not game["opponent"] else game["opponent"] or "Guest"
             ),
             "playedAt": str(game["created_at"]),
             "ratingChange": rating_change,
@@ -2034,6 +2050,205 @@ def user_profile(user_id: int):
             "recentGames": recent_games,
         }
     )
+
+
+def touch_last_seen(user_id: int) -> None:
+    """Record that the account is active, at most once a minute."""
+    now = int(time.time())
+    if session.get("seen_at", 0) > now - 60:
+        return
+    session["seen_at"] = now
+    try:
+        connection = database()
+        connection.execute("UPDATE users SET last_seen_at = ? WHERE id = ?", (now, user_id))
+        connection.commit()
+    except Exception:  # last-seen is cosmetic; never break a request over it
+        pass
+
+
+COUNTRIES = {
+    "US": "United States", "GB": "United Kingdom", "CA": "Canada", "AU": "Australia", "NZ": "New Zealand",
+    "IE": "Ireland", "DE": "Germany", "FR": "France", "ES": "Spain", "IT": "Italy", "PT": "Portugal",
+    "NL": "Netherlands", "BE": "Belgium", "CH": "Switzerland", "AT": "Austria", "SE": "Sweden",
+    "NO": "Norway", "DK": "Denmark", "FI": "Finland", "PL": "Poland", "CZ": "Czechia", "UA": "Ukraine",
+    "RU": "Russia", "TR": "Türkiye", "GR": "Greece", "RO": "Romania", "HU": "Hungary", "IN": "India",
+    "PK": "Pakistan", "BD": "Bangladesh", "CN": "China", "JP": "Japan", "KR": "South Korea",
+    "SG": "Singapore", "MY": "Malaysia", "ID": "Indonesia", "PH": "Philippines", "VN": "Vietnam",
+    "TH": "Thailand", "SA": "Saudi Arabia", "AE": "United Arab Emirates", "EG": "Egypt", "MA": "Morocco",
+    "NG": "Nigeria", "ZA": "South Africa", "KE": "Kenya", "BR": "Brazil", "AR": "Argentina",
+    "MX": "Mexico", "CL": "Chile", "CO": "Colombia", "PE": "Peru", "IL": "Israel", "IR": "Iran",
+}
+RATING_POOLS = ("rapid", "blitz", "bullet")
+
+
+def pool_for_time_control(time_control: str) -> str:
+    return "bullet" if time_control.startswith("bullet") else "blitz" if time_control.startswith("blitz") else "rapid"
+
+
+def count_moves(moves_json: str | None) -> int:
+    try:
+        return len(json.loads(moves_json or "[]"))
+    except ValueError:
+        return 0
+
+
+@bp.get("/member/<username>")
+def member_page(username: str):
+    return send_from_directory(ROOT / "public", "profile.html")
+
+
+@bp.get("/api/members/<username>")
+def member_profile(username: str):
+    db = database()
+    profile = db.execute(
+        "SELECT id, username, rating, bullet_rating, blitz_rating, rapid_rating, puzzle_rating, "
+        "puzzle_solved, daily_puzzle_streak, created_at, bio, country, avatar_style, last_seen_at "
+        "FROM users WHERE username = ? COLLATE NOCASE",
+        (username,),
+    ).fetchone()
+    if profile is None:
+        return error("That account could not be found.", 404)
+    uid = profile["id"]
+    viewer = current_user()
+
+    rows = db.execute(
+        """
+        SELECT g.room_code, g.result, g.created_at, g.bot_elo, g.time_control, g.moves_json,
+            g.rating_changes_json,
+            CASE WHEN g.white_user_id = ? THEN 'white' ELSE 'black' END AS side,
+            CASE WHEN g.white_user_id = ? THEN black.username ELSE white.username END AS opponent,
+            CASE WHEN g.white_user_id = ? THEN black.id ELSE white.id END AS opponent_id
+        FROM games g
+        LEFT JOIN users white ON white.id = g.white_user_id
+        LEFT JOIN users black ON black.id = g.black_user_id
+        WHERE (g.white_user_id = ? OR g.black_user_id = ?)
+            AND g.status = 'completed' AND g.result IS NOT NULL AND g.is_skin_preview = 0
+        ORDER BY g.created_at DESC, g.id DESC
+        """,
+        (uid, uid, uid, uid, uid),
+    ).fetchall()
+
+    stats = {pool: {"games": 0, "wins": 0, "draws": 0, "losses": 0, "best": None} for pool in RATING_POOLS}
+    history = {pool: [] for pool in RATING_POOLS}
+    games = []
+    for game in rows:
+        won = game["result"].startswith("White wins" if game["side"] == "white" else "Black wins")
+        drawn = game["result"].startswith("Draw")
+        outcome = "win" if won else "draw" if drawn else "loss"
+        pool = pool_for_time_control(game["time_control"])
+        bucket = stats[pool]
+        bucket["games"] += 1
+        bucket["wins" if won else "draws" if drawn else "losses"] += 1
+        change = after = before = None
+        if game["rating_changes_json"]:
+            side_change = json.loads(game["rating_changes_json"]).get(game["side"])
+            if side_change:
+                change, after, before = side_change.get("change"), side_change.get("after"), side_change.get("before")
+        if after is not None:
+            history[pool].append({"t": str(game["created_at"]), "rating": after})
+            bucket["best"] = after if bucket["best"] is None else max(bucket["best"], after)
+        games.append({
+            "code": game["room_code"],
+            "outcome": outcome,
+            "result": game["result"],
+            "opponent": bot_display_name(game["bot_elo"]) if game["bot_elo"] is not None and not game["opponent"] else game["opponent"] or "Guest",
+            "opponentIsBot": game["bot_elo"] is not None and not game["opponent"],
+            "opponentRating": game["bot_elo"],
+            "side": game["side"],
+            "ratingChange": change,
+            "ratingAfter": after,
+            "timeControl": TIME_CONTROLS.get(game["time_control"], {}).get("label", game["time_control"]),
+            "pool": pool,
+            "moves": (count_moves(game["moves_json"]) + 1) // 2,
+            "playedAt": str(game["created_at"]),
+        })
+    for pool in RATING_POOLS:
+        history[pool].reverse()  # oldest first for the chart
+        current = profile[f"{pool}_rating"]
+        stats[pool]["rating"] = current
+        stats[pool]["best"] = max(stats[pool]["best"] or current, current)
+        stats[pool]["history"] = history[pool][-120:]
+
+    friends = db.execute(
+        """
+        SELECT u.id, u.username, u.rating, u.country, u.avatar_style, u.last_seen_at FROM friendships f
+        JOIN users u ON u.id = CASE WHEN f.user_one = ? THEN f.user_two ELSE f.user_one END
+        WHERE f.user_one = ? OR f.user_two = ?
+        ORDER BY u.rating DESC, LOWER(u.username)
+        """,
+        (uid, uid, uid),
+    ).fetchall()
+    relation = None
+    if viewer is not None and viewer["id"] != uid:
+        low, high = sorted((viewer["id"], uid))
+        if db.execute("SELECT 1 FROM friendships WHERE user_one = ? AND user_two = ?", (low, high)).fetchone():
+            relation = "friends"
+        elif db.execute(
+            "SELECT 1 FROM friend_requests WHERE sender_id = ? AND receiver_id = ?", (viewer["id"], uid)
+        ).fetchone():
+            relation = "requested"
+    total = sum(stats[pool]["games"] for pool in RATING_POOLS)
+    return jsonify(profile={
+        "id": uid,
+        "username": profile["username"],
+        "joinedAt": str(profile["created_at"]),
+        "lastSeen": profile["last_seen_at"],
+        "serverNow": int(time.time()),
+        "bio": profile["bio"] or "",
+        "country": profile["country"],
+        "countryName": COUNTRIES.get(profile["country"] or ""),
+        "avatarStyle": profile["avatar_style"] or 0,
+        "isSelf": viewer is not None and viewer["id"] == uid,
+        "signedIn": viewer is not None,
+        "relation": relation,
+        "stats": stats,
+        "record": {
+            "games": total,
+            "wins": sum(stats[pool]["wins"] for pool in RATING_POOLS),
+            "draws": sum(stats[pool]["draws"] for pool in RATING_POOLS),
+            "losses": sum(stats[pool]["losses"] for pool in RATING_POOLS),
+        },
+        "puzzles": {
+            "rating": profile["puzzle_rating"],
+            "solved": profile["puzzle_solved"],
+            "dailyStreak": profile["daily_puzzle_streak"],
+        },
+        "friends": [
+            {"username": f["username"], "rating": f["rating"], "country": f["country"],
+             "avatarStyle": f["avatar_style"] or 0}
+            for f in friends
+        ],
+        "games": games[:100],
+    })
+
+
+@bp.post("/api/profile")
+def update_profile():
+    user = require_user()
+    if user is None:
+        return error("Sign in to edit your profile.", 401)
+    body = json_body()
+    bio = body.get("bio", "")
+    country = body.get("country") or None
+    avatar_style = body.get("avatarStyle", 0)
+    if not isinstance(bio, str) or len(bio) > 160:
+        return error("Your bio can be up to 160 characters.")
+    if country is not None and country not in COUNTRIES:
+        return error("Choose a country from the list.")
+    if not isinstance(avatar_style, int) or isinstance(avatar_style, bool) or not 0 <= avatar_style < 12:
+        return error("Choose one of the avatars.")
+    connection = database()
+    connection.execute(
+        "UPDATE users SET bio = ?, country = ?, avatar_style = ? WHERE id = ?",
+        (bio.strip(), country, avatar_style, user["id"]),
+    )
+    connection.commit()
+    return jsonify(ok=True)
+
+
+@bp.get("/api/countries")
+def countries():
+    return jsonify(countries=COUNTRIES)
 
 
 @bp.post("/api/register")
@@ -2462,7 +2677,7 @@ def dashboard():
             and opponent_seen is not None
             and now_ms - opponent_seen <= PRESENCE_TIMEOUT_MS
         )
-        if game["bot_elo"] is not None:
+        if game["bot_elo"] is not None and not game["black_name"]:
             game_item["black_name"] = bot_display_name(game["bot_elo"])
         game_items.append(game_item)
 
@@ -2623,6 +2838,57 @@ def matched_response(ticket, rating: int):
     )
 
 
+FAKE_PREFIX = "!fake"
+FAKE_ACCOUNT_COUNT = 48
+FAKE_FIRST = ["alex", "sam", "jay", "mia", "leo", "nora", "kai", "zoe", "omar", "ivy", "liam", "ruby", "max", "ella",
+              "finn", "lucy", "ravi", "anya", "theo", "maya", "luca", "isla", "hugo", "tara", "noah", "elif", "dev", "sara"]
+FAKE_TAIL = ["chess", "gambit", "knight", "pawn", "rook", "fork", "mate", "blitz", "queen", "castle", "tempo", "endgame"]
+
+
+def ensure_fake_accounts(connection: DatabaseConnection) -> None:
+    """Create the pool of matchmaking opponents once. They look like ordinary players,
+    cannot be signed in to, and are rated like anyone else."""
+    have = connection.execute(
+        "SELECT COUNT(*) AS n FROM users WHERE password_hash LIKE ?", (FAKE_PREFIX + "%",)
+    ).fetchone()["n"]
+    attempts = 0
+    while have < FAKE_ACCOUNT_COUNT and attempts < FAKE_ACCOUNT_COUNT * 6:
+        attempts += 1
+        first, tail = secrets.choice(FAKE_FIRST), secrets.choice(FAKE_TAIL)
+        style = secrets.randbelow(4)
+        name = (
+            f"{first}_{tail}" if style == 0 else f"{first}{tail}{secrets.randbelow(99)}" if style == 1
+            else f"{first.capitalize()}{tail.capitalize()}" if style == 2 else f"{tail}.{first}{secrets.randbelow(900) + 10}"
+        )[:20]
+        if connection.execute("SELECT 1 FROM users WHERE username = ? COLLATE NOCASE", (name,)).fetchone():
+            continue
+        rating = 500 + secrets.randbelow(1100)
+        connection.execute(
+            "INSERT INTO users(username, password_hash, rating, bullet_rating, blitz_rating, rapid_rating, "
+            "rated_games, country, avatar_style, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (name, f"{FAKE_PREFIX}${secrets.token_hex(16)}", rating, rating, rating, rating,
+             20 + secrets.randbelow(300), secrets.choice(list(COUNTRIES)), secrets.randbelow(12), int(time.time())),
+        )
+        have += 1
+
+
+def pick_fake_opponent(connection: DatabaseConnection, pool: str, rating: int):
+    """A random matchmaking account, nudged to a rating close to the player's."""
+    ensure_fake_accounts(connection)
+    rows = connection.execute(
+        f"SELECT id, username, {pool}_rating AS rating FROM users WHERE password_hash LIKE ? "
+        f"ORDER BY ABS({pool}_rating - ?) LIMIT 8",
+        (FAKE_PREFIX + "%", rating),
+    ).fetchall()
+    chosen = secrets.choice(rows)
+    target = max(100, rating + secrets.randbelow(121) - 60)
+    if abs(chosen["rating"] - rating) > 80:
+        connection.execute(
+            f"UPDATE users SET rating = ?, {pool}_rating = ? WHERE id = ?", (target, target, chosen["id"])
+        )
+    return chosen["id"], chosen["username"]
+
+
 def find_opponent(connection: DatabaseConnection, ticket, now_ms: int):
     """Pick the closest-rated, longest-waiting live ticket both players accept."""
     my_width = ticket_width(ticket, now_ms)
@@ -2781,18 +3047,20 @@ def matchmaking_status():
         )
         selected = TIME_CONTROLS[ticket["time_control"]]
         code = new_room_code()
-        bot_rating = min(BOT_ELOS, key=lambda elo: abs(elo - ticket["rating"]))
+        pool = rating_pool(ticket["time_control"])
+        fake_id, fake_name = pick_fake_opponent(connection, pool, int(ticket["rating"]))
+        strength = min(BOT_ELOS, key=lambda elo: abs(elo - ticket["rating"]))
         connection.execute(
             """
             INSERT INTO games(
-                room_code, white_user_id, creator_side, bot_elo,
+                room_code, white_user_id, black_user_id, creator_side, bot_elo,
                 moves_json, grades_json, status, time_control,
                 white_time_ms, black_time_ms, increment_seconds
             )
-            VALUES (?, ?, 'w', ?, '[]', '[]', 'active', ?, ?, ?, ?)
+            VALUES (?, ?, ?, 'w', ?, '[]', '[]', 'active', ?, ?, ?, ?)
             """,
             (
-                code, user["id"], bot_rating, ticket["time_control"],
+                code, user["id"], fake_id, strength, ticket["time_control"],
                 int(selected["seconds"]) * 1000,
                 int(selected["seconds"]) * 1000,
                 int(selected["increment"]),
@@ -2801,10 +3069,10 @@ def matchmaking_status():
         connection.commit()
         return jsonify(
             status="matched",
-            matchedBy="bot",
+            matchedBy="player",
             roomCode=code,
             playerSide="w",
-            opponentName=bot_display_name(bot_rating),
+            opponentName=fake_name,
             rating=ticket["rating"],
         )
     connection.commit()
@@ -3136,7 +3404,8 @@ def _history_entry(
         "centipawnLoss": grade.get("centipawnLoss"),
         "evaluation": grade.get("evaluation"),
         "bestMoveSan": grade.get("bestMoveSan"),
-        "opening": grade.get("opening") if grade.get("grade") == "Book" else None,
+        "bestMoveSan": grade.get("bestMoveSan"),
+        "expectedLoss": grade.get("expectedLoss"),
         "targets": grade.get("targets") if clean_grade(grade.get("grade"), san) == "Brilliant" else None,
         "fen": board.fen(),
         "check": board.is_check(),
@@ -3187,6 +3456,7 @@ def room_board(room: sqlite3.Row) -> tuple[chess.Board, list[dict[str, Any]]]:
             "evaluation": grade.get("evaluation"),
             "bestMoveSan": grade.get("bestMoveSan"),
             "opening": grade.get("opening") if grade.get("grade") == "Book" else None,
+            "expectedLoss": grade.get("expectedLoss"),
             "targets": grade.get("targets") if clean_grade(grade.get("grade"), entry["san"]) == "Brilliant" else None,
         })
     return board.copy(), history
@@ -3421,7 +3691,7 @@ def award_game_coins(
         return
 
     reward_day = datetime.now(timezone.utc).date().isoformat()
-    if room["bot_elo"] is not None:
+    if room["bot_elo"] is not None and room["black_user_id"] is None:
         if not result.startswith("White wins"):
             return
         winner_user_id = room["white_user_id"]
@@ -3583,6 +3853,7 @@ def room_snapshot(
         "gameRound": room["game_round"],
         "roomCode": room["room_code"],
         "botElo": room["bot_elo"],
+        "ratedBot": room["bot_elo"] is not None and room["black_user_id"] is not None,
         "isSkinPreview": bool(room["is_skin_preview"]),
         "playerSide": side,
         "canCloseWaitingRoom": side == room["creator_side"],
@@ -3594,14 +3865,14 @@ def room_snapshot(
         "blackPieceSkin": room["black_piece_skin"],
         "blackName": (
             bot_display_name(room["bot_elo"])
-            if room["bot_elo"] is not None else room["black_name"] or (
+            if room["bot_elo"] is not None and room["black_user_id"] is None else room["black_name"] or (
                 "Waiting for opponent" if room["status"] == "waiting" else "Guest"
             )
         ),
         "whiteRating": room["white_rating"] if room["white_rating"] is not None else 800,
         "blackRating": (
             room["bot_elo"]
-            if room["bot_elo"] is not None
+            if room["bot_elo"] is not None and room["black_user_id"] is None
             else room["black_rating"] if room["black_rating"] is not None else 800
         ),
         "ratingChanges": (
@@ -4035,6 +4306,31 @@ def apply_room_move(code: str, bot_move: bool = False):
     return jsonify(room_snapshot(room, side, (board, history)))
 
 
+def expected_points(centipawns: float, rating: int | None) -> float:
+    """Chess.com-style expected points: the chance of scoring (win = 1, draw = 0.5)
+    from an engine evaluation. Lower-rated players convert advantages less reliably,
+    so their curve is flatter."""
+    cp = max(-1500.0, min(1500.0, float(centipawns)))
+    clamped = max(400, min(2000, rating if isinstance(rating, int) else 800))
+    scale = 272 + (2000 - clamped) * 0.12
+    return 1 / (1 + math.exp(-cp / scale))
+
+
+# Expected points lost by a move -> classification (chess.com's published ranges).
+def classify_expected_loss(loss: float) -> str:
+    if loss <= 0.0:
+        return "Best"
+    if loss <= 0.02:
+        return "Excellent"
+    if loss <= 0.05:
+        return "Good"
+    if loss <= 0.10:
+        return "Inaccuracy"
+    if loss <= 0.20:
+        return "Mistake"
+    return "Blunder"
+
+
 @bp.post("/api/rooms/<code>/analysis")
 def submit_move_analysis(code: str):
     room, side, failure = authorized_room(code)
@@ -4046,6 +4342,9 @@ def submit_move_analysis(code: str):
     evaluation = body.get("evaluation")
     missed_win = body.get("missedWin", False)
     best_move_uci = body.get("bestMove")
+    before_value = body.get("beforeValue")  # best eval before the move, mover's view
+    after_value = body.get("afterValue")    # eval after the move, mover's view
+    second_value = body.get("secondValue")  # second-best eval before the move
     if (
         not isinstance(ply, int)
         or isinstance(ply, bool)
@@ -4066,6 +4365,11 @@ def submit_move_analysis(code: str):
         )
     ):
         return error("The engine analysis values are invalid.")
+    for optional in (before_value, after_value, second_value):
+        if optional is not None and (
+            not isinstance(optional, int) or isinstance(optional, bool) or not -10000 <= optional <= 10000
+        ):
+            return error("The engine analysis values are invalid.")
     connection = database()
     connection.execute("BEGIN IMMEDIATE")
     fresh = load_room(code.upper(), for_update=True)
@@ -4098,12 +4402,44 @@ def submit_move_analysis(code: str):
     mating_move.push(played_move)
     gives_mate = mating_move.is_checkmate()
     opening = book_opening(mating_move)
+    mover_rating = fresh["white_rating"] if ply % 2 == 1 else fresh["black_rating"]
+    if ply % 2 == 0 and fresh["bot_elo"] is not None and fresh["black_user_id"] is None:
+        mover_rating = fresh["bot_elo"]
+    expected_loss = None
+    if before_value is not None and after_value is not None:
+        before_points = expected_points(before_value, mover_rating)
+        after_points = expected_points(after_value, mover_rating)
+        expected_loss = max(0.0, before_points - after_points)
+        if best_move_uci == moves[ply - 1] and expected_loss <= 0.03:
+            expected_loss = 0.0  # it is the engine's own choice; the rest is search noise
+    previous = grades[ply - 2] if ply >= 2 and isinstance(grades[ply - 2], dict) else {}
     if opening:
         grade = "Book"  # a standard opening move
     elif missed_win:
         grade = "Missed win"
     elif gives_mate:
         grade = "Best"  # delivering checkmate is never "brilliant"
+    elif expected_loss is not None:
+        grade = classify_expected_loss(expected_loss)
+        winning_already = before_points >= 0.90
+        sacrifice_like = (
+            is_brilliant_sacrifice(board_before, played_move)
+            or is_brilliant_fork(board_before, played_move)
+            or is_brilliant_underpromotion(board_before, played_move)
+        )
+        if expected_loss <= 0.02 and sacrifice_like and after_points >= 0.45 and not winning_already:
+            grade = "Brilliant"
+        elif expected_loss <= 0.02 and second_value is not None and not winning_already:
+            # A "great" move is the critical one: the only move that keeps the position.
+            gap = before_points - expected_points(second_value, mover_rating)
+            if gap >= 0.12 and before_points - after_points <= 0.02:
+                grade = "Great"
+        elif (
+            grade in ("Inaccuracy", "Mistake")
+            and previous.get("grade") in ("Mistake", "Blunder", "Missed win")
+            and before_points >= 0.70
+        ):
+            grade = "Missed win"  # chess.com's "Miss": the opponent erred and it was not punished
     elif centipawn_loss <= 35 and (
         is_brilliant_sacrifice(board_before, played_move)
         or (centipawn_loss <= 15 and is_brilliant_fork(board_before, played_move))
@@ -4120,8 +4456,6 @@ def submit_move_analysis(code: str):
         grade = "Good"
     elif centipawn_loss >= 15:
         grade = "Excellent"
-    elif centipawn_loss > 10:
-        grade = "Great"
     else:
         grade = "Best"
     grades[ply - 1] = {
@@ -4129,6 +4463,7 @@ def submit_move_analysis(code: str):
         "centipawnLoss": centipawn_loss,
         "evaluation": evaluation,
         "bestMoveSan": best_move_san,
+        "expectedLoss": round(expected_loss, 4) if expected_loss is not None else None,
     }
     if grade == "Book":
         grades[ply - 1]["opening"] = opening

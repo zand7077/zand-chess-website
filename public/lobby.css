@@ -1262,14 +1262,6 @@ input, textarea, select,
 .ls-account .eyebrow { text-align: left; }
 .ls-account h3 { margin: 14px 0 6px; font-size: 14px; }
 
-.feature-menu-popover .menu-download { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border: 0; color: inherit; background: transparent; text-align: left; text-decoration: none; cursor: pointer; }
-.feature-menu-popover .menu-download:hover { background: #f1ede5; }
-.feature-menu-popover .menu-download > span:last-child { display: grid; gap: 2px; }
-.feature-menu-popover .menu-download b { font-size: 12px; }
-.feature-menu-popover .menu-download small { color: #77766f; font-size: 10px; }
-.feature-menu-popover .menu-download.hidden { display: none; }
-.feature-menu-popover a.menu-download { display: grid; grid-template-columns: 38px minmax(0, 1fr); align-items: center; gap: 8px; width: auto; padding: 8px; border-radius: 8px; color: #292a2c; }
-.feature-menu-popover a.menu-download.hidden { display: none; }
 
 /* ===== Puzzles: bigger board, chess.com-style toolbar ===== */
 .pz-layout { grid-template-columns: minmax(0, 700px) minmax(280px, 340px); }
@@ -1298,4 +1290,54 @@ input, textarea, select,
 .puzzles-panel:has(#puzzle-layout:not(.hidden)) #puzzle-profile { display: none; }
 @media (max-width: 760px) {
   .puzzles-panel:has(#puzzle-layout:not(.hidden)) { padding: 6px 4px 0; border-radius: 10px; }
+}
+
+/* ===== Compact menu + chess.com-style bottom tabs ===== */
+.feature-menu-popover { width: 292px; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 8px; }
+.feature-menu-popover > button, .feature-menu-popover > a {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+  width: auto; min-height: 76px; padding: 10px 4px; border: 0; border-radius: 10px;
+  color: #292a2c; background: #f6f3ec; text-align: center; text-decoration: none; cursor: pointer;
+}
+.feature-menu-popover > button:hover, .feature-menu-popover > a:hover { background: #ebe6db; }
+.feature-menu-popover > button > span:last-child, .feature-menu-popover > a > span:last-child { display: block; }
+.feature-menu-popover > button b, .feature-menu-popover > a b { display: block; font-size: 11px; line-height: 1.15; }
+.feature-menu-popover small { display: none; }
+.feature-menu-popover .feature-menu-icon { width: 34px; height: 34px; font-size: 17px; }
+.feature-menu-popover .menu-signout { grid-column: 1 / -1; min-height: 0; flex-direction: row; margin: 2px 0 0; padding: 9px; border: 0; border-radius: 10px; background: #f6f3ec; }
+.feature-menu-popover .menu-signout .feature-menu-icon { width: 26px; height: 26px; font-size: 13px; }
+.feature-menu-popover .hidden, .feature-menu-popover a.hidden { display: none !important; }
+
+.bottom-tabs { display: none; }
+@media (max-width: 760px) {
+  body { padding-bottom: 64px; }
+  .lobby-shell { width: calc(100% - 24px); }
+  .lobby-header { height: 52px; backdrop-filter: none; }
+  .brand-mark, .brand-mark img { width: 32px; height: 32px; }
+  .brand-copy small { display: none; }
+  .feature-menu summary { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; opacity: 0; overflow: hidden; pointer-events: none; }
+  .feature-menu-popover { position: fixed; z-index: 901; left: 8px; right: 8px; bottom: 70px; top: auto; width: auto; border-radius: 16px; box-shadow: 0 -8px 40px #30323744; }
+  .bottom-tabs { position: fixed; z-index: 900; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(5, 1fr); padding: 4px 4px max(4px, env(safe-area-inset-bottom)); background: #262421; box-shadow: 0 -2px 12px #0004; }
+  .bottom-tabs button { display: grid; justify-items: center; gap: 1px; border: 0; background: none; color: #a7a6a2; padding: 6px 0 4px; font: inherit; font-size: 10.5px; font-weight: 700; cursor: pointer; }
+  .bottom-tabs button i { font-style: normal; font-size: 21px; line-height: 1.1; }
+  .bottom-tabs button.on { color: #fff; }
+  .bottom-tabs button.on i { color: #81b64c; }
+
+  /* Tighter cards, chess.com-app density */
+  .play-panel { margin: 12px 0; padding: 14px; }
+  .play-panel .section-title h2 { margin: 2px 0 8px; font-size: 17px; }
+  .quick-play { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .quick-play .quick-match-actions, .quick-play .join-form { grid-column: 1 / -1; }
+  .time-control-picker { font-size: 11px; }
+  .time-control-picker select { padding: 9px 8px; font-size: 13px; }
+  .play-panel .hint { display: none; }
+  .join-form label { display: none; }
+  .quick-match-actions { gap: 8px; }
+  .quick-match-actions .button { padding: 12px 8px; }
+  .list-card { padding: 10px 12px; }
+  .leaderboard-identity small { display: none; }
+  .leaderboard-row summary, .leaderboard-row > summary { padding-top: 7px; padding-bottom: 7px; }
+  .friends-panel { padding: 0 0 18px; }
+  .friends-panel .list-card { min-height: 0; margin-bottom: 8px; }
+  .friends-panel .list-card h3, .friends-panel .list-card h2 { margin: 0 0 6px; font-size: 14px; }
 }

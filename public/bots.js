@@ -73,7 +73,7 @@
       greeting: ["I'm Karti. Hope you like tactics, because I'm coming for your king.", "Let's make this sharp. No boring draws."],
       thinking: ["Is there a sacrifice here…?", "Calculating…", "Ooh, I smell a combination."],
       move: ["Try to handle that.", "Pressure's building.", "Your king looks lonely."],
-      capture: ["Too slow!", "Thank you very much."],
+      capture: ["Too slow!", "Thank you very much.", "I threw your piece out of a window."],
       check: ["Check! Run, king, run!", "Check. It's getting warm in there, isn't it?"],
       userGood: ["Okay, that was a real move.", "Respect. Didn't expect that."],
       userBlunder: ["Oh, you're giving me presents now?", "That looked like a mistake…"],

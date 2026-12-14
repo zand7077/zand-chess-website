@@ -11,8 +11,9 @@
   <path d="M34 50 q-2 -28 26 -28 q28 0 26 28 q-6 -10 -26 -11 q-20 1 -26 11z" fill="#1d1a19"/>
   <rect x="33" y="40" width="54" height="7" rx="3.5" fill="#d9483a"/>
   <path d="M82 42 l10 -6 l-2 10z" fill="#d9483a"/>
-  <path d="M38 62 q0 22 22 24 q22 -2 22 -24 q-4 10 -10 12 q-12 4 -24 0 q-6 -2 -10 -12z" fill="#2a211c"/>
-  <path d="M52 71 q8 4 16 0" stroke="#f1e5dc" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+  <path d="M47 70 q6 -7 13 -2 q7 -5 13 2 q-6 3 -13 1.5 q-7 1.5 -13 -1.5z" fill="#2a211c"/>
+  <path d="M53 74 q7 3.5 14 0" stroke="#f1e5dc" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+  <path d="M51 79 q9 -3 18 0 q-1 10 -9 12 q-8 -2 -9 -12z" fill="#2a211c"/>
   <path d="M44 52 q6 -4 12 -1" stroke="#1d1a19" stroke-width="2.6" fill="none" stroke-linecap="round"/>
   <path d="M64 49 q6 -3 12 3" stroke="#1d1a19" stroke-width="2.6" fill="none" stroke-linecap="round"/>
   <ellipse cx="50" cy="57" rx="3" ry="3.6" fill="#2b2724"/>

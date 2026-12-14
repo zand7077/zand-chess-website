@@ -155,7 +155,7 @@ function leaderboardEntry(container, leader) {
   const actions = document.createElement("div");
   actions.className = "leaderboard-actions hidden";
   const profileButton = button("View profile", () => {
-    openPlayerProfile(leader.id).catch((error) => tell(error.message));
+    window.location.href = `/member/${encodeURIComponent(leader.username)}`;
   });
 
   let friendButton;
@@ -494,6 +494,9 @@ function setAccountView(user) {
   friendsPanel.classList.toggle("hidden", !signedIn);
 
   document.querySelector("#logout-button").classList.toggle("hidden", !signedIn);
+  const profileMenu = document.querySelector("#profile-menu");
+  profileMenu.classList.toggle("hidden", !signedIn);
+  if (signedIn) profileMenu.href = `/member/${encodeURIComponent(user.username)}`;
   document.querySelector("#global-chat-form").classList.toggle("hidden", !signedIn);
   document.querySelector("#global-chat-login").classList.toggle("hidden", signedIn);
   document.querySelector(".global-chat-prompts").classList.toggle("hidden", !signedIn);
@@ -2010,7 +2013,16 @@ api("/api/session")
       if (user) void api("/api/app/installed", { method: "POST", body: "{}" }).catch(() => {});
     }
     if (appCardAllowed()) document.querySelector("#app-download").hidden = false;
-    return setAccountView(user);
+    return Promise.resolve(setAccountView(user)).then(() => {
+      // "New game" after a match comes back here and searches again straight away.
+      const wanted = new URLSearchParams(window.location.search).get("quickmatch");
+      if (wanted && user) {
+        history.replaceState(null, "", "/");
+        const select = document.querySelector("#time-control");
+        if ([...select.options].some((option) => option.value === wanted)) select.value = wanted;
+        document.querySelector("#quick-match").click();
+      }
+    });
   })
   .catch((error) => tell(error.message));
 void loadLiveMatches();
@@ -2164,4 +2176,34 @@ document.querySelector("#forgot-form").addEventListener("submit", async (event) 
   } else if (params.get("email") === "invalid") {
     tell("That confirmation link is invalid or has expired. Send a new one from Settings.");
   }
+})();
+
+
+// ---- bottom tab bar (phones): mirrors the menu buttons ----
+(() => {
+  const tabs = document.querySelector("#bottom-tabs");
+  const menu = document.querySelector("#feature-menu");
+  if (!tabs || !menu) return;
+  const buttons = [...tabs.querySelectorAll("button")];
+  const mark = (id) => buttons.forEach((b) => b.classList.toggle("on", b.dataset.tabTarget === id));
+  tabs.addEventListener("click", (event) => {
+    const button = event.target.closest("button");
+    if (!button) return;
+    const target = button.dataset.tabTarget;
+    if (target === "more") {
+      menu.open = !menu.open;
+      return;
+    }
+    menu.open = false;
+    document.querySelector(`#${target}`)?.click();
+    mark(target);
+    window.scrollTo({ top: 0 });
+  });
+  document.addEventListener("click", (event) => {
+    if (menu.open && !event.target.closest("#feature-menu") && !event.target.closest("#bottom-tabs")) menu.open = false;
+  });
+  // Choosing something from the "More" sheet closes it.
+  menu.querySelector(".feature-menu-popover")?.addEventListener("click", (event) => {
+    if (event.target.closest("button, a")) setTimeout(() => { menu.open = false; }, 0);
+  });
 })();
