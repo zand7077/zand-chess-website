@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any
 
 import chess
+from openings import book_opening
 from flask import Blueprint, Flask, current_app, g, jsonify, redirect, request, send_from_directory, session
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -3135,6 +3136,7 @@ def _history_entry(
         "centipawnLoss": grade.get("centipawnLoss"),
         "evaluation": grade.get("evaluation"),
         "bestMoveSan": grade.get("bestMoveSan"),
+        "opening": grade.get("opening") if grade.get("grade") == "Book" else None,
         "targets": grade.get("targets") if clean_grade(grade.get("grade"), san) == "Brilliant" else None,
         "fen": board.fen(),
         "check": board.is_check(),
@@ -3184,6 +3186,7 @@ def room_board(room: sqlite3.Row) -> tuple[chess.Board, list[dict[str, Any]]]:
             "centipawnLoss": grade.get("centipawnLoss"),
             "evaluation": grade.get("evaluation"),
             "bestMoveSan": grade.get("bestMoveSan"),
+            "opening": grade.get("opening") if grade.get("grade") == "Book" else None,
             "targets": grade.get("targets") if clean_grade(grade.get("grade"), entry["san"]) == "Brilliant" else None,
         })
     return board.copy(), history
@@ -3217,13 +3220,19 @@ def result_for(board: chess.Board) -> str | None:
     return f"{winner} wins by checkmate"
 
 
+def is_brilliant_underpromotion(board: chess.Board, move: chess.Move) -> bool:
+    """Promoting to a knight, bishop or rook when the engine still rates it best."""
+    return move.promotion in (chess.KNIGHT, chess.BISHOP, chess.ROOK)
+
+
 def is_brilliant_sacrifice(board: chess.Board, move: chess.Move) -> bool:
     """A piece is offered for less than it is worth (quietly, with check, or as an
     exchange sacrifice) in a move the engine still rates as best."""
     piece = board.piece_at(move.from_square)
-    if (
-        piece is None
-        or piece.piece_type in (chess.PAWN, chess.KING)
+    if piece is None or piece.piece_type == chess.KING:
+        return False
+    if move.promotion is None and (
+        piece.piece_type == chess.PAWN
         or board.is_attacked_by(not piece.color, move.from_square)
     ):
         return False
@@ -3239,7 +3248,8 @@ def is_brilliant_sacrifice(board: chess.Board, move: chess.Move) -> bool:
         return False
     defenders = after_move.attackers(piece.color, move.to_square)
     cheapest_attacker = min(values[after_move.piece_type_at(square)] for square in attackers)
-    lost = values[piece.piece_type]
+    # A promoting pawn is worth the piece it becomes: queening into a capture is a real sacrifice.
+    lost = values[move.promotion or piece.piece_type]
     # Net material if the opponent simply takes the moved piece.
     if not defenders:
         net = captured_value - lost
@@ -3267,17 +3277,18 @@ def is_brilliant_fork(board: chess.Board, move: chess.Move) -> bool:
 
 
 def brilliant_candidates(board: chess.Board) -> list[dict[str, Any]]:
-    """Legal moves that look brilliant (sacrifice or fork). The browser confirms them
-    with Stockfish before the move is played so the effect can start immediately."""
+    """Legal moves that look brilliant (sacrifice, fork or underpromotion). The browser
+    confirms them with Stockfish before the move is played so the effect starts at once."""
     found = []
     for move in board.legal_moves:
-        if move.promotion:
-            continue
         piece = board.piece_at(move.from_square)
-        if piece is None or piece.piece_type in (chess.PAWN, chess.KING):
+        if piece is None or piece.piece_type == chess.KING:
             continue
+        if piece.piece_type == chess.PAWN and not move.promotion:
+            continue
+        underpromotion = is_brilliant_underpromotion(board, move)
         sacrifice = is_brilliant_sacrifice(board, move)
-        if not sacrifice and not is_brilliant_fork(board, move):
+        if not (underpromotion or sacrifice or is_brilliant_fork(board, move)):
             continue
         after = board.copy()
         after.push(move)
@@ -3286,8 +3297,9 @@ def brilliant_candidates(board: chess.Board) -> list[dict[str, Any]]:
         found.append({
             "from": chess.square_name(move.from_square),
             "to": chess.square_name(move.to_square),
+            "promotion": chess.piece_symbol(move.promotion) if move.promotion else None,
             "afterFen": after.fen(),
-            "maxLoss": 35 if sacrifice else 15,
+            "maxLoss": 35 if sacrifice else 10 if underpromotion else 15,
             "targets": brilliant_targets(board, move),
         })
         if len(found) >= 6:
@@ -4085,13 +4097,17 @@ def submit_move_analysis(code: str):
     mating_move = board_before.copy()
     mating_move.push(played_move)
     gives_mate = mating_move.is_checkmate()
-    if missed_win:
+    opening = book_opening(mating_move)
+    if opening:
+        grade = "Book"  # a standard opening move
+    elif missed_win:
         grade = "Missed win"
     elif gives_mate:
         grade = "Best"  # delivering checkmate is never "brilliant"
     elif centipawn_loss <= 35 and (
         is_brilliant_sacrifice(board_before, played_move)
         or (centipawn_loss <= 15 and is_brilliant_fork(board_before, played_move))
+        or (centipawn_loss <= 10 and is_brilliant_underpromotion(board_before, played_move))
     ):
         grade = "Brilliant"
     elif centipawn_loss >= 300:
@@ -4114,6 +4130,8 @@ def submit_move_analysis(code: str):
         "evaluation": evaluation,
         "bestMoveSan": best_move_san,
     }
+    if grade == "Book":
+        grades[ply - 1]["opening"] = opening
     if grade == "Brilliant":
         grades[ply - 1]["targets"] = brilliant_targets(board_before, played_move)
     connection.execute(

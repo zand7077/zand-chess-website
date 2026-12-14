@@ -7,10 +7,10 @@ const symbols = {
 const gradeColors = {
   "Missed win": "#a8433d", Blunder: "#a8433d", Mistake: "#bb633f",
   Inaccuracy: "#9a713d", Good: "#66758a", Excellent: "#4d6687",
-  Best: "#354e70", Great: "#765b83", Brilliant: "#765b3c",
+  Best: "#354e70", Great: "#765b83", Brilliant: "#765b3c", Book: "#8a6a47",
 };
 const gradeIcons = {
-  Brilliant: "✦", Best: "★", Great: "◆", Excellent: "✓", Good: "✓",
+  Brilliant: "✦", Book: "📖", Best: "★", Great: "◆", Excellent: "✓", Good: "✓",
   Inaccuracy: "?!", Mistake: "!", Blunder: "⚠",
   "Missed win": "×",
 };
@@ -220,7 +220,7 @@ async function verifyBrilliantCandidates(game) {
       const after = await stockfishScore(candidate.afterFen);
       if (after.mate !== null && after.mate > 0) continue;
       const loss = Math.max(0, Math.round(bestBefore.value + after.value));
-      if (loss <= candidate.maxLoss) confirmed[`${candidate.from}${candidate.to}`] = candidate.targets || [];
+      if (loss <= candidate.maxLoss) confirmed[`${candidate.from}${candidate.to}${candidate.promotion || ""}`] = candidate.targets || [];
     }
     if (state.game?.fen === fen) state.confirmedBrilliant = { fen, moves: confirmed };
   } catch {
@@ -1205,6 +1205,11 @@ function reviewExplanation(ply) {
   const loss = Number.isFinite(move.centipawnLoss)
     ? move.centipawnLoss
     : null;
+  if (move.grade === "Book") {
+    return move.opening
+      ? `${move.san} is a standard opening move: ${move.opening}.`
+      : `${move.san} is a standard opening move.`;
+  }
   let explanation;
   if (loss === null) {
     explanation = `Stockfish rates ${move.san} as ${move.grade.toLowerCase()}.`;
@@ -1224,7 +1229,7 @@ function reviewExplanation(ply) {
 
 const BAD_GRADES = new Set(["Mistake", "Blunder", "Missed win"]);
 const SUMMARY_GRADES = [
-  "Brilliant", "Great", "Best", "Excellent", "Good",
+  "Brilliant", "Great", "Best", "Excellent", "Good", "Book",
   "Inaccuracy", "Mistake", "Blunder", "Missed win",
 ];
 
@@ -1242,15 +1247,15 @@ function moveLabel(index) {
 
 // Review colours and wording, modelled on a classic game-review panel.
 const REVIEW_COLORS = {
-  Brilliant: "#26c2a3", Great: "#5b8bb0", Best: "#81b64c", Excellent: "#96bc4b", Good: "#95a88a",
+  Brilliant: "#26c2a3", Book: "#a88865", Great: "#5b8bb0", Best: "#81b64c", Excellent: "#96bc4b", Good: "#95a88a",
   Inaccuracy: "#f0b72f", Mistake: "#e58f2a", Blunder: "#ca3431", "Missed win": "#dbac16",
 };
 const REVIEW_ICONS = {
-  Brilliant: "!!", Great: "!", Best: "★", Excellent: "👍", Good: "✓",
+  Brilliant: "!!", Book: "📖", Great: "!", Best: "★", Excellent: "👍", Good: "✓",
   Inaccuracy: "?!", Mistake: "?", Blunder: "??", "Missed win": "✕",
 };
 const REVIEW_VERDICTS = {
-  Brilliant: "a brilliant move", Great: "a great move", Best: "the best move", Excellent: "excellent",
+  Brilliant: "a brilliant move", Book: "a book move", Great: "a great move", Best: "the best move", Excellent: "excellent",
   Good: "a good move", Inaccuracy: "an inaccuracy", Mistake: "a mistake", Blunder: "a blunder", "Missed win": "a missed win",
 };
 
@@ -2244,11 +2249,11 @@ async function sendMove(from, to, promotion, isPremove = false) {
     renderBoard();
     if (!state.dropped) slidePiece(from, to);
     const confirmed = state.confirmedBrilliant;
-    if (confirmed && confirmed.fen === beforeFen && confirmed.moves[`${from}${to}`] && !promotion) {
+    if (confirmed && confirmed.fen === beforeFen && confirmed.moves[`${from}${to}${promotion || ""}`]) {
       state.earlyBrilliant = { from, to };
       state.confirmedBrilliant = null;
       state.mateFxActive = true;
-      const targets = confirmed.moves[`${from}${to}`];
+      const targets = confirmed.moves[`${from}${to}${promotion || ""}`];
       window.setTimeout(() => {
         const squareEl = squares.get(to);
         if (!squareEl?.querySelector(".piece")) { state.mateFxActive = false; return; }

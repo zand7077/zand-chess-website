@@ -123,6 +123,7 @@ h1,h2,p { margin: 0; }
 .grade-chip.mistake { color: #9e5335; }
 .grade-chip.inaccuracy { color: #896633; }
 .grade-chip.good { color: #5c6878; }
+.grade-chip.book { color: #8a6a47; }
 .grade-chip.excellent { color: #405b7b; }
 .grade-chip.great { color: #765b83; }
 .grade-chip.brilliant { color: #fff8e8; border-color: #92733b; background: #504534; box-shadow: 0 0 0 1px #c2a15e55,0 0 12px #bd9a4b55; letter-spacing: .08em; animation: brilliantAura 2.4s ease-in-out infinite alternate; }
