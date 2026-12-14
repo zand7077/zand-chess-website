@@ -6,6 +6,7 @@ import smtplib
 import sys
 from email.message import EmailMessage
 import json
+import math
 import os
 import re
 import secrets
@@ -3403,7 +3404,8 @@ def _history_entry(
         "centipawnLoss": grade.get("centipawnLoss"),
         "evaluation": grade.get("evaluation"),
         "bestMoveSan": grade.get("bestMoveSan"),
-        "opening": grade.get("opening") if grade.get("grade") == "Book" else None,
+        "bestMoveSan": grade.get("bestMoveSan"),
+        "expectedLoss": grade.get("expectedLoss"),
         "targets": grade.get("targets") if clean_grade(grade.get("grade"), san) == "Brilliant" else None,
         "fen": board.fen(),
         "check": board.is_check(),
@@ -3454,6 +3456,7 @@ def room_board(room: sqlite3.Row) -> tuple[chess.Board, list[dict[str, Any]]]:
             "evaluation": grade.get("evaluation"),
             "bestMoveSan": grade.get("bestMoveSan"),
             "opening": grade.get("opening") if grade.get("grade") == "Book" else None,
+            "expectedLoss": grade.get("expectedLoss"),
             "targets": grade.get("targets") if clean_grade(grade.get("grade"), entry["san"]) == "Brilliant" else None,
         })
     return board.copy(), history
@@ -4303,6 +4306,31 @@ def apply_room_move(code: str, bot_move: bool = False):
     return jsonify(room_snapshot(room, side, (board, history)))
 
 
+def expected_points(centipawns: float, rating: int | None) -> float:
+    """Chess.com-style expected points: the chance of scoring (win = 1, draw = 0.5)
+    from an engine evaluation. Lower-rated players convert advantages less reliably,
+    so their curve is flatter."""
+    cp = max(-1500.0, min(1500.0, float(centipawns)))
+    clamped = max(400, min(2000, rating if isinstance(rating, int) else 800))
+    scale = 272 + (2000 - clamped) * 0.12
+    return 1 / (1 + math.exp(-cp / scale))
+
+
+# Expected points lost by a move -> classification (chess.com's published ranges).
+def classify_expected_loss(loss: float) -> str:
+    if loss <= 0.0:
+        return "Best"
+    if loss <= 0.02:
+        return "Excellent"
+    if loss <= 0.05:
+        return "Good"
+    if loss <= 0.10:
+        return "Inaccuracy"
+    if loss <= 0.20:
+        return "Mistake"
+    return "Blunder"
+
+
 @bp.post("/api/rooms/<code>/analysis")
 def submit_move_analysis(code: str):
     room, side, failure = authorized_room(code)
@@ -4314,6 +4342,9 @@ def submit_move_analysis(code: str):
     evaluation = body.get("evaluation")
     missed_win = body.get("missedWin", False)
     best_move_uci = body.get("bestMove")
+    before_value = body.get("beforeValue")  # best eval before the move, mover's view
+    after_value = body.get("afterValue")    # eval after the move, mover's view
+    second_value = body.get("secondValue")  # second-best eval before the move
     if (
         not isinstance(ply, int)
         or isinstance(ply, bool)
@@ -4334,6 +4365,11 @@ def submit_move_analysis(code: str):
         )
     ):
         return error("The engine analysis values are invalid.")
+    for optional in (before_value, after_value, second_value):
+        if optional is not None and (
+            not isinstance(optional, int) or isinstance(optional, bool) or not -10000 <= optional <= 10000
+        ):
+            return error("The engine analysis values are invalid.")
     connection = database()
     connection.execute("BEGIN IMMEDIATE")
     fresh = load_room(code.upper(), for_update=True)
@@ -4366,12 +4402,44 @@ def submit_move_analysis(code: str):
     mating_move.push(played_move)
     gives_mate = mating_move.is_checkmate()
     opening = book_opening(mating_move)
+    mover_rating = fresh["white_rating"] if ply % 2 == 1 else fresh["black_rating"]
+    if ply % 2 == 0 and fresh["bot_elo"] is not None and fresh["black_user_id"] is None:
+        mover_rating = fresh["bot_elo"]
+    expected_loss = None
+    if before_value is not None and after_value is not None:
+        before_points = expected_points(before_value, mover_rating)
+        after_points = expected_points(after_value, mover_rating)
+        expected_loss = max(0.0, before_points - after_points)
+        if best_move_uci == moves[ply - 1] and expected_loss <= 0.03:
+            expected_loss = 0.0  # it is the engine's own choice; the rest is search noise
+    previous = grades[ply - 2] if ply >= 2 and isinstance(grades[ply - 2], dict) else {}
     if opening:
         grade = "Book"  # a standard opening move
     elif missed_win:
         grade = "Missed win"
     elif gives_mate:
         grade = "Best"  # delivering checkmate is never "brilliant"
+    elif expected_loss is not None:
+        grade = classify_expected_loss(expected_loss)
+        winning_already = before_points >= 0.90
+        sacrifice_like = (
+            is_brilliant_sacrifice(board_before, played_move)
+            or is_brilliant_fork(board_before, played_move)
+            or is_brilliant_underpromotion(board_before, played_move)
+        )
+        if expected_loss <= 0.02 and sacrifice_like and after_points >= 0.45 and not winning_already:
+            grade = "Brilliant"
+        elif expected_loss <= 0.02 and second_value is not None and not winning_already:
+            # A "great" move is the critical one: the only move that keeps the position.
+            gap = before_points - expected_points(second_value, mover_rating)
+            if gap >= 0.12 and before_points - after_points <= 0.02:
+                grade = "Great"
+        elif (
+            grade in ("Inaccuracy", "Mistake")
+            and previous.get("grade") in ("Mistake", "Blunder", "Missed win")
+            and before_points >= 0.70
+        ):
+            grade = "Missed win"  # chess.com's "Miss": the opponent erred and it was not punished
     elif centipawn_loss <= 35 and (
         is_brilliant_sacrifice(board_before, played_move)
         or (centipawn_loss <= 15 and is_brilliant_fork(board_before, played_move))
@@ -4388,8 +4456,6 @@ def submit_move_analysis(code: str):
         grade = "Good"
     elif centipawn_loss >= 15:
         grade = "Excellent"
-    elif centipawn_loss > 10:
-        grade = "Great"
     else:
         grade = "Best"
     grades[ply - 1] = {
@@ -4397,6 +4463,7 @@ def submit_move_analysis(code: str):
         "centipawnLoss": centipawn_loss,
         "evaluation": evaluation,
         "bestMoveSan": best_move_san,
+        "expectedLoss": round(expected_loss, 4) if expected_loss is not None else None,
     }
     if grade == "Book":
         grades[ply - 1]["opening"] = opening

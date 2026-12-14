@@ -2013,7 +2013,16 @@ api("/api/session")
       if (user) void api("/api/app/installed", { method: "POST", body: "{}" }).catch(() => {});
     }
     if (appCardAllowed()) document.querySelector("#app-download").hidden = false;
-    return setAccountView(user);
+    return Promise.resolve(setAccountView(user)).then(() => {
+      // "New game" after a match comes back here and searches again straight away.
+      const wanted = new URLSearchParams(window.location.search).get("quickmatch");
+      if (wanted && user) {
+        history.replaceState(null, "", "/");
+        const select = document.querySelector("#time-control");
+        if ([...select.options].some((option) => option.value === wanted)) select.value = wanted;
+        document.querySelector("#quick-match").click();
+      }
+    });
   })
   .catch((error) => tell(error.message));
 void loadLiveMatches();
