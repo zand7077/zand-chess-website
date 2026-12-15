@@ -2741,8 +2741,8 @@ function renderClocks() {
 document.querySelector("#new-game").addEventListener("click", newGame);
 document.querySelector("#open-game-review").addEventListener("click", () => {
   document.querySelector("#elo-modal").classList.add("hidden");
-  state.reviewOpen = true;
-  render();
+  // Straight into the review (move 1); no extra "Start review" tap.
+  openGameReview(1);
   window.scrollTo({ top: 0 });
 });
 document.querySelector("#start-game-review").addEventListener("click", () => {
