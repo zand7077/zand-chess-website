@@ -1173,7 +1173,8 @@
 
   // "Titan Mate": a heartbeat, golden transformation lightning and a burst of steam turn
   // the king into a titan, then two thunder spears cut in from both sides and blow it apart.
-  const TIT = { beat1: 350, beat2: 820, bolt: 1250, grow: 1350, spears: 2150, hit: 2600 };
+  const TIT = { beat1: 450, beat2: 1050, beat3: 1550, beat4: 1950, bolt: 2450, grow: 2550, spears: 3450, hit: 3900 };
+  const TIT_FLICKERS = [1250, 1750, 2150, 2330];
 
   function titanSound(ctx, now) {
     const master = ctx.createGain();
@@ -1196,6 +1197,22 @@
     thump(TIT.beat1 / 1000 + 0.16, 0.6);
     thump(TIT.beat2 / 1000, 1);
     thump(TIT.beat2 / 1000 + 0.16, 0.7);
+    thump(TIT.beat3 / 1000, 1);
+    thump(TIT.beat3 / 1000 + 0.14, 0.75);
+    thump(TIT.beat4 / 1000, 1.1);
+    thump(TIT.beat4 / 1000 + 0.12, 0.85);
+    // Rising storm rumble and distant cracks while the tension builds.
+    const rise = noise(ctx, TIT.bolt / 1000 - 0.6);
+    const riseFilter = ctx.createBiquadFilter();
+    const riseGain = ctx.createGain();
+    riseFilter.type = "lowpass";
+    riseFilter.frequency.setValueAtTime(120, now + 0.6);
+    riseFilter.frequency.exponentialRampToValueAtTime(700, now + TIT.bolt / 1000);
+    riseGain.gain.setValueAtTime(0.0001, now + 0.6);
+    riseGain.gain.exponentialRampToValueAtTime(0.7, now + TIT.bolt / 1000 - 0.05);
+    riseGain.gain.exponentialRampToValueAtTime(0.0001, now + TIT.bolt / 1000);
+    rise.connect(riseFilter).connect(riseGain).connect(master);
+    rise.start(now + 0.6);
     const burst = (at, length, type, freq, peak, q = 0.7) => {
       const src = noise(ctx, length);
       const filter = ctx.createBiquadFilter();
@@ -1209,6 +1226,7 @@
       src.connect(filter).connect(gain).connect(master);
       src.start(now + at);
     };
+    TIT_FLICKERS.forEach((t) => burst(t / 1000, 0.18, "highpass", 2600, 0.22));
     // Lightning crack, then rumble and the hiss of steam.
     burst(TIT.bolt / 1000, 0.35, "highpass", 3200, 0.9);
     burst(TIT.bolt / 1000, 1.6, "lowpass", 380, 0.9);
@@ -1272,15 +1290,29 @@
       [{ transform: "translate(0,0)" }, { transform: "translate(-1.5px,1px)" }, { transform: "translate(1.5px,-1px)" }, { transform: "translate(0,0)" }],
       { duration: 90, iterations: 30, easing: "steps(2)" },
     );
-    [TIT.beat1, TIT.beat2].forEach((t, i) => {
+    [TIT.beat1, TIT.beat2, TIT.beat3, TIT.beat4].forEach((t, i) => {
       at(t, () => {
-        shake(boardFrame, 4 + i * 3, 200);
+        shake(boardFrame, 3 + i * 2.5, 200);
         const pulse = el("div", "mate-flash", layer);
         pulse.style.background = "radial-gradient(circle at 50% 50%, #ff8a1f55, #0000 65%)";
         pulse.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: "forwards" });
         at(t + 320, () => pulse.remove());
       });
     });
+
+    // Tension: an orange glow swells around the king and the sky flickers before the strike.
+    const charge = el("div", "tit-halo", layer);
+    const chargeSize = kingRect.width * 3.4;
+    Object.assign(charge.style, { left: `${cx - chargeSize / 2}px`, top: `${cy - chargeSize / 2}px`, width: `${chargeSize}px`, height: `${chargeSize}px` });
+    charge.animate([{ opacity: 0, transform: "scale(.3)" }, { opacity: 0.55, transform: "scale(.8)", offset: 0.7 }, { opacity: 0.9, transform: "scale(1.1)" }], { duration: TIT.bolt - 500, delay: 500, easing: "ease-in", fill: "both" });
+    at(TIT.bolt + 80, () => charge.remove());
+    TIT_FLICKERS.forEach((t) => at(t, () => {
+      const f = el("div", "mate-flash", layer);
+      f.style.background = "#ffe9b0";
+      f.animate([{ opacity: 0.35 }, { opacity: 0 }], { duration: 160, fill: "forwards" });
+      at(t + 180, () => f.remove());
+      shake(boardFrame, 2, 120);
+    }));
 
     // Golden transformation lightning from the sky onto the king.
     at(TIT.bolt, () => {
