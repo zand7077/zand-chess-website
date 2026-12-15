@@ -1218,7 +1218,7 @@
     return impact.then(() => new Promise((resolve) => {
       const bannerEl = banner(layer, options.winner, style);
       bannerEl.animate(
-        [{ opacity: 0, transform: `scale(${isHol ? 1.25 : 2.6})` }, { opacity: 1, transform: "scale(1)", offset: 0.18 },
+        [{ opacity: 0, transform: `scale(2.6)` }, { opacity: 1, transform: "scale(1)", offset: 0.18 },
          { opacity: 1, transform: "scale(1.04)", offset: 0.9 }, { opacity: 0, transform: "scale(1.1)" }],
         { duration: 1900, easing: "cubic-bezier(.2,.9,.2,1)", fill: "forwards" },
       );
