@@ -908,6 +908,8 @@
     // Everything ambient clears just before the purple is fired.
     window.setTimeout(() => {
       [inkLayer].forEach((node) => node.animate([{ opacity: 0.8 }, { opacity: 0 }], { duration: 350, fill: "forwards" }));
+      // On phones, drop every ambient layer before the explosion so it has the GPU to itself.
+      if (LITE) window.setTimeout(() => layer.querySelectorAll(".hol-inkfield,.hol-fog,.hol-speck,.hol-star").forEach((n) => n.remove()), 380);
     }, HOL.fire - 150);
     // Floating motes.
     for (let i = 0; i < LITE_N(40); i += 1) {
@@ -1070,8 +1072,8 @@
           core.animate([{ transform: `rotate(${ang}deg) scaleY(.05)`, opacity: 1 }, { transform: `rotate(${ang}deg) scaleY(1)`, opacity: 1, offset: 0.12 }, { transform: `rotate(${ang}deg) scaleY(.05)`, opacity: 0 }],
             { duration: 850, easing: "ease-out", fill: "forwards" });
           // Disintegrate the king into columns that blow away along the beam.
-          const cols = LITE ? 8 : 10;
-          const rows = LITE ? 9 : 12;
+          const cols = LITE ? 5 : 10;
+          const rows = LITE ? 6 : 12;
           for (let r = 0; r < rows; r += 1) {
             for (let c = 0; c < cols; c += 1) {
               const bit = cloneOf(kingEl, kingRect, layer, "mate-piece hol-dust");
