@@ -3,7 +3,7 @@
 // "glitch" (RGB-split glitch-out). Everything is drawn in a temporary overlay,
 // so the real board is never modified.
 (function () {
-  const STYLES = ["edit", "shatter", "fall", "glitch", "malevolent", "hollow", "hollow-fired"];
+  const STYLES = ["edit", "shatter", "fall", "glitch", "malevolent", "hollow", "hollow-fired", "titan"];
   const reduced = () =>
     window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -34,6 +34,7 @@
     const now = ctx.currentTime;
     // The drop lands after the three beat hits in the edit style.
     if (style === "malevolent") { malevolentSound(ctx, now); return; }
+    if (style === "titan") { titanSound(ctx, now); return; }
     if (style === "hollow" || style === "hollow-fired") { hollowSound(ctx, now, style === "hollow-fired"); return; }
     const t = now + (style === "edit" ? 1.09 : 0);
     if (style === "edit") {
@@ -149,7 +150,7 @@
   function banner(layer, winner, style) {
     const wrap = el("div", `mate-banner mate-banner-${style}`, layer);
     const word = el("div", "mate-word", wrap);
-    word.textContent = style === "malevolent" ? "MALEVOLENT MATE" : style === "hollow" || style === "hollow-fired" ? "HOLLOW MATE" : "CHECKMATE";
+    word.textContent = style === "malevolent" ? "MALEVOLENT MATE" : style === "hollow" || style === "hollow-fired" ? "HOLLOW MATE" : style === "titan" ? "TITAN MATE" : "CHECKMATE";
     word.dataset.text = word.textContent;
     const sub = el("div", "mate-sub", wrap);
     sub.textContent = `${winner} wins`;
@@ -1170,7 +1171,229 @@
     });
   }
 
-  const RUNNERS = { edit, shatter, fall, glitch, malevolent, hollow, "hollow-fired": (ctx) => hollow(ctx, true) };
+  // "Titan Mate": a heartbeat, golden transformation lightning and a burst of steam turn
+  // the king into a titan, then two thunder spears cut in from both sides and blow it apart.
+  const TIT = { beat1: 350, beat2: 820, bolt: 1250, grow: 1350, spears: 2150, hit: 2600 };
+
+  function titanSound(ctx, now) {
+    const master = ctx.createGain();
+    master.gain.value = 0.7;
+    master.connect(ctx.destination);
+    const thump = (at, peak) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(90, now + at);
+      osc.frequency.exponentialRampToValueAtTime(38, now + at + 0.22);
+      gain.gain.setValueAtTime(0.0001, now + at);
+      gain.gain.exponentialRampToValueAtTime(peak, now + at + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + at + 0.3);
+      osc.connect(gain).connect(master);
+      osc.start(now + at);
+      osc.stop(now + at + 0.35);
+    };
+    thump(TIT.beat1 / 1000, 0.9);
+    thump(TIT.beat1 / 1000 + 0.16, 0.6);
+    thump(TIT.beat2 / 1000, 1);
+    thump(TIT.beat2 / 1000 + 0.16, 0.7);
+    const burst = (at, length, type, freq, peak, q = 0.7) => {
+      const src = noise(ctx, length);
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      filter.type = type;
+      filter.frequency.value = freq;
+      filter.Q.value = q;
+      gain.gain.setValueAtTime(0.0001, now + at);
+      gain.gain.exponentialRampToValueAtTime(peak, now + at + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + at + length);
+      src.connect(filter).connect(gain).connect(master);
+      src.start(now + at);
+    };
+    // Lightning crack, then rumble and the hiss of steam.
+    burst(TIT.bolt / 1000, 0.35, "highpass", 3200, 0.9);
+    burst(TIT.bolt / 1000, 1.6, "lowpass", 380, 0.9);
+    burst(TIT.grow / 1000, 1.5, "bandpass", 3600, 0.35, 0.5);
+    // A low growl as the king grows.
+    const growl = ctx.createOscillator();
+    const growlGain = ctx.createGain();
+    const lp = ctx.createBiquadFilter();
+    growl.type = "sawtooth";
+    growl.frequency.setValueAtTime(70, now + TIT.grow / 1000);
+    growl.frequency.exponentialRampToValueAtTime(38, now + TIT.spears / 1000);
+    lp.type = "lowpass";
+    lp.frequency.value = 260;
+    growlGain.gain.setValueAtTime(0.0001, now + TIT.grow / 1000);
+    growlGain.gain.exponentialRampToValueAtTime(0.5, now + TIT.grow / 1000 + 0.3);
+    growlGain.gain.exponentialRampToValueAtTime(0.0001, now + TIT.spears / 1000 + 0.2);
+    growl.connect(lp).connect(growlGain).connect(master);
+    growl.start(now + TIT.grow / 1000);
+    growl.stop(now + TIT.spears / 1000 + 0.3);
+    // Spears whoosh in, then the blast.
+    burst(TIT.spears / 1000, 0.45, "bandpass", 1800, 0.5, 1.2);
+    burst(TIT.hit / 1000, 0.5, "highpass", 1500, 0.9);
+    burst(TIT.hit / 1000, 1.4, "lowpass", 300, 1);
+    const boom = ctx.createOscillator();
+    const boomGain = ctx.createGain();
+    boom.type = "sine";
+    boom.frequency.setValueAtTime(120, now + TIT.hit / 1000);
+    boom.frequency.exponentialRampToValueAtTime(30, now + TIT.hit / 1000 + 1.1);
+    boomGain.gain.setValueAtTime(0.0001, now + TIT.hit / 1000);
+    boomGain.gain.exponentialRampToValueAtTime(1, now + TIT.hit / 1000 + 0.03);
+    boomGain.gain.exponentialRampToValueAtTime(0.0001, now + TIT.hit / 1000 + 1.3);
+    boom.connect(boomGain).connect(master);
+    boom.start(now + TIT.hit / 1000);
+    boom.stop(now + TIT.hit / 1000 + 1.4);
+  }
+
+  function lightningPath(x0, y0, x1, y1, jitter) {
+    const steps = 9;
+    let d = `M${x0},${y0}`;
+    for (let i = 1; i < steps; i += 1) {
+      const t = i / steps;
+      d += ` L${x0 + (x1 - x0) * t + (Math.random() - 0.5) * jitter},${y0 + (y1 - y0) * t}`;
+    }
+    return `${d} L${x1},${y1}`;
+  }
+
+  function titan(ctx) {
+    const { layer, kingRect, kingEl, boardFrame } = ctx;
+    const cx = kingRect.left + kingRect.width / 2;
+    const cy = kingRect.top + kingRect.height / 2;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const timers = [];
+    const at = (ms, fn) => timers.push(window.setTimeout(fn, ms));
+
+    // The world goes dim and sepia, the king shakes with each heartbeat.
+    const dark = el("div", "tit-dark", layer);
+    dark.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, fill: "forwards" });
+    const king = cloneOf(kingEl, kingRect, layer, "mate-piece tit-king");
+    king.animate(
+      [{ transform: "translate(0,0)" }, { transform: "translate(-1.5px,1px)" }, { transform: "translate(1.5px,-1px)" }, { transform: "translate(0,0)" }],
+      { duration: 90, iterations: 30, easing: "steps(2)" },
+    );
+    [TIT.beat1, TIT.beat2].forEach((t, i) => {
+      at(t, () => {
+        shake(boardFrame, 4 + i * 3, 200);
+        const pulse = el("div", "mate-flash", layer);
+        pulse.style.background = "radial-gradient(circle at 50% 50%, #ff8a1f55, #0000 65%)";
+        pulse.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: "forwards" });
+        at(t + 320, () => pulse.remove());
+      });
+    });
+
+    // Golden transformation lightning from the sky onto the king.
+    at(TIT.bolt, () => {
+      flash(layer, "#fff6c8", 260);
+      shake(boardFrame, 16, 520);
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("class", "tit-bolts");
+      svg.setAttribute("viewBox", `0 0 ${vw} ${vh}`);
+      for (let i = 0; i < (LITE ? 3 : 5); i += 1) {
+        const startX = cx + (Math.random() - 0.5) * vw * 0.5;
+        const d = lightningPath(startX, -20, cx + (Math.random() - 0.5) * 24, cy, 90);
+        ["tit-bolt-glow", "tit-bolt-core"].forEach((cls) => {
+          const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          path.setAttribute("d", d);
+          path.setAttribute("class", cls);
+          svg.append(path);
+        });
+      }
+      layer.append(svg);
+      svg.animate([{ opacity: 1 }, { opacity: 1, offset: 0.35 }, { opacity: 0.2, offset: 0.5 }, { opacity: 0.9, offset: 0.62 }, { opacity: 0 }], { duration: 520, fill: "forwards" });
+      at(560, () => svg.remove());
+      const halo = el("div", "tit-halo", layer);
+      const size = kingRect.width * 4.2;
+      Object.assign(halo.style, { left: `${cx - size / 2}px`, top: `${cy - size / 2}px`, width: `${size}px`, height: `${size}px` });
+      halo.animate([{ opacity: 0, transform: "scale(.3)" }, { opacity: 1, transform: "scale(1)", offset: 0.25 }, { opacity: 0, transform: "scale(1.5)" }], { duration: 1200, fill: "forwards" });
+      at(1250, () => halo.remove());
+      const ring = el("div", "tit-ring", layer);
+      Object.assign(ring.style, { left: `${cx}px`, top: `${cy}px` });
+      ring.animate([{ transform: "translate(-50%,-50%) scale(0)", opacity: 1 }, { transform: "translate(-50%,-50%) scale(1)", opacity: 0 }], { duration: 800, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" });
+      at(850, () => ring.remove());
+    });
+
+    // Steam bursts out and the king swells into the titan.
+    at(TIT.grow, () => {
+      const kanji = el("div", "tit-kanji", layer);
+      kanji.textContent = "進撃";
+      kanji.animate(
+        [{ opacity: 0, transform: "translate(-50%,-50%) scale(2.2)" }, { opacity: 1, transform: "translate(-50%,-50%) scale(1)", offset: 0.15 },
+         { opacity: 1, transform: "translate(-50%,-50%) scale(1.05)", offset: 0.75 }, { opacity: 0, transform: "translate(-50%,-50%) scale(1.15)" }],
+        { duration: 1100, easing: "cubic-bezier(.2,.9,.2,1)", fill: "forwards" },
+      );
+      at(1150, () => kanji.remove());
+      king.classList.add("tit-king-hot");
+      king.animate(
+        [{ transform: "translate(0,0) scale(1)" }, { transform: `translate(0,${-kingRect.height * 0.35}px) scale(2.4)` }],
+        { duration: TIT.spears - TIT.grow, easing: "cubic-bezier(.3,.1,.2,1)", fill: "forwards" },
+      );
+      const puffs = LITE ? 9 : 16;
+      for (let i = 0; i < puffs; i += 1) {
+        const puff = el("div", "tit-steam", layer);
+        const size = kingRect.width * (1.6 + Math.random() * 2.2);
+        const angle = (i / puffs) * Math.PI * 2 + Math.random();
+        const dist = kingRect.width * (0.8 + Math.random() * 1.8);
+        Object.assign(puff.style, { left: `${cx - size / 2}px`, top: `${cy - size / 2}px`, width: `${size}px`, height: `${size}px` });
+        puff.animate(
+          [{ transform: "translate(0,0) scale(.2)", opacity: 0 },
+           { transform: `translate(${Math.cos(angle) * dist * 0.6}px, ${Math.sin(angle) * dist * 0.5}px) scale(.8)`, opacity: 0.95, offset: 0.25 },
+           { transform: `translate(${Math.cos(angle) * dist}px, ${Math.sin(angle) * dist * 0.6 - kingRect.height}px) scale(1.5)`, opacity: 0 }],
+          { duration: 1100 + Math.random() * 600, delay: Math.random() * 250, easing: "ease-out", fill: "both" },
+        );
+        at(2100, () => puff.remove());
+      }
+    });
+
+    // Two thunder spears streak in from both sides.
+    [-1, 1].forEach((side) => {
+      at(TIT.spears, () => {
+        const spear = el("div", "tit-spear", layer);
+        const len = Math.min(vw, 600) * 0.5;
+        Object.assign(spear.style, { left: `${cx - len / 2}px`, top: `${cy - 6}px`, width: `${len}px` });
+        const from = side * (vw * 0.65);
+        spear.style.transformOrigin = "50% 50%";
+        spear.animate(
+          [{ transform: `translateX(${from}px) rotate(${side > 0 ? 180 : 0}deg) scaleX(1.3)`, opacity: 0 },
+           { opacity: 1, offset: 0.2 },
+           { transform: `translateX(${side * kingRect.width * 0.4}px) rotate(${side > 0 ? 180 : 0}deg) scaleX(1)`, opacity: 1 }],
+          { duration: TIT.hit - TIT.spears, easing: "cubic-bezier(.5,0,.9,.6)", fill: "forwards" },
+        );
+        at(TIT.hit - TIT.spears + 40, () => spear.remove());
+      });
+    });
+
+    return new Promise((resolve) => {
+      at(TIT.hit, () => {
+        king.remove();
+        flash(layer, "#ffffff", 220);
+        at(60, () => flash(layer, "#ff9a2e", 420));
+        shake(boardFrame, 24, 700);
+        const blast = el("div", "tit-blast", layer);
+        const size = Math.max(vw, vh) * 0.9;
+        Object.assign(blast.style, { left: `${cx - size / 2}px`, top: `${cy - size / 2}px`, width: `${size}px`, height: `${size}px` });
+        blast.animate([{ transform: "scale(.1)", opacity: 1 }, { transform: "scale(1)", opacity: 0 }], { duration: 700, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" });
+        at(750, () => blast.remove());
+        const pieces = LITE ? 8 : 14;
+        for (let i = 0; i < pieces; i += 1) {
+          const chip = el("div", "tit-debris", layer);
+          const size2 = 5 + Math.random() * 9;
+          Object.assign(chip.style, { left: `${cx}px`, top: `${cy}px`, width: `${size2}px`, height: `${size2}px` });
+          const a = Math.random() * Math.PI * 2;
+          const d = 80 + Math.random() * 260;
+          chip.animate(
+            [{ transform: "translate(0,0)", opacity: 1 }, { transform: `translate(${Math.cos(a) * d}px, ${Math.sin(a) * d + 60}px) rotate(${Math.random() * 360}deg)`, opacity: 0 }],
+            { duration: 700 + Math.random() * 500, easing: "cubic-bezier(.2,.8,.3,1)", fill: "forwards" },
+          );
+          at(1300, () => chip.remove());
+        }
+        dark.animate([{ opacity: 1 }, { opacity: 0.55 }], { duration: 600, fill: "forwards" });
+        resolve();
+      });
+    });
+  }
+
+  const RUNNERS = { edit, shatter, fall, glitch, malevolent, hollow, titan, "hollow-fired": (ctx) => hollow(ctx, true) };
 
   // options: {style, sound, winner, kingSquareEl, moverSquareEl, boardFrame}
   // Resolves when the finisher is done so the caller can show the result.

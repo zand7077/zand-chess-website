@@ -1100,3 +1100,23 @@ html, body { overflow-x: hidden; }
 .mate-layer.lite .hol-line { text-shadow: 0 0 10px #5da8ff, 0 2px 6px #000 !important; }
 .mate-layer.lite .hol-fog { filter: none; }
 .mate-layer.lite .hol-inkfield-layer canvas { backface-visibility: hidden; }
+
+/* ===== Titan Mate (Attack on Titan) ===== */
+.tit-dark { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, #3b2412cc 0%, #150a04ee 60%, #000 100%); }
+.tit-king .piece { filter: drop-shadow(0 6px 10px #000a); }
+.tit-king-hot .piece { filter: brightness(.6) sepia(1) saturate(5) hue-rotate(-18deg) drop-shadow(0 0 18px #ff7a1a); }
+.tit-bolts { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tit-bolt-glow { fill: none; stroke: #ffb02e; stroke-width: 12; stroke-linejoin: round; opacity: .55; }
+.tit-bolt-core { fill: none; stroke: #fff8d8; stroke-width: 3.5; stroke-linejoin: round; }
+.tit-halo { position: fixed; border-radius: 50%; background: radial-gradient(circle closest-side, #fff4b8 0, #ffc04acc 25%, #ff7a1a66 55%, #0000 100%); }
+.tit-ring { position: fixed; width: 150vmax; height: 150vmax; border-radius: 50%; border: 8px solid #ffd27a; box-shadow: 0 0 40px #ff9a2e; }
+.tit-kanji { position: fixed; left: 50%; top: 20%; font: 900 clamp(48px, 14vw, 160px)/1 "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif; letter-spacing: .14em; color: #f4ead8; text-shadow: 0 0 24px #ff9a2e, 0 6px 0 #4a2208; white-space: nowrap; }
+.tit-steam { position: fixed; border-radius: 50%; background: radial-gradient(circle closest-side, #fffffff2 0, #ece6dcd0 40%, #cfc6b866 65%, #0000 100%); will-change: transform, opacity; }
+.tit-spear { position: fixed; height: 12px; background: linear-gradient(90deg, #0000, #ffb02e66 30%, #ffe9a8 70%, #fff 100%); clip-path: polygon(0 40%, 86% 30%, 100% 50%, 86% 70%, 0 60%); will-change: transform, opacity; }
+.tit-blast { position: fixed; border-radius: 50%; background: radial-gradient(circle closest-side, #fff 0, #ffd27a 25%, #ff7a1acc 50%, #5a1a0a55 75%, #0000 100%); }
+.tit-debris { position: fixed; background: #3a2a1e; border-radius: 2px; box-shadow: 0 0 6px #ff7a1a; }
+.mate-banner-titan .mate-word { color: #f4ead8; font-weight: 900; letter-spacing: .1em; font-size: clamp(28px, 9vw, 100px); text-shadow: 0 0 28px #ff9a2e, 0 4px 0 #4a2208; }
+.mate-banner-titan .mate-sub { color: #f0e0c6; }
+.mate-layer.lite .tit-king-hot .piece { filter: brightness(.6) sepia(1) saturate(5) hue-rotate(-18deg); }
+.mate-layer.lite .tit-ring { box-shadow: none; }
+.mate-layer.lite .tit-debris { box-shadow: none; }
