@@ -120,7 +120,7 @@
     || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4);
 
   // Scale particle counts down on phones.
-  const LITE_N = (n) => (LITE ? Math.max(3, Math.ceil(n * 0.35)) : n);
+  const LITE_N = (n) => (LITE ? Math.max(4, Math.ceil(n * 0.55)) : n);
 
   function el(tag, className, parent) {
     const node = document.createElement(tag);
@@ -753,6 +753,40 @@
   }
   const HAND_SVG = buildHandSvg();
 
+  // Phones: the boiling ink is painted once into a small canvas (cheap value noise,
+  // thresholded like the SVG turbulence version), then only moved by the compositor.
+  function inkCanvas(w, h, seed, white, cutoff) {
+    const cw = Math.max(40, Math.round(w / 2));
+    const ch = Math.max(40, Math.round(h / 2));
+    const canvas = document.createElement("canvas");
+    canvas.width = cw; canvas.height = ch;
+    const g = canvas.getContext("2d");
+    const img = g.createImageData(cw, ch);
+    const hash = (x, y) => {
+      let n = (x * 374761393 + y * 668265263 + seed * 1442695041) | 0;
+      n = (n ^ (n >>> 13)) * 1274126177;
+      return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+    };
+    const smooth = (t) => t * t * (3 - 2 * t);
+    const noise = (x, y) => {
+      const xi = Math.floor(x), yi = Math.floor(y);
+      const fx = smooth(x - xi), fy = smooth(y - yi);
+      const a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1);
+      return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+    };
+    const v = white ? 255 : 0;
+    for (let y = 0; y < ch; y += 1) {
+      for (let x = 0; x < cw; x += 1) {
+        const n = (noise(x / 15, y / 12) * 0.5 + noise(x / 7.5, y / 6) * 0.32 + noise(x / 3.8, y / 3) * 0.18);
+        const a = Math.max(0, Math.min(1, (n - cutoff) * 11));
+        const i = (y * cw + x) * 4;
+        img.data[i] = v; img.data[i + 1] = v; img.data[i + 2] = v; img.data[i + 3] = Math.round(a * 255);
+      }
+    }
+    g.putImageData(img, 0, 0);
+    return canvas;
+  }
+
   function hollow(ctx, fired = false) {
     const { layer, kingRect, kingEl, boardFrame } = ctx;
     const cx = kingRect.left + kingRect.width / 2;
@@ -797,7 +831,7 @@
     // White-out explodes outward into a dense, bright tunnel of speed lines.
     const tunnel = el("div", "hol-tunnel", intro);
     tunnel.animate([{ opacity: 0 }, { opacity: 0, offset: BURST / T0 }, { opacity: 0.55, offset: (BURST + 220) / T0 }, { opacity: 1, offset: (BURST + 700) / T0 }, { opacity: 1, offset: 0.94 }, { opacity: 0 }], { duration: T0, fill: "forwards" });
-    streamLines(tunnel, cx, cy, sq, Math.max(vw, vh) * 0.8, LITE ? 60 : 340, ["#ffffff", "#f0d4ff", "#c77dff", "#a24dff", "#ff4fa8", "#ff5a5a", "#7aa8ff"]);
+    streamLines(tunnel, cx, cy, sq, Math.max(vw, vh) * 0.8, LITE ? 80 : 340, ["#ffffff", "#f0d4ff", "#c77dff", "#a24dff", "#ff4fa8", "#ff5a5a", "#7aa8ff"]);
     const burst = el("div", "hol-burst", intro);
     Object.assign(burst.style, { left: `${cx}px`, top: `${cy}px`, opacity: "0" });
     burst.animate([{ transform: "translate(-50%,-50%) scale(.05)", opacity: 1 }, { transform: "translate(-50%,-50%) scale(1)", opacity: 0 }],
@@ -843,10 +877,17 @@
     // (drifting, turning and breathing), which keeps the boil smooth.
     const fw = Math.round((vw / half) * 1.35);
     const fh = Math.round((vh / half) * 1.35);
-    (LITE ? [] : [["w", 11, "0.0125 0.017", 1, 14.1, 1], ["b", 29, "0.015 0.011", 0, 14.6, -1]]).forEach(([tag, seed, freq, color, cutoff, dir]) => {
+    ([["w", 11, "0.0125 0.017", 1, 14.1, 1], ["b", 29, "0.015 0.011", 0, 14.6, -1]]).forEach(([tag, seed, freq, color, cutoff, dir]) => {
       const holder = el("div", "hol-inkfield-layer", inkLayer);
       Object.assign(holder.style, { width: `${fw}px`, height: `${fh}px`, left: `${-(fw - vw / half) / 2}px`, top: `${-(fh - vh / half) / 2}px` });
-      holder.innerHTML = `<svg width="${fw}" height="${fh}" aria-hidden="true"><defs>${mk(inkId + tag, seed, freq, color, cutoff, 0)}</defs><rect width="100%" height="100%" filter="url(#${inkId + tag})"/></svg>`;
+      if (LITE) {
+        // One merged layer on phones: white and black blobs share a single canvas.
+        if (tag === "b") { holder.remove(); return; }
+        const cv = inkCanvas(fw, fh, 11, true, 14.1 / 24 - 0.005);
+        cv.getContext("2d").drawImage(inkCanvas(fw, fh, 29, false, 14.6 / 24 - 0.005), 0, 0);
+        cv.style.cssText = "width:100%;height:100%;display:block";
+        holder.append(cv);
+      } else holder.innerHTML = `<svg width="${fw}" height="${fh}" aria-hidden="true"><defs>${mk(inkId + tag, seed, freq, color, cutoff, 0)}</defs><rect width="100%" height="100%" filter="url(#${inkId + tag})"/></svg>`;
       holder.animate([
         { transform: `translate(${-4 * dir}%, ${3 * dir}%) rotate(${-3 * dir}deg) scale(1)` },
         { transform: `translate(${4 * dir}%, ${-3 * dir}%) rotate(${3 * dir}deg) scale(1.12)`, offset: 0.5 },
@@ -1029,8 +1070,8 @@
           core.animate([{ transform: `rotate(${ang}deg) scaleY(.05)`, opacity: 1 }, { transform: `rotate(${ang}deg) scaleY(1)`, opacity: 1, offset: 0.12 }, { transform: `rotate(${ang}deg) scaleY(.05)`, opacity: 0 }],
             { duration: 850, easing: "ease-out", fill: "forwards" });
           // Disintegrate the king into columns that blow away along the beam.
-          const cols = 10;
-          const rows = 12;
+          const cols = LITE ? 8 : 10;
+          const rows = LITE ? 9 : 12;
           for (let r = 0; r < rows; r += 1) {
             for (let c = 0; c < cols; c += 1) {
               const bit = cloneOf(kingEl, kingRect, layer, "mate-piece hol-dust");

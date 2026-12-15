@@ -975,7 +975,7 @@ body.dark-mode .toast { color: #f1f0ed; }
 
 /* Lite mode (phones): drop the filters that stutter mobile GPUs */
 .mate-layer.lite *, .mate-layer.lite { filter: none !important; mix-blend-mode: normal !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
-.mate-layer.lite .hol-fog, .mate-layer.lite .hol-cloud { display: none; }
+.mate-layer.lite .hol-cloud { display: none; }
 
 /* ===== Game over card (chess.com style) ===== */
 .gameover-modal { z-index: 130; align-items: end; }
@@ -1081,3 +1081,22 @@ html, body { overflow-x: hidden; }
   .go-reason { font-size: 12px; }
   .go-head { padding: 12px 16px 10px; }
 }
+
+/* ===== Phone Hollow Mate: glows drawn as soft gradients instead of blur/shadow filters ===== */
+.mate-layer.lite .hol-orb::after, .mate-layer.lite .hol-purple::after, .mate-layer.lite .hol-hand::before, .mate-layer.lite .hol-beam::after, .mate-layer.lite .hol-bit::after {
+  content: ""; position: absolute; border-radius: 50%; pointer-events: none; z-index: -1;
+}
+.mate-layer.lite .hol-orb::after { inset: -70%; }
+.mate-layer.lite .hol-blue::after { background: radial-gradient(circle closest-side, #0000 0, #0000 38%, #2f7dffcc 43%, #2f7dff66 55%, #2f7dff22 75%, #0000 100%); }
+.mate-layer.lite .hol-red::after { background: radial-gradient(circle closest-side, #0000 0, #0000 38%, #ff3a3acc 43%, #ff3a3a66 55%, #ff3a3a22 75%, #0000 100%); }
+.mate-layer.lite .hol-purple::after { inset: -95%; background: radial-gradient(circle closest-side, #0000 0, #0000 31%, #9b4dffdd 36%, #9b4dff77 48%, #6a2cff33 70%, #0000 100%); }
+.mate-layer.lite .hol-hand::before { inset: -8%; background: radial-gradient(ellipse closest-side, #ffffff55 0, #ffffff22 55%, #0000 100%); border-radius: 40%; }
+.mate-layer.lite .hol-beam::after { left: 0; right: 0; top: -45%; bottom: -45%; border-radius: 0; background: linear-gradient(180deg, #0000, #9b4dff55 30%, #9b4dffaa 50%, #9b4dff55 70%, #0000); }
+.mate-layer.lite .hol-beam-core { background: linear-gradient(180deg, #fff0, #fff 30%, #fff 70%, #fff0); }
+.mate-layer.lite .hol-ring { outline: 14px solid #9b4dff44; }
+.mate-layer.lite .hol-pulse { outline: 10px solid #9b4dff33; }
+.mate-layer.lite .hol-arc { background: linear-gradient(90deg, #6ab8ff, #fff 50%, #ff6a6a); outline: 0; }
+.mate-layer.lite .hol-trail { background: linear-gradient(90deg, #0000, #7a2cffaa 40%, #e2b8ff); border-radius: 50%; }
+.mate-layer.lite .hol-line { text-shadow: 0 0 10px #5da8ff, 0 2px 6px #000 !important; }
+.mate-layer.lite .hol-fog { filter: none; }
+.mate-layer.lite .hol-inkfield-layer canvas { backface-visibility: hidden; }
