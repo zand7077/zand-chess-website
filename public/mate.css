@@ -275,9 +275,9 @@
 .mate-layer.lite .tit-debris { box-shadow: none; }
 
 /* ===== Slayer Mate (Hinokami Kagura) ===== */
-.sly-bg { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, #7a1208 0%, #3a0804 55%, #120201 100%); overflow: hidden; }
+.sly-bg { position: absolute; inset: 0; background: linear-gradient(105deg, #0c2f66cc 0%, #0c2f6600 48%), radial-gradient(circle at 55% 50%, #7a1208 0%, #3a0804 55%, #120201 100%); overflow: hidden; }
 .sly-checker { position: absolute; left: -50%; top: -50%; width: 200%; height: 200%; opacity: .32; background: repeating-conic-gradient(#12803f 0 25%, #0b0b0b 0 50%) 0 0 / 70px 70px; transform: rotate(45deg); }
-.sly-center { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, #5a0f06 0%, #5a0f06 28%, #5a0f0600 80%); }
+.sly-center { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, #4a1a30 0%, #4a1a30 28%, #4a1a3000 80%); }
 .sly-king .piece { filter: drop-shadow(0 0 14px #ff7a1a) drop-shadow(0 6px 10px #000a); }
 .sly-king-hot .piece { filter: brightness(1.4) sepia(1) saturate(6) hue-rotate(-20deg) drop-shadow(0 0 22px #ff5a0a); }
 .sly-halo { position: fixed; border-radius: 50%; background: radial-gradient(circle closest-side, #ffd27acc 0, #ff7a1a88 35%, #ff3a0a33 65%, #0000 100%); }
@@ -285,6 +285,8 @@
 .sly-kanji { position: fixed; left: 50%; top: 24%; display: grid; justify-items: center; gap: 4px; font: 900 clamp(52px, 15vw, 170px)/1 "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif; letter-spacing: .14em; color: #fff3d6; text-shadow: 0 0 26px #ff6a12, 0 6px 0 #4a0a02, 0 0 4px #1b0302; white-space: nowrap; }
 .sly-kanji small { font: 800 clamp(11px, 3vw, 26px)/1 system-ui, sans-serif; letter-spacing: .4em; color: #ffd27a; text-shadow: 0 2px 0 #4a0a02; }
 .sly-slash { position: fixed; border-radius: 50%; border: 14px solid transparent; border-top-color: #fff4c0; border-right-color: #ff8a1a; will-change: transform, opacity; }
+.sly-slash-water { border-top-color: #e8f8ff; border-right-color: #3fa6ff; }
+.sly-ember-water { background: radial-gradient(circle, #fff, #7cc8ff 60%, #2b7fd6) !important; }
 .sly-ember { position: fixed; border-radius: 50%; background: radial-gradient(circle, #fff3a0, #ff8a1a 60%, #d8180c); }
 .sly-burst { position: fixed; border-radius: 50%; background: radial-gradient(circle closest-side, #fff 0, #ffd27a 22%, #ff6a12cc 48%, #6a1004 72%, #0000 100%); }
 .mate-banner-slayer .mate-word { color: #fff3d6; font-weight: 900; letter-spacing: .1em; font-size: clamp(28px, 9vw, 100px); text-shadow: 0 0 28px #ff6a12, 0 4px 0 #4a0a02; }
