@@ -2851,8 +2851,6 @@ function openBoardSettings() {
   const voiceBox = document.querySelector("#setting-voice");
   if (voiceBox) voiceBox.checked = state.boardSettings.voice !== false;
   document.querySelector("#setting-animations").checked = state.boardSettings.animations;
-  document.querySelector("#setting-mate").value = state.boardSettings.mateEffect;
-  document.querySelector("#setting-mate-sound").value = state.boardSettings.mateSound;
   const premove = document.querySelector(
     `input[name="premove-mode"][value="${state.boardSettings.premoves}"]`,
   );
@@ -2879,8 +2877,8 @@ document.querySelector("#save-settings").addEventListener("click", () => {
     sound: document.querySelector("#setting-sound").checked,
     voice: document.querySelector("#setting-voice")?.checked ?? true,
     animations: document.querySelector("#setting-animations").checked,
-    mateEffect: document.querySelector("#setting-mate").value,
-    mateSound: document.querySelector("#setting-mate-sound").value,
+    mateEffect: state.boardSettings.mateEffect,
+    mateSound: state.boardSettings.mateSound,
   };
   localStorage.setItem("chessBoardSettings", JSON.stringify(state.boardSettings));
   applyBoardSettings();

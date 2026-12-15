@@ -1341,3 +1341,38 @@ input, textarea, select,
   .friends-panel .list-card { min-height: 0; margin-bottom: 8px; }
   .friends-panel .list-card h3, .friends-panel .list-card h2 { margin: 0 0 6px; font-size: 14px; }
 }
+
+/* ===== Menu groups ===== */
+.feature-menu-popover { width: 340px; grid-template-columns: repeat(4, 1fr); }
+.feature-menu-popover .menu-group { grid-column: 1 / -1; margin: 4px 2px -2px; color: #8a877e; font-size: 9px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+.feature-menu-popover .menu-group:first-child { margin-top: 0; }
+@media (max-width: 760px) { .feature-menu-popover { width: auto; } }
+
+/* ===== Checkmates page ===== */
+.mate-demo-wrap { display: grid; place-items: center; margin-bottom: 16px; }
+.mate-demo-frame { display: grid; grid-template-columns: repeat(4, 1fr); width: min(260px, 70vw); aspect-ratio: 1; border: 4px solid #3a3835; border-radius: 6px; overflow: hidden; box-shadow: 0 10px 24px #0003; }
+.mate-demo-sq { container-type: inline-size; display: grid; place-items: center; }
+.mate-demo-sq.light { background: #ebecd0; }
+.mate-demo-sq.dark { background: #739552; }
+.mate-demo-sq .piece, .mate-piece .piece { display: block; width: 100%; text-align: center; line-height: 1; font-family: "Segoe UI Symbol", "Noto Sans Symbols 2", serif; font-size: 78cqi; }
+.mate-demo-sq .piece.white, .mate-piece .piece.white { color: #fffdfa; -webkit-text-stroke: .65px #5e5a55; }
+.mate-demo-sq .piece.black, .mate-piece .piece.black { color: #27292e; }
+.mates-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.mate-card { display: grid; grid-template-columns: 58px 1fr; gap: 10px 12px; align-items: start; padding: 12px; border: 1px solid #d2cec4; border-radius: 12px; background: #fffefa; }
+.mate-card.equipped { border-color: #7fa650; box-shadow: 0 0 0 2px #7fa65033; }
+.mate-card-art { display: grid; place-items: center; width: 58px; height: 58px; border-radius: 12px; color: #fff; font-size: 26px; background: linear-gradient(145deg, #4a4742, #2b2926); }
+.mate-card-malevolent .mate-card-art { background: linear-gradient(145deg, #c4161c, #2a0206); }
+.mate-card-hollow .mate-card-art, .mate-card-hollow-fired .mate-card-art { background: linear-gradient(145deg, #7a3cff, #1a1060); }
+.mate-card-titan .mate-card-art { background: linear-gradient(145deg, #e0902a, #3a1e0a); }
+.mate-card-slayer .mate-card-art { background: linear-gradient(145deg, #3aa0ff, #0a2a4f); }
+.mate-card-edit .mate-card-art { background: linear-gradient(145deg, #e84a8a, #3a1060); }
+.mate-card-off .mate-card-art { background: #b9b5aa; }
+.mate-card-copy { display: grid; gap: 3px; }
+.mate-card-copy strong { font-size: 14px; }
+.mate-card-tag { color: #a6503d; font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.mate-card-copy p { margin: 2px 0 0; color: #77766f; font-size: 12px; line-height: 1.4; }
+.mate-card-actions { grid-column: 1 / -1; display: flex; gap: 8px; }
+.mate-card-actions .button { flex: 1; min-height: 38px; }
+.mate-card-actions .button:disabled { opacity: .6; }
+.mates-sound small { display: block; color: #77766f; font-size: 11px; }
+@media (max-width: 760px) { .mates-grid { grid-template-columns: 1fr; } }

@@ -3,7 +3,7 @@
 // "glitch" (RGB-split glitch-out). Everything is drawn in a temporary overlay,
 // so the real board is never modified.
 (function () {
-  const STYLES = ["edit", "shatter", "fall", "glitch", "malevolent", "hollow", "hollow-fired", "titan"];
+  const STYLES = ["edit", "shatter", "fall", "glitch", "malevolent", "hollow", "hollow-fired", "titan", "slayer"];
   const reduced = () =>
     window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -35,6 +35,7 @@
     // The drop lands after the three beat hits in the edit style.
     if (style === "malevolent") { malevolentSound(ctx, now); return; }
     if (style === "titan") { titanSound(ctx, now); return; }
+    if (style === "slayer") { slayerSound(ctx, now); return; }
     if (style === "hollow" || style === "hollow-fired") { hollowSound(ctx, now, style === "hollow-fired"); return; }
     const t = now + (style === "edit" ? 1.09 : 0);
     if (style === "edit") {
@@ -150,7 +151,7 @@
   function banner(layer, winner, style) {
     const wrap = el("div", `mate-banner mate-banner-${style}`, layer);
     const word = el("div", "mate-word", wrap);
-    word.textContent = style === "malevolent" ? "MALEVOLENT MATE" : style === "hollow" || style === "hollow-fired" ? "HOLLOW MATE" : style === "titan" ? "TITAN MATE" : "CHECKMATE";
+    word.textContent = style === "malevolent" ? "MALEVOLENT MATE" : style === "hollow" || style === "hollow-fired" ? "HOLLOW MATE" : style === "titan" ? "TITAN MATE" : style === "slayer" ? "DEMON SLAYER MATE" : "CHECKMATE";
     word.dataset.text = word.textContent;
     const sub = el("div", "mate-sub", wrap);
     sub.textContent = `${winner} wins`;
@@ -1425,7 +1426,180 @@
     });
   }
 
-  const RUNNERS = { edit, shatter, fall, glitch, malevolent, hollow, titan, "hollow-fired": (ctx) => hollow(ctx, true) };
+  // "Demon Slayer Mate": total concentration. Calm water rings, a breath, then a flurry of
+  // water-breathing slashes and one final diagonal cut that splits the king in two.
+  const SLY = { kanji: 350, first: 1250, gap: 170, slashes: 6, final: 2650, end: 3300 };
+
+  function slayerSound(ctx, now) {
+    const master = ctx.createGain();
+    master.gain.value = 0.65;
+    master.connect(ctx.destination);
+    const sweep = (at, length, from, to, peak, q = 1.4) => {
+      const src = noise(ctx, length);
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      filter.type = "bandpass";
+      filter.Q.value = q;
+      filter.frequency.setValueAtTime(from, now + at);
+      filter.frequency.exponentialRampToValueAtTime(to, now + at + length);
+      gain.gain.setValueAtTime(0.0001, now + at);
+      gain.gain.exponentialRampToValueAtTime(peak, now + at + length * 0.3);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + at + length);
+      src.connect(filter).connect(gain).connect(master);
+      src.start(now + at);
+    };
+    // Water drops while the swordsman concentrates.
+    [0.2, 0.62, 1.0].forEach((t, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(900 + i * 140, now + t);
+      osc.frequency.exponentialRampToValueAtTime(330, now + t + 0.25);
+      gain.gain.setValueAtTime(0.0001, now + t);
+      gain.gain.exponentialRampToValueAtTime(0.35, now + t + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + t + 0.4);
+      osc.connect(gain).connect(master);
+      osc.start(now + t);
+      osc.stop(now + t + 0.45);
+    });
+    // The long controlled breath.
+    sweep(0.3, 0.95, 500, 2200, 0.5, 0.6);
+    // Six whooshing slashes, then the final cut with a bright ring.
+    for (let i = 0; i < SLY.slashes; i += 1) {
+      sweep((SLY.first + i * SLY.gap) / 1000, 0.22, 3500, 900, 0.55, 2);
+    }
+    sweep(SLY.final / 1000, 0.3, 6000, 700, 0.9, 2.2);
+    const ring = ctx.createOscillator();
+    const ringGain = ctx.createGain();
+    ring.type = "sine";
+    ring.frequency.value = 2350;
+    ringGain.gain.setValueAtTime(0.0001, now + SLY.final / 1000 + 0.12);
+    ringGain.gain.exponentialRampToValueAtTime(0.3, now + SLY.final / 1000 + 0.14);
+    ringGain.gain.exponentialRampToValueAtTime(0.0001, now + SLY.final / 1000 + 1.1);
+    ring.connect(ringGain).connect(master);
+    ring.start(now + SLY.final / 1000 + 0.12);
+    ring.stop(now + SLY.final / 1000 + 1.2);
+    // Splash.
+    sweep(SLY.final / 1000 + 0.15, 0.9, 3000, 500, 0.6, 0.5);
+  }
+
+  function slayer(ctx) {
+    const { layer, kingRect, kingEl, boardFrame } = ctx;
+    const cx = kingRect.left + kingRect.width / 2;
+    const cy = kingRect.top + kingRect.height / 2;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const reach = Math.max(vw, vh) * 1.1;
+    const timers = [];
+    const at = (ms, fn) => timers.push(window.setTimeout(fn, ms));
+
+    const dark = el("div", "sly-dark", layer);
+    dark.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, fill: "forwards" });
+    const king = cloneOf(kingEl, kingRect, layer, "mate-piece sly-king");
+
+    // Total concentration: calm rings spread over the water as the title appears.
+    [0, 450, 900].forEach((delay) => {
+      const ring = el("div", "sly-ripple", layer);
+      Object.assign(ring.style, { left: `${cx}px`, top: `${cy}px` });
+      ring.animate(
+        [{ transform: "translate(-50%,-50%) scale(.05)", opacity: 0.9 }, { transform: "translate(-50%,-50%) scale(1)", opacity: 0 }],
+        { duration: 1500, delay, easing: "ease-out", fill: "both" },
+      );
+      at(delay + 1550, () => ring.remove());
+    });
+    const kanji = el("div", "sly-kanji", layer);
+    kanji.textContent = "全集中";
+    kanji.animate(
+      [{ opacity: 0, transform: "translate(-50%,-50%) scale(1.5)" }, { opacity: 1, transform: "translate(-50%,-50%) scale(1)", offset: 0.2 },
+       { opacity: 1, transform: "translate(-50%,-50%) scale(1.03)", offset: 0.8 }, { opacity: 0, transform: "translate(-50%,-50%) scale(1.1)" }],
+      { duration: 1100, delay: SLY.kanji, easing: "cubic-bezier(.2,.9,.2,1)", fill: "both" },
+    );
+    at(SLY.kanji + 1150, () => kanji.remove());
+    // The slow breath: the screen narrows and brightens at the edges.
+    king.animate([{ transform: "scale(1)" }, { transform: "scale(1.06)" }, { transform: "scale(1)" }], { duration: 1200, delay: 300, easing: "ease-in-out" });
+
+    // Water-breathing flurry: spinning blue crescents and fast streaks across the king.
+    for (let i = 0; i < SLY.slashes; i += 1) {
+      at(SLY.first + i * SLY.gap, () => {
+        const size = kingRect.width * (2.6 + Math.random() * 1.6);
+        const arc = el("div", "sly-arc", layer);
+        const rot = Math.random() * 360;
+        Object.assign(arc.style, { left: `${cx - size / 2}px`, top: `${cy - size / 2}px`, width: `${size}px`, height: `${size}px` });
+        arc.animate(
+          [{ transform: `rotate(${rot}deg) scale(.6)`, opacity: 1 }, { transform: `rotate(${rot + 170}deg) scale(1)`, opacity: 0 }],
+          { duration: 420, easing: "cubic-bezier(.2,.8,.3,1)", fill: "forwards" },
+        );
+        const streak = el("div", "sly-streak", layer);
+        const angle = (i % 2 ? 1 : -1) * (14 + Math.random() * 60);
+        Object.assign(streak.style, { left: `${cx - reach / 2}px`, top: `${cy + (Math.random() - 0.5) * kingRect.height * 0.8}px`, width: `${reach}px` });
+        streak.animate(
+          [{ transform: `rotate(${angle}deg) scaleX(0)`, opacity: 1 }, { transform: `rotate(${angle}deg) scaleX(1)`, opacity: 1, offset: 0.25 }, { transform: `rotate(${angle}deg) scaleX(1)`, opacity: 0 }],
+          { duration: 300, easing: "ease-out", fill: "forwards" },
+        );
+        const tint = el("div", "mate-flash", layer);
+        tint.style.background = "#5ab8ff";
+        tint.animate([{ opacity: 0.22 }, { opacity: 0 }], { duration: 140, fill: "forwards" });
+        shake(boardFrame, 3 + i * 0.6, 120);
+        // Droplets flung out of each cut.
+        for (let d = 0; d < (LITE ? 3 : 6); d += 1) {
+          const drop = el("div", "sly-drop", layer);
+          const a = Math.random() * Math.PI * 2;
+          const dist = kingRect.width * (0.6 + Math.random() * 1.4);
+          Object.assign(drop.style, { left: `${cx}px`, top: `${cy}px` });
+          drop.animate(
+            [{ transform: "translate(0,0) scale(1)", opacity: 1 }, { transform: `translate(${Math.cos(a) * dist}px, ${Math.sin(a) * dist + 30}px) scale(.3)`, opacity: 0 }],
+            { duration: 500 + Math.random() * 300, easing: "ease-out", fill: "forwards" },
+          );
+          at(900, () => drop.remove());
+        }
+        at(450, () => { arc.remove(); streak.remove(); tint.remove(); });
+      });
+    }
+
+    return new Promise((resolve) => {
+      at(SLY.final, () => {
+        // One last diagonal cut; the king slides apart along it.
+        const cut = el("div", "sly-cut", layer);
+        Object.assign(cut.style, { left: `${cx - reach / 2}px`, top: `${cy}px`, width: `${reach}px` });
+        cut.animate(
+          [{ transform: "rotate(-32deg) scaleX(0)", opacity: 1 }, { transform: "rotate(-32deg) scaleX(1)", opacity: 1, offset: 0.12 }, { transform: "rotate(-32deg) scaleX(1)", opacity: 0 }],
+          { duration: 700, easing: "ease-out", fill: "forwards" },
+        );
+        at(750, () => cut.remove());
+        at(120, () => {
+          king.remove();
+          flash(layer, "#ffffff", 200);
+          shake(boardFrame, 20, 600);
+          [["polygon(0 0, 100% 0, 100% 24%, 0 76%)", -1, -1], ["polygon(0 76%, 100% 24%, 100% 100%, 0 100%)", 1, 1]].forEach(([clip, dx, dy]) => {
+            const half = cloneOf(kingEl, kingRect, layer, "mate-piece sly-king");
+            half.style.clipPath = clip;
+            half.animate(
+              [{ transform: "translate(0,0) rotate(0)", opacity: 1 }, { transform: `translate(${dx * 34}px, ${dy * 18}px) rotate(${dx * 5}deg)`, opacity: 1, offset: 0.35 },
+               { transform: `translate(${dx * 70}px, ${dy * 40 + 90}px) rotate(${dx * 14}deg)`, opacity: 0 }],
+              { duration: 1000, easing: "cubic-bezier(.2,.8,.3,1)", fill: "forwards" },
+            );
+            at(1050, () => half.remove());
+          });
+          const splash = LITE ? 12 : 22;
+          for (let i = 0; i < splash; i += 1) {
+            const drop = el("div", "sly-drop sly-drop-big", layer);
+            const a = -Math.PI * (0.1 + Math.random() * 0.8);
+            const d = 90 + Math.random() * 240;
+            Object.assign(drop.style, { left: `${cx}px`, top: `${cy}px` });
+            drop.animate(
+              [{ transform: "translate(0,0)", opacity: 1 }, { transform: `translate(${Math.cos(a) * d}px, ${Math.sin(a) * d}px)`, opacity: 1, offset: 0.45 }, { transform: `translate(${Math.cos(a) * d * 1.2}px, ${Math.sin(a) * d + 160}px)`, opacity: 0 }],
+              { duration: 900 + Math.random() * 400, easing: "cubic-bezier(.2,.7,.3,1)", fill: "forwards" },
+            );
+            at(1400, () => drop.remove());
+          }
+          dark.animate([{ opacity: 1 }, { opacity: 0.5 }], { duration: 500, fill: "forwards" });
+          resolve();
+        });
+      });
+    });
+  }
+
+  const RUNNERS = { edit, shatter, fall, glitch, malevolent, hollow, titan, slayer, "hollow-fired": (ctx) => hollow(ctx, true) };
 
   // options: {style, sound, winner, kingSquareEl, moverSquareEl, boardFrame}
   // Resolves when the finisher is done so the caller can show the result.
