@@ -1059,6 +1059,11 @@ function setBoardOrientation() {
       if (isReviewing && reviewMove &&
           [reviewMove.from, reviewMove.to].includes(name)) {
         square.classList.add("review-played-square");
+        if (name === reviewMove.to && reviewMove.grade && REVIEW_ICONS[reviewMove.grade] && reviewMove.grade !== "Book") {
+          square.classList.add("review-grade-badge");
+          square.style.setProperty("--gc", REVIEW_COLORS[reviewMove.grade] || "#9aa0a8");
+          square.dataset.grade = REVIEW_ICONS[reviewMove.grade];
+        }
       }
       if (isReviewing && selectedCandidate &&
           selectedCandidate.from === name) {
@@ -1071,6 +1076,7 @@ function setBoardOrientation() {
       if (isReviewing && selectedThreat === name) {
         square.classList.add("review-threat-target");
       }
+      if (!square.classList.contains("review-grade-badge")) delete square.dataset.grade;
       if (state.selected === name) square.classList.add("selected");
       if (state.drag?.from === name && !state.drag.started) {
         square.classList.add("piece-pressed");
@@ -1234,6 +1240,19 @@ function newlyHighlightedGrade(previousMoves, nextMoves) {
     }
   }
   return null;
+}
+
+// Rough "game rating" estimate from accuracy, like chess.com's Game Rating.
+function estimatedElo(acc) {
+  if (!Number.isFinite(acc)) return null;
+  const pts = [[0, 100], [40, 250], [50, 400], [60, 650], [70, 900], [80, 1300], [90, 1900], [95, 2300], [98, 2700], [100, 3000]];
+  for (let i = 1; i < pts.length; i += 1) {
+    if (acc <= pts[i][0]) {
+      const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
+      return Math.round(((y0 + ((acc - x0) / (x1 - x0)) * (y1 - y0)) / 50)) * 50;
+    }
+  }
+  return 3000;
 }
 
 function accuracy(moves) {
@@ -1404,6 +1423,7 @@ function renderReviewSummary() {
       summaryNode("span", "gr-player-name", mine ? `${name} · you` : name),
       summaryNode("strong", "gr-player-acc", accuracies[index] === "—" ? "—" : `${accuracies[index]}%`),
       summaryNode("small", "gr-player-label", "Accuracy"),
+      summaryNode("span", "gr-player-elo", accuracies[index] === "—" ? "" : `Game rating ≈ ${estimatedElo(accuracies[index])}`),
     );
     heads.append(card);
   }
@@ -1438,8 +1458,7 @@ function renderReviewSummary() {
   for (const grade of SUMMARY_GRADES) {
     const white = moves.filter((m) => m.color === "w" && m.grade === grade).length;
     const black = moves.filter((m) => m.color === "b" && m.grade === grade).length;
-    if (!white && !black) continue;
-    const row = summaryNode("div", "gr-table-row");
+    const row = summaryNode("div", `gr-table-row${!white && !black ? " empty" : ""}`);
     row.style.setProperty("--c", REVIEW_COLORS[grade]);
     const label = summaryNode("span", "gr-table-label");
     label.append(reviewBadge(grade, "gr-badge gr-badge-sm"), document.createTextNode(grade));
@@ -1450,7 +1469,7 @@ function renderReviewSummary() {
 
   // Key moments.
   const key = [];
-  moves.forEach((move, index) => { if (BAD_GRADES.has(move.grade) || move.grade === "Brilliant") key.push(index); });
+  moves.forEach((move, index) => { if (BAD_GRADES.has(move.grade) || move.grade === "Brilliant" || move.grade === "Great") key.push(index); });
   if (key.length) {
     host.append(summaryNode("h3", "gr-section-title", "Key moments"));
     const list = summaryNode("div", "gr-moments");
@@ -1526,8 +1545,20 @@ function renderGameReview() {
   renderReviewEvalBar();
   document.querySelector("#start-game-review").classList.toggle("hidden", reviewing);
   document.querySelector("#review-controls").classList.toggle("hidden", !reviewing);
+  const dockTotal = state.game.history.length;
+  const dockOn = reviewing || state.reviewOpen;
+  document.querySelector("#review-dock").classList.toggle("hidden", !dockOn);
+  document.body.classList.toggle("review-dock-on", dockOn);
+  const at = state.reviewPly ?? 0;
+  document.querySelector("#review-first").disabled = reviewing && at <= 1;
+  document.querySelector("#review-previous").disabled = reviewing && at <= 1;
+  document.querySelector("#review-last").disabled = reviewing && at === dockTotal;
+  document.querySelector("#review-next").disabled = reviewing && at === dockTotal;
+  document.querySelector("#review-play").disabled = dockTotal === 0;
+  document.querySelector("#review-play").textContent = state.reviewPlaying ? "Pause" : "Play";
   if (!reviewing) {
     document.querySelector("#review-move-title").textContent = "Game review";
+    document.querySelector("#review-position").textContent = `${dockTotal} moves · tap ▶ to start`;
     return;
   }
   const total = state.game.history.length;
@@ -1550,13 +1581,6 @@ function renderGameReview() {
     "hidden",
     !(state.reviewPly === total && /checkmate/i.test(state.game.result || "") && mateEffectEnabled()),
   );
-  document.querySelector("#review-previous").disabled = state.reviewPly <= 1;
-  document.querySelector("#review-first").disabled = state.reviewPly <= 1;
-  document.querySelector("#review-last").disabled = state.reviewPly === total;
-  document.querySelector("#review-next").disabled = state.reviewPly === total;
-  document.querySelector("#review-play").disabled = total === 0;
-  document.querySelector("#review-play").textContent =
-    state.reviewPlaying ? "Pause" : "Play";
   renderReviewAlternatives();
 }
 
@@ -2731,10 +2755,12 @@ document.querySelector("#go-rematch").addEventListener("click", () => {
 document.querySelector("#review-first").addEventListener("click", () => openGameReview(1));
 document.querySelector("#review-last").addEventListener("click", () => openGameReview(state.game.history.length));
 document.querySelector("#review-previous").addEventListener("click", () => {
-  if (state.reviewPly > 1) openGameReview(state.reviewPly - 1);
+  if (state.reviewPly === null) openGameReview(1);
+  else if (state.reviewPly > 1) openGameReview(state.reviewPly - 1);
 });
 document.querySelector("#review-next").addEventListener("click", () => {
-  if (state.reviewPly < state.game.history.length) openGameReview(state.reviewPly + 1);
+  if (state.reviewPly === null) openGameReview(1);
+  else if (state.reviewPly < state.game.history.length) openGameReview(state.reviewPly + 1);
 });
 document.querySelector("#review-prev-mistake").addEventListener("click", () => jumpToMistake(-1));
 document.querySelector("#review-next-mistake").addEventListener("click", () => jumpToMistake(1));
@@ -2754,6 +2780,7 @@ document.querySelector("#review-play").addEventListener("click", () => {
     stopReviewPlayback();
     render();
   } else {
+    if (state.reviewPly === null) { state.reviewOpen = true; state.reviewPly = 1; }
     startReviewPlayback();
   }
 });
