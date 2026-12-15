@@ -1200,8 +1200,10 @@
     const originX = kingRect.left + kingRect.width / 2 - frameRect.left;
     const originY = kingRect.top + kingRect.height / 2 - frameRect.top;
     options.boardFrame.style.transformOrigin = `${originX}px ${originY}px`;
+    const isHol = style === "hollow" || style === "hollow-fired";
+    const ZOOM = isHol ? 1.08 : 1.45; // Hollow Mate barely pushes in; the big zoom felt too much at the end
     const zoomIn = options.boardFrame.animate(
-      [{ transform: "scale(1)" }, { transform: "scale(1.45)" }],
+      [{ transform: "scale(1)" }, { transform: `scale(${ZOOM})` }],
       { duration: 560, easing: "cubic-bezier(.3,.1,.2,1)", fill: "forwards" },
     );
 
@@ -1216,13 +1218,13 @@
     return impact.then(() => new Promise((resolve) => {
       const bannerEl = banner(layer, options.winner, style);
       bannerEl.animate(
-        [{ opacity: 0, transform: "scale(2.6)" }, { opacity: 1, transform: "scale(1)", offset: 0.18 },
+        [{ opacity: 0, transform: `scale(${isHol ? 1.25 : 2.6})` }, { opacity: 1, transform: "scale(1)", offset: 0.18 },
          { opacity: 1, transform: "scale(1.04)", offset: 0.9 }, { opacity: 0, transform: "scale(1.1)" }],
         { duration: 1900, easing: "cubic-bezier(.2,.9,.2,1)", fill: "forwards" },
       );
       window.setTimeout(() => {
         const zoomOut = options.boardFrame.animate(
-          [{ transform: "scale(1.45)" }, { transform: "scale(1)" }],
+          [{ transform: `scale(${ZOOM})` }, { transform: "scale(1)" }],
           { duration: 500, easing: "ease-in-out", fill: "forwards" },
         );
         zoomOut.finished.then(() => { zoomOut.cancel(); zoomIn.cancel(); }).catch(() => {});
