@@ -1709,6 +1709,7 @@
       const holder = el("div", "sly-slash-holder", parent);
       Object.assign(holder.style, { left: `${cx - length / 2}px`, top: `${cy - thick / 2}px`, width: `${length}px`, height: `${thick}px`, transform: `rotate(${angle}deg)` });
       const svg = flameRibbon(length, thick, tint);
+      svg.classList.add("lite");
       holder.append(svg);
       svg.style.transformOrigin = "0% 50%";
       svg.animate([{ transform: "scaleX(0)", opacity: 1 }, { transform: "scaleX(1)", opacity: 1, offset: 0.2 }, { transform: "scaleX(1) scaleY(1)", opacity: 1, offset: 0.65 }, { transform: "scaleX(1) scaleY(.4)", opacity: 0 }],
@@ -1745,6 +1746,9 @@
       const wallBars = el("div", "sly-wallbars", s);
       for (let k = 0; k < bars; k += 1) {
         const bar = el("div", "sly-wall-bar", wallBars);
+        const inner = el("i", "sly-bar-in", bar);
+        inner.style.animationDuration = `${0.22 + Math.random() * 0.3}s`;
+        inner.style.animationDelay = `-${Math.random()}s`;
         Object.assign(bar.style, { left: `${(k / bars) * 100 + (Math.random() - 0.5) * 2}%`, width: `${1.4 + Math.random() * 5}%` });
         bar.animate([{ transform: "scaleY(0)", opacity: 1 }, { transform: "scaleY(1)", opacity: 1, offset: 0.2 }, { transform: "scaleY(.92)", opacity: 1, offset: 0.6 }, { transform: "scaleY(1)", opacity: 1 }],
           { duration: 700 + Math.random() * 500, delay: Math.random() * 90, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" });
@@ -1760,17 +1764,18 @@
       mark.innerHTML = `<path d="M50,36 C40,22 52,16 46,6 C60,14 68,26 58,36 Z M30,30 C18,26 22,12 34,10 C28,18 36,22 40,24 Z M70,30 C82,26 78,12 66,10 C72,18 64,22 60,24 Z" fill="#e0143a" stroke="#12020a" stroke-width="2"/>`;
       h.append(mark);
       h.animate([{ transform: "scale(.9) translateY(4%)" }, { transform: "scale(1.22) translateY(0)" }], { duration: SLY.C - SLY.B, easing: "cubic-bezier(.2,.6,.3,1)", fill: "forwards" });
-      shake(boardFrame, 6, 300);
       const cap = el("div", "sly-caption", s);
       cap.textContent = "Hinokami Kagura:";
       at(650, () => { cap.textContent = "Dragon Sun Halo Dance"; });
     });
 
     // ---- C: night wide, the katana is drawn (C - D) ----
-    const mx = vw * 0.27;
-    const my = vh * 0.62;
-    const msize = vmin * 0.42;
-    const kx = vw * 0.74;
+    const portrait = vh > vw;
+    const mx = vw * (portrait ? 0.26 : 0.27);
+    const my = vh * (portrait ? 0.52 : 0.62);
+    const msize = portrait ? vw * 0.46 : vmin * 0.42;
+    const kx = vw * (portrait ? 0.76 : 0.74);
+    const blade = portrait ? 1.3 : 1.9;
     let heroBox = null;
     let kingBox = null;
     let katana = null;
@@ -1780,9 +1785,9 @@
       heroBox = hero(msize, mx, my);
       kingBox = box(kingEl, msize, kx, my, "sly-king-night");
       kingBox.animate([{ opacity: 0, transform: "scale(.9)" }, { opacity: 1, transform: "scale(1)" }], { duration: 400, fill: "forwards" });
-      katana = katanaSVG(msize * 1.9);
+      katana = katanaSVG(msize * blade);
       katana.classList.add("sly-katana");
-      katana.style.cssText = `width:${msize * 1.9}px;height:${msize * 1.9 * 0.118}px;left:${msize * 0.62}px;top:${msize * 0.34}px;`;
+      katana.style.cssText = `width:${msize * blade}px;height:${msize * blade * 0.118}px;left:${msize * 0.62}px;top:${msize * 0.34}px;`;
       heroBox.append(katana);
       katana.animate([{ transform: "rotate(-96deg)", opacity: 0 }, { transform: "rotate(-34deg)", opacity: 1, offset: 0.6 }, { transform: "rotate(-34deg)", opacity: 1 }], { duration: 620, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" });
       heroBox.animate([{ transform: "translateY(0)" }, { transform: "translateY(-1.5%)" }, { transform: "translateY(0)" }], { duration: 600, iterations: 2 });
@@ -1807,7 +1812,6 @@
       }
       fire(current, () => ({ x: mx - pull + (Math.random() - 0.5) * msize * 0.5, y: my + msize * 0.3 }), { size: vmin * 0.16, rise: vmin * 0.45, pink: true, spread: msize * 0.4, ms: 30, life: 800 });
       fire(current, () => ({ x: mx - pull + msize * 0.1, y: my - msize * 0.1 }), { size: vmin * 0.07, rise: vmin * 0.25, spread: msize * 0.7, ms: 55 });
-      shake(boardFrame, 5, 240);
       kingBox.animate([{ transform: "translate(0,0)" }, { transform: "translate(-3px,1px)" }, { transform: "translate(3px,-1px)" }, { transform: "translate(0,0)" }], { duration: 100, iterations: 6, easing: "steps(2)" });
     });
 
@@ -1834,20 +1838,19 @@
       at(190, () => {
         flash(layer, "#ffffff", 140);
         at(60, () => flash(layer, "#ff3a7a", 360));
-        shake(boardFrame, 16, 520);
         const cutLine = el("div", "sly-cutline", current);
         Object.assign(cutLine.style, { left: `${kx - vmin * 0.28}px`, top: `${my}px`, width: `${vmin * 0.56}px` });
         cutLine.animate([{ transform: "rotate(-36deg) scaleX(0)", opacity: 1 }, { transform: "rotate(-36deg) scaleX(1)", opacity: 1, offset: 0.2 }, { transform: "rotate(-36deg) scaleX(1)", opacity: 0 }], { duration: 560, easing: "ease-out", fill: "forwards" });
         k.remove();
         [["polygon(0 0, 100% 0, 100% 30%, 0 70%)", -1, -1], ["polygon(0 70%, 100% 30%, 100% 100%, 0 100%)", 1, 1]].forEach(([clip, dx, dy]) => {
-          const half = cloneOf(kingEl, { left: kx - msize / 2, top: my - msize / 2, width: msize, height: msize }, current, "mate-piece sly-actor sly-king-night");
+          const half = cloneOf(kingEl, { left: kx - msize / 2, top: my - msize / 2, width: msize, height: msize }, current, "mate-piece sly-actor sly-half");
           half.style.clipPath = clip;
           half.animate([{ transform: "translate(0,0) rotate(0)", opacity: 1 }, { transform: `translate(${dx * 24}px, ${dy * 14}px) rotate(${dx * 3}deg)`, opacity: 1, offset: 0.3 }, { transform: `translate(${dx * 90}px, ${dy * 40 + 120}px) rotate(${dx * 16}deg)`, opacity: 0 }],
             { duration: 900, easing: "cubic-bezier(.2,.8,.3,1)", fill: "forwards" });
           at(960, () => half.remove());
         });
         // debris and the big sweeping flame arcs around the impact
-        for (let i = 0; i < LITE_N(14); i += 1) {
+        for (let i = 0; i < LITE_N(8); i += 1) {
           const shard = el("div", "sly-shard", current);
           const sz = 6 + Math.random() * 16;
           const ang = Math.random() * Math.PI * 2;
@@ -1857,11 +1860,10 @@
         }
         swoosh(current, kx, my, -28, vw * 0.8, vmin * 0.55, 620);
         at(90, () => swoosh(current, kx, my, 22, vw * 0.7, vmin * 0.5, 620, "pink"));
-        at(180, () => swoosh(current, kx, my, -62, vw * 0.6, vmin * 0.42, 620));
         at(260, () => swoosh(current, kx, my, 8, vw * 0.95, vmin * 0.4, 600));
-        orbs(current, kx, my, 26, vmin * 0.9, 900, 22, -80);
-        fire(current, () => ({ x: kx, y: my + msize * 0.2 }), { size: vmin * 0.26, rise: vmin * 0.5, spread: msize * 1.2, ms: 28, maxMs: 900 });
-        fire(current, () => ({ x: mx + (kx - mx) * Math.random(), y: my + msize * 0.3 }), { size: vmin * 0.12, rise: vmin * 0.3, pink: true, spread: 20, ms: 50, maxMs: 900 });
+        orbs(current, kx, my, 14, vmin * 0.9, 900, 22, -80);
+        fire(current, () => ({ x: kx, y: my + msize * 0.2 }), { size: vmin * 0.22, rise: vmin * 0.45, spread: msize * 1.2, ms: 55, maxMs: 800 });
+        fire(current, () => ({ x: mx + (kx - mx) * Math.random(), y: my + msize * 0.3 }), { size: vmin * 0.12, rise: vmin * 0.3, pink: true, spread: 20, ms: 90, maxMs: 800 });
       });
     });
 
