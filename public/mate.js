@@ -1433,7 +1433,7 @@
   // in a wall of fire, a night-sky wide with a glowing blade, a fireball and ribbon, the king as
   // the "eye", the dash and cut, and a final close-up under a rain of sparks.
   const SVGNS = "http://www.w3.org/2000/svg";
-  const SLY = { A: 0, B: 560, C: 1760, D: 2420, E: 3000, F: 3560, G: 4560, END: 5300 };
+  const SLY = { A: 0, B: 560, C: 1760, D: 2420, E: 2700, F: 3060, G: 4060, END: 4800 };
 
   function slayerSound(ctx, now) {
     const master = ctx.createGain();
@@ -1600,6 +1600,33 @@
     return svg;
   }
 
+  // A katana seen from the side: wrapped grip, gold guard, curved blade with a bright edge, wavy
+  // temper line and pink flame licking off the spine.
+  function katanaSVG(width) {
+    const svg = document.createElementNS(SVGNS, "svg");
+    svg.setAttribute("viewBox", "0 0 600 71");
+    svg.setAttribute("class", "sly-katana-svg");
+    let wisps = "";
+    for (let i = 0; i < 7; i += 1) {
+      const x = 190 + i * 58;
+      const y = 28 - (i * 3.6);
+      const h = 16 + (i % 3) * 7;
+      wisps += `<path d="M${x},${y + 2} C${x - 4},${y - h * 0.5} ${x + 4},${y - h * 0.7} ${x + 6},${y - h} C${x + 12},${y - h * 0.5} ${x + 16},${y - h * 0.2} ${x + 16},${y + 2} Z" fill="#ff3a9a" stroke="#12020a" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+    }
+    svg.innerHTML = `<defs>
+      <linearGradient id="slk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd8ee"/><stop offset=".5" stop-color="#ff5aaa"/><stop offset="1" stop-color="#fff"/></linearGradient></defs>
+      <g class="sly-flick">${wisps}</g>
+      <rect x="4" y="25" width="132" height="23" rx="8" fill="#1a1624" stroke="#06040a" stroke-width="3" vector-effect="non-scaling-stroke"/>
+      ${[0, 1, 2, 3, 4, 5].map((i) => `<path d="M${14 + i * 21},36.5 l10,-10 l10,10 l-10,10 z" fill="none" stroke="#d8cfc0" stroke-opacity=".6" stroke-width="2" vector-effect="non-scaling-stroke"/>`).join("")}
+      <circle cx="6" cy="36.5" r="9" fill="#d8b050" stroke="#06040a" stroke-width="3" vector-effect="non-scaling-stroke"/>
+      <ellipse cx="144" cy="36.5" rx="8" ry="25" fill="#d8b050" stroke="#06040a" stroke-width="3" vector-effect="non-scaling-stroke"/>
+      <rect x="150" y="29" width="18" height="15" fill="#e8c860" stroke="#06040a" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
+      <path d="M168,30 C330,24 500,10 596,2 C520,26 340,42 168,45 Z" fill="url(#slk)" stroke="#06040a" stroke-width="3" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+      <path d="M176,40 C240,34 300,36 360,30 S470,24 540,16" fill="none" stroke="#fff" stroke-width="2.4" stroke-dasharray="26 8 40 8" stroke-linecap="round" vector-effect="non-scaling-stroke" opacity=".85"/>
+      <path d="M172,44 C340,40 520,22 590,6" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
+    return svg;
+  }
+
   function slayer(ctx) {
     const { layer, kingRect, kingEl, boardFrame } = ctx;
     const moverEl = ctx.moverEl || kingEl;
@@ -1719,78 +1746,72 @@
       at(650, () => { cap.textContent = "Dragon Sun Halo Dance"; });
     });
 
-    // ---- C: night wide, the glowing blade (C - D) ----
+    // ---- C: night wide, the katana is drawn (C - D) ----
     const mx = vw * 0.27;
     const my = vh * 0.62;
     const msize = vmin * 0.42;
     const kx = vw * 0.74;
+    let heroBox = null;
+    let kingBox = null;
+    let katana = null;
     at(SLY.C, () => {
       flash(layer, "#ffffff", 90);
       night();
-      const h = hero(msize, mx, my);
-      const len = vw * 0.34;
-      const blade = el("div", "sly-blade", current);
-      Object.assign(blade.style, { left: `${mx}px`, top: `${my - msize * 0.1}px`, width: `${len}px` });
-      blade.animate([{ transform: "rotate(-34deg) scaleX(0)", opacity: 0 }, { transform: "rotate(-34deg) scaleX(1)", opacity: 1, offset: 0.35 }, { transform: "rotate(-34deg) scaleX(1)", opacity: 1 }], { duration: 560, easing: "ease-out", fill: "forwards" });
-      h.animate([{ transform: "translateY(0)" }, { transform: "translateY(-1.5%)" }, { transform: "translateY(0)" }], { duration: 600, iterations: 2 });
-      orbs(current, mx + len * 0.4, my - len * 0.3, 8, vw * 0.3, 900, 8, -90);
-      const tx = mx + Math.cos((-34 * Math.PI) / 180) * len;
-      const ty = my - msize * 0.1 + Math.sin((-34 * Math.PI) / 180) * len;
-      fire(current, () => ({ x: tx, y: ty }), { size: vmin * 0.09, rise: vmin * 0.25, pink: true, spread: vmin * 0.06, ms: 40 });
+      heroBox = hero(msize, mx, my);
+      kingBox = box(kingEl, msize, kx, my, "sly-king-night");
+      kingBox.animate([{ opacity: 0, transform: "scale(.9)" }, { opacity: 1, transform: "scale(1)" }], { duration: 400, fill: "forwards" });
+      katana = katanaSVG(msize * 1.9);
+      katana.classList.add("sly-katana");
+      katana.style.cssText = `width:${msize * 1.9}px;height:${msize * 1.9 * 0.118}px;left:${msize * 0.62}px;top:${msize * 0.34}px;`;
+      heroBox.append(katana);
+      katana.animate([{ transform: "rotate(-96deg)", opacity: 0 }, { transform: "rotate(-34deg)", opacity: 1, offset: 0.6 }, { transform: "rotate(-34deg)", opacity: 1 }], { duration: 620, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" });
+      heroBox.animate([{ transform: "translateY(0)" }, { transform: "translateY(-1.5%)" }, { transform: "translateY(0)" }], { duration: 600, iterations: 2 });
+      orbs(current, mx + msize, my - msize * 0.6, 8, vw * 0.3, 900, 8, -90);
       fire(current, () => ({ x: mx + (Math.random() - 0.5) * msize * 0.4, y: my + msize * 0.3 }), { size: vmin * 0.1, rise: vmin * 0.3, pink: true, spread: msize * 0.5, ms: 70 });
     });
 
-    // ---- D: fireball and the rushing ribbon (D - E) ----
+    // ---- D: the piece draws back for the dash (D - F) ----
     at(SLY.D, () => {
-      const tipX = mx + Math.cos((-34 * Math.PI) / 180) * vw * 0.34;
-      const tipY = my - msize * 0.1 + Math.sin((-34 * Math.PI) / 180) * vw * 0.34;
-      const fb = el("div", "sly-fireball", current);
-      const fs = vmin * 0.26;
-      Object.assign(fb.style, { left: `${tipX}px`, top: `${tipY}px`, width: `${fs}px`, height: `${fs}px`, margin: `${-fs / 2}px 0 0 ${-fs / 2}px` });
-      fb.animate([{ transform: "scale(.15)", opacity: 0 }, { transform: "scale(1)", opacity: 1, offset: 0.35 }, { transform: `translate(${kx - tipX}px, ${my - tipY}px) scale(1.5)`, opacity: 1, offset: 0.8 }, { transform: `translate(${kx - tipX}px, ${my - tipY}px) scale(2.2)`, opacity: 0 }],
-        { duration: SLY.E - SLY.D, easing: "cubic-bezier(.3,.1,.2,1)", fill: "forwards" });
-      fire(current, () => { const r = fb.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, { size: vmin * 0.16, rise: vmin * 0.12, spread: vmin * 0.1, ms: 24, life: 600 });
-      swoosh(current, (tipX + kx) / 2, (tipY + my) / 2, Math.atan2(my - tipY, kx - tipX) * 57.3 + 4, vw * 0.85, vmin * 0.34, 520, "pink");
+      stopFire();
+      const pull = vw * 0.07;
+      heroBox.animate([{ transform: "translate(0,0) rotate(0) scale(1)" }, { transform: `translate(${-pull}px, ${msize * 0.04}px) rotate(-11deg) scale(1.04, .94)` }], { duration: SLY.F - SLY.D - 40, easing: "cubic-bezier(.3,.1,.2,1)", fill: "forwards" });
+      katana.animate([{ transform: "rotate(-34deg)" }, { transform: "rotate(-48deg)", offset: 0.15 }, { transform: "rotate(-172deg)" }], { duration: SLY.F - SLY.D - 40, easing: "cubic-bezier(.3,.1,.2,1)", fill: "forwards" });
+      // power gathers: streaks rush in toward the piece and flame builds at its feet
+      for (let i = 0; i < LITE_N(16); i += 1) {
+        const line = el("div", "sly-charge", current);
+        const ang = Math.random() * 360;
+        const R = vmin * (0.5 + Math.random() * 0.4);
+        Object.assign(line.style, { left: `${mx - pull}px`, top: `${my}px`, width: `${vmin * (0.12 + Math.random() * 0.12)}px` });
+        line.animate([{ transform: `rotate(${ang}deg) translateX(${R}px)`, opacity: 0 }, { opacity: 1, offset: 0.45 }, { transform: `rotate(${ang}deg) translateX(${R * 0.18}px)`, opacity: 0 }],
+          { duration: 360 + Math.random() * 220, delay: Math.random() * 300, easing: "cubic-bezier(.4,0,.9,.6)", fill: "both" });
+      }
+      fire(current, () => ({ x: mx - pull + (Math.random() - 0.5) * msize * 0.5, y: my + msize * 0.3 }), { size: vmin * 0.16, rise: vmin * 0.45, pink: true, spread: msize * 0.4, ms: 30, life: 800 });
+      fire(current, () => ({ x: mx - pull + msize * 0.1, y: my - msize * 0.1 }), { size: vmin * 0.07, rise: vmin * 0.25, spread: msize * 0.7, ms: 55 });
       shake(boardFrame, 5, 240);
+      kingBox.animate([{ transform: "translate(0,0)" }, { transform: "translate(-3px,1px)" }, { transform: "translate(3px,-1px)" }, { transform: "translate(0,0)" }], { duration: 100, iterations: 6, easing: "steps(2)" });
     });
 
-    // ---- E: the king in the eye (E - F) ----
-    at(SLY.E, () => {
-      flash(layer, "#ffffff", 110);
-      const s = cut("#f3d3da", "sly-eyescene");
-      const eye = el("div", "sly-eye", s);
-      const es = vmin * 2.8;
-      Object.assign(eye.style, { width: `${es}px`, height: `${es}px`, left: `${vw / 2 - es / 2}px`, top: `${vh / 2 - es / 2}px` });
-      eye.animate([{ transform: "scale(.55)" }, { transform: "scale(1.1)" }], { duration: SLY.F - SLY.E, easing: "cubic-bezier(.5,0,.9,.5)", fill: "forwards" });
-      const k = box(kingEl, vmin * 0.85, vw / 2, vh / 2, "sly-king-sil");
-      k.animate([{ transform: "scale(.55)" }, { transform: "scale(1.1)" }], { duration: SLY.F - SLY.E, easing: "cubic-bezier(.5,0,.9,.5)", fill: "forwards" });
-      shake(boardFrame, 4, 200);
-      // a red ribbon wipes the screen right before the next cut
-      at(SLY.F - SLY.E - 190, () => swoosh(stage, vw / 2, vh / 2, -12, vw * 1.6, vmin * 0.8, 260));
-    });
-
-    // ---- F: the horizon line, the dash, the cut (F - G) ----
+    // ---- F: the dash and the cut (F - G) ----
     at(SLY.F, () => {
-      night();
-      const k = box(kingEl, msize, kx, my, "sly-king-night");
-      const h = hero(msize, mx, my);
+      stopFire();
+      const h = heroBox;
+      const k = kingBox;
+      const pull = vw * 0.07;
       const line = el("div", "sly-hline", current);
       line.style.top = `${my - 2}px`;
       line.animate([{ transform: "scaleX(0)", opacity: 1 }, { transform: "scaleX(1)", opacity: 1, offset: 0.2 }, { transform: "scaleX(1)", opacity: 0.0 }], { duration: 520, easing: "cubic-bezier(.1,.9,.2,1)", fill: "forwards" });
-      // the dash: the hero blurs through the king, leaving ghosts behind
-      at(110, () => {
-        const dist = kx - mx + msize * 0.5;
-        h.animate([{ transform: "translateX(0)" }, { transform: `translateX(${dist}px)` }], { duration: 190, easing: "cubic-bezier(.6,0,.9,.4)", fill: "forwards" });
-        for (let g = 1; g <= 4; g += 1) {
-          at(g * 38, () => {
-            const ghost = hero(msize, mx + (dist * g) / 5, my, "sly-ghost");
-            ghost.animate([{ opacity: 0.55 }, { opacity: 0 }], { duration: 320, fill: "forwards" });
-            at(340, () => ghost.remove());
-          });
-        }
-      });
+      katana.animate([{ transform: "rotate(-172deg)" }, { transform: "rotate(-2deg)" }], { duration: 150, easing: "cubic-bezier(.5,0,.9,.3)", fill: "forwards" });
+      const dist = kx - mx + pull + msize * 0.5;
+      h.animate([{ transform: `translate(${-pull}px, ${msize * 0.04}px) rotate(-11deg) scale(1.04, .94)` }, { transform: `translate(${dist - pull}px, 0) rotate(0) scale(1.05, .96)` }], { duration: 190, easing: "cubic-bezier(.6,0,.9,.4)", fill: "forwards" });
+      for (let g = 1; g <= 4; g += 1) {
+        at(g * 38, () => {
+          const ghost = hero(msize, mx - pull + (dist * g) / 5, my, "sly-ghost");
+          ghost.animate([{ opacity: 0.55 }, { opacity: 0 }], { duration: 320, fill: "forwards" });
+          at(340, () => ghost.remove());
+        });
+      }
       // the cut lands
-      at(300, () => {
+      at(190, () => {
         flash(layer, "#ffffff", 140);
         at(60, () => flash(layer, "#ff3a7a", 360));
         shake(boardFrame, 16, 520);
