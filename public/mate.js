@@ -1592,11 +1592,11 @@
       <linearGradient id="slo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${rim[0]}"/><stop offset=".5" stop-color="${rim[1]}"/><stop offset="1" stop-color="${rim[2]}"/></linearGradient>
       <linearGradient id="slm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb42e"/><stop offset=".6" stop-color="#ff5a0a"/><stop offset="1" stop-color="#b3101e"/></linearGradient>
       <linearGradient id="sli" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffd34a"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#ffe9a0"/></linearGradient></defs>
-      ${shards}
+      <g class="sly-flick">${shards}
       ${ribbon(10, 26, "url(#slo)", 4)}
-      ${ribbon(2, 16, "url(#slm)", 0)}
-      ${ribbon(-12, 8, "#ffd34a", 0)}
-      <path d="M20,80 C130,30 290,22 380,45" fill="none" stroke="url(#sli)" stroke-width="7" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
+      <g class="sly-flick sly-flick2">${ribbon(2, 16, "url(#slm)", 0)}
+      <g class="sly-flick sly-flick3">${ribbon(-12, 8, "#ffd34a", 0)}</g></g>
+      <path d="M20,80 C130,30 290,22 380,45" fill="none" stroke="url(#sli)" stroke-width="7" stroke-linecap="round" vector-effect="non-scaling-stroke"/></g>`;
     return svg;
   }
 
@@ -1609,15 +1609,41 @@
     const timers = [];
     const at = (ms, fn) => timers.push(window.setTimeout(fn, ms));
     const stage = el("div", "sly-stage", layer);
+    if (!LITE) {
+      // Animated turbulence makes the flame shapes ripple and lick like real fire.
+      stage.insertAdjacentHTML("beforeend", `<svg class="sly-defs" width="0" height="0" aria-hidden="true"><defs>
+        <filter id="slyBurn" x="-15%" y="-40%" width="130%" height="180%"><feTurbulence type="fractalNoise" baseFrequency="0.014 0.03" numOctaves="2" seed="4" result="n"><animate attributeName="baseFrequency" dur="0.7s" values="0.014 0.03;0.02 0.05;0.012 0.036;0.014 0.03" repeatCount="indefinite"/></feTurbulence><feDisplacementMap in="SourceGraphic" in2="n" scale="26" xChannelSelector="R" yChannelSelector="G"/></filter>
+        <filter id="slyBurnWall" x="0" y="-5%" width="100%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.006 0.02" numOctaves="2" seed="9" result="n"><animate attributeName="baseFrequency" dur="0.8s" values="0.006 0.02;0.01 0.034;0.007 0.024;0.006 0.02" repeatCount="indefinite"/></feTurbulence><feDisplacementMap in="SourceGraphic" in2="n" scale="46" xChannelSelector="R" yChannelSelector="G"/></filter>
+      </defs></svg>`);
+    }
+    // Rising flame puffs: soft hot blobs that float up, shrink and die, so fire keeps burning.
+    const emitters = [];
+    const fire = (parent, pos, o = {}) => {
+      const { size = vmin * 0.18, rise = vmin * 0.35, ms = 50, pink = false, spread = 0, life = 900, maxMs = Infinity } = o;
+      const t0 = performance.now();
+      const id = window.setInterval(() => {
+        if (performance.now() - t0 > maxMs) { window.clearInterval(id); return; }
+        const p = pos();
+        const sz = size * (0.5 + Math.random() * 0.8);
+        const puff = el("div", `sly-puff${pink ? " sly-puff-pink" : ""}`, parent);
+        Object.assign(puff.style, { left: `${p.x + (Math.random() - 0.5) * spread - sz * 0.4}px`, top: `${p.y - sz / 2}px`, width: `${sz * 0.8}px`, height: `${sz}px` });
+        const anim = puff.animate([{ transform: "translate(0,0) scale(1)", opacity: 0.95 }, { transform: `translate(${(Math.random() - 0.5) * sz}px, ${-rise * (0.6 + Math.random() * 0.6)}px) scale(.2)`, opacity: 0 }],
+          { duration: life * (0.7 + Math.random() * 0.6), easing: "ease-out", fill: "forwards" });
+        anim.onfinish = () => puff.remove();
+      }, LITE ? ms * 2 : ms);
+      emitters.push(id);
+    };
+    const stopFire = () => emitters.splice(0).forEach((id) => window.clearInterval(id));
 
     const box = (src, size, x, y, cls = "") => {
-      const b = cloneOf(src, { left: x - size / 2, top: y - size / 2, width: size, height: size }, stage, `mate-piece sly-actor ${cls}`);
+      const b = cloneOf(src, { left: x - size / 2, top: y - size / 2, width: size, height: size }, current || stage, `mate-piece sly-actor ${cls}`);
       return b;
     };
     // A new shot goes on top of the old one, then the old one is dropped: a hard anime cut.
     let current = null;
     const cut = (bg, cls = "") => {
       const prev = current;
+      stopFire();
       current = el("div", `sly-scene ${cls}`, stage);
       current.style.background = bg;
       if (prev) at(40, () => prev.remove());
@@ -1662,20 +1688,24 @@
     a.append(flameSvg);
     flameSvg.animate([{ transform: "translateY(8%) scale(.7)", opacity: 0 }, { opacity: 1, offset: 0.2 }, { transform: "translateY(-3%) scale(1.12)", opacity: 1 }], { duration: SLY.B, easing: "cubic-bezier(.2,.7,.2,1)", fill: "forwards" });
     orbs(a, vw / 2, vh * 0.62, 14, vmin * 0.6, 700, 14, -140);
+    fire(a, () => ({ x: vw / 2, y: vh * 0.6 }), { size: vmin * 0.14, rise: vmin * 0.5, pink: true, spread: vmin * 0.16, ms: 40 });
 
     // ---- B: the hero in a wall of fire (B - C) ----
     at(SLY.B, () => {
       flash(layer, "#ffd0ea", 160);
       const s = cut("#2a0508", "sly-wallscene");
       const bars = LITE ? 16 : 30;
+      const wallBars = el("div", "sly-wallbars", s);
       for (let k = 0; k < bars; k += 1) {
-        const bar = el("div", "sly-wall-bar", s);
+        const bar = el("div", "sly-wall-bar", wallBars);
         Object.assign(bar.style, { left: `${(k / bars) * 100 + (Math.random() - 0.5) * 2}%`, width: `${1.4 + Math.random() * 5}%` });
         bar.animate([{ transform: "scaleY(0)", opacity: 1 }, { transform: "scaleY(1)", opacity: 1, offset: 0.2 }, { transform: "scaleY(.92)", opacity: 1, offset: 0.6 }, { transform: "scaleY(1)", opacity: 1 }],
           { duration: 700 + Math.random() * 500, delay: Math.random() * 90, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" });
       }
+      fire(s, () => ({ x: vw / 2, y: vh * 0.98 }), { size: vmin * 0.34, rise: vmin * 0.6, spread: vw, ms: 28, life: 800 });
       const size = vmin * 0.95;
       const h = hero(size, vw / 2, vh * 0.5, "sly-hero-hot");
+      fire(s, () => ({ x: vw / 2, y: vh * 0.82 }), { size: vmin * 0.2, rise: vmin * 0.55, spread: vmin * 0.8, ms: 32 });
       // the flame-pattern mark that rides the forehead
       const mark = document.createElementNS(SVGNS, "svg");
       mark.setAttribute("viewBox", "0 0 100 40");
@@ -1704,6 +1734,10 @@
       blade.animate([{ transform: "rotate(-34deg) scaleX(0)", opacity: 0 }, { transform: "rotate(-34deg) scaleX(1)", opacity: 1, offset: 0.35 }, { transform: "rotate(-34deg) scaleX(1)", opacity: 1 }], { duration: 560, easing: "ease-out", fill: "forwards" });
       h.animate([{ transform: "translateY(0)" }, { transform: "translateY(-1.5%)" }, { transform: "translateY(0)" }], { duration: 600, iterations: 2 });
       orbs(current, mx + len * 0.4, my - len * 0.3, 8, vw * 0.3, 900, 8, -90);
+      const tx = mx + Math.cos((-34 * Math.PI) / 180) * len;
+      const ty = my - msize * 0.1 + Math.sin((-34 * Math.PI) / 180) * len;
+      fire(current, () => ({ x: tx, y: ty }), { size: vmin * 0.09, rise: vmin * 0.25, pink: true, spread: vmin * 0.06, ms: 40 });
+      fire(current, () => ({ x: mx + (Math.random() - 0.5) * msize * 0.4, y: my + msize * 0.3 }), { size: vmin * 0.1, rise: vmin * 0.3, pink: true, spread: msize * 0.5, ms: 70 });
     });
 
     // ---- D: fireball and the rushing ribbon (D - E) ----
@@ -1715,6 +1749,7 @@
       Object.assign(fb.style, { left: `${tipX}px`, top: `${tipY}px`, width: `${fs}px`, height: `${fs}px`, margin: `${-fs / 2}px 0 0 ${-fs / 2}px` });
       fb.animate([{ transform: "scale(.15)", opacity: 0 }, { transform: "scale(1)", opacity: 1, offset: 0.35 }, { transform: `translate(${kx - tipX}px, ${my - tipY}px) scale(1.5)`, opacity: 1, offset: 0.8 }, { transform: `translate(${kx - tipX}px, ${my - tipY}px) scale(2.2)`, opacity: 0 }],
         { duration: SLY.E - SLY.D, easing: "cubic-bezier(.3,.1,.2,1)", fill: "forwards" });
+      fire(current, () => { const r = fb.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, { size: vmin * 0.16, rise: vmin * 0.12, spread: vmin * 0.1, ms: 24, life: 600 });
       swoosh(current, (tipX + kx) / 2, (tipY + my) / 2, Math.atan2(my - tipY, kx - tipX) * 57.3 + 4, vw * 0.85, vmin * 0.34, 520, "pink");
       shake(boardFrame, 5, 240);
     });
@@ -1784,6 +1819,8 @@
         at(180, () => swoosh(current, kx, my, -62, vw * 0.6, vmin * 0.42, 620));
         at(260, () => swoosh(current, kx, my, 8, vw * 0.95, vmin * 0.4, 600));
         orbs(current, kx, my, 26, vmin * 0.9, 900, 22, -80);
+        fire(current, () => ({ x: kx, y: my + msize * 0.2 }), { size: vmin * 0.26, rise: vmin * 0.5, spread: msize * 1.2, ms: 28, maxMs: 900 });
+        fire(current, () => ({ x: mx + (kx - mx) * Math.random(), y: my + msize * 0.3 }), { size: vmin * 0.12, rise: vmin * 0.3, pink: true, spread: 20, ms: 50, maxMs: 900 });
       });
     });
 
@@ -1793,12 +1830,15 @@
         cut("radial-gradient(circle at 50% 55%, #7a1a0a 0, #2a0610 50%, #08030a 100%)");
         const h = hero(vmin * 0.8, vw / 2, vh * 0.56, "sly-hero-hot");
         h.animate([{ transform: "scale(.95)" }, { transform: "scale(1.12)" }], { duration: SLY.END - SLY.G, easing: "cubic-bezier(.2,.6,.3,1)", fill: "forwards" });
+        fire(current, () => ({ x: vw / 2, y: vh * 0.9 }), { size: vmin * 0.4, rise: vmin * 0.8, spread: vw * 0.9, ms: 26, life: 950 });
+        fire(current, () => ({ x: vw / 2, y: vh * 0.78 }), { size: vmin * 0.22, rise: vmin * 0.6, spread: vmin * 0.7, ms: 34 });
         orbs(current, vw / 2, vh * 0.6, 28, vw * 0.9, 900, 34, -160);
         orbs(current, vw / 2, vh * 0.6, 16, vw * 0.9, 700, 12, -100);
         at(150, () => swoosh(current, vw * 0.5, vh * 0.6, -14, vw * 1.3, vmin * 0.5, 560, "pink"));
       });
       at(SLY.END - 160, () => flash(layer, "#ffffff", 300));
       at(SLY.END, () => {
+        stopFire();
         stage.remove();
         boardFrame.style.filter = "";
         resolve();

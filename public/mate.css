@@ -282,7 +282,7 @@
 .sly-slash-svg { display: block; overflow: visible; will-change: transform, opacity; }
 
 /* Hinokami Kagura look: night sky, hot pink glow, torn flame ribbons, vertical flame wall */
-.sly-fire-svg { filter: drop-shadow(0 0 16px #ff2a7acc); }
+.sly-fire-svg { filter: url(#slyBurn) drop-shadow(0 0 16px #ff2a7acc); }
 .sly-wall-bar { position: absolute; bottom: 0; height: 100%; transform-origin: 50% 100%; background: linear-gradient(to top, #ff3a0a, #ffb42e 35%, #fff3b0 62%, #ff7a12 90%, #ff3a0a); }
 .sly-caption { position: fixed; left: 0; right: 0; bottom: 12%; text-align: center; font: 700 clamp(15px, 3.4vw, 30px)/1.2 system-ui, sans-serif; color: #fff; text-shadow: -2px 0 #000, 2px 0 #000, 0 -2px #000, 0 2px #000, 0 0 8px #000; pointer-events: none; }
 .sly-orb { position: fixed; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: radial-gradient(circle, #fff 0, #ffd0e6 30%, #ff5a9a 55%, #0000 72%); }
@@ -292,7 +292,7 @@
 .sly-stage { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
 .sly-scene { position: absolute; inset: 0; overflow: hidden; }
 .sly-fire-svg.lite, .mate-layer.lite .sly-fire-svg { filter: none; }
-.sly-silhouette { position: absolute; left: 50%; top: 50%; width: min(46vh, 62vw); height: auto; margin: calc(min(46vh, 62vw) * -1) 0 0 calc(min(46vh, 62vw) / -2); filter: drop-shadow(0 0 30px #ff2a8a); will-change: transform, opacity; }
+.sly-silhouette { position: absolute; left: 50%; top: 50%; width: min(46vh, 62vw); height: auto; margin: calc(min(46vh, 62vw) * -1) 0 0 calc(min(46vh, 62vw) / -2); filter: url(#slyBurn) drop-shadow(0 0 30px #ff2a8a); will-change: transform, opacity; }
 .mate-layer.lite .sly-silhouette { filter: none; }
 .sly-actor { position: absolute !important; }
 .sly-hero .piece { filter: drop-shadow(0 0 16px #ff5aa0) drop-shadow(0 6px 12px #000a); }
@@ -316,3 +316,15 @@
 .sly-orb { position: absolute; border-radius: 50%; }
 .sly-caption { position: absolute; }
 .sly-hline { position: absolute; }
+
+.sly-defs { position: absolute; width: 0; height: 0; }
+.sly-wallbars { position: absolute; inset: 0; filter: url(#slyBurnWall); }
+.mate-layer.lite .sly-wallbars { filter: none; }
+.sly-actor { z-index: 2; }
+.sly-puff { position: absolute; z-index: 1; border-radius: 50% 50% 50% 50% / 28% 28% 72% 72%; filter: blur(3px); background: radial-gradient(ellipse at 50% 72%, #fff6b0 0, #ffc23a 26%, #ff5a0a 54%, #c8200a 76%, #0000 100%); mix-blend-mode: screen; pointer-events: none; }
+.sly-puff-pink { background: radial-gradient(ellipse at 50% 72%, #fff 0, #ffb0dc 26%, #ff2a8a 56%, #7a0a4a 78%, #0000 100%); }
+.mate-layer.lite .sly-puff { mix-blend-mode: normal; filter: none; }
+.sly-flick { transform-box: fill-box; transform-origin: 50% 100%; animation: slyFlick .22s ease-in-out infinite alternate; }
+.sly-flick2 { animation-duration: .17s; animation-delay: -.06s; }
+.sly-flick3 { animation-duration: .13s; animation-delay: -.1s; }
+@keyframes slyFlick { 0% { transform: skewX(-1.6deg) scale(1, .94); } 100% { transform: skewX(1.8deg) scale(1.01, 1.08); } }
