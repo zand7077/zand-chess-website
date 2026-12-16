@@ -276,9 +276,8 @@
 
 /* ===== Slayer Mate (Hinokami Kagura) ===== */
 .sly-bg { position: absolute; inset: 0; background: #061647; overflow: hidden; transition: background 260ms; }
-.sly-bg.sly-fire { background: #5a0612; }
+.sly-bg.sly-fire { background: #07040c; }
 .sly-seigaiha { position: absolute; inset: 0; opacity: .9; background: radial-gradient(circle at 50% 100%, #0000 0 22%, #4a8fe033 22% 26%, #0000 26% 40%, #4a8fe033 40% 44%, #0000 44% 58%, #4a8fe033 58% 62%, #0000 62% 100%) 0 0 / 90px 45px, radial-gradient(circle at 50% 100%, #0000 0 22%, #4a8fe033 22% 26%, #0000 26% 40%, #4a8fe033 40% 44%, #0000 44% 58%, #4a8fe033 58% 62%, #0000 62% 100%) 45px 22px / 90px 45px; }
-.sly-sun { position: fixed; width: min(80vw, 700px); aspect-ratio: 1; border-radius: 50%; opacity: 0; background: repeating-conic-gradient(#ffb23a2a 0 5deg, #0000 5deg 15deg), radial-gradient(circle closest-side, #ffe9a8 0, #ffb23a 24%, #b3200a 48%, #0000 50%); box-shadow: inset 0 0 0 4px #0000; pointer-events: none; }
 .sly-breath { position: fixed; border-radius: 50%; border: 4px solid #fff; box-shadow: 0 0 14px #9fd8ff, inset 0 0 10px #9fd8ff; }
 .sly-checker { position: absolute; left: -50%; top: -50%; width: 200%; height: 200%; opacity: .3; background: repeating-conic-gradient(#0f7a3c 0 25%, #0a0a0a 0 50%) 0 0 / 90px 90px; transform: rotate(45deg); -webkit-mask-image: radial-gradient(circle at 50% 50%, #0000 14%, #000 70%); mask-image: radial-gradient(circle at 50% 50%, #0000 14%, #000 70%); }
 .sly-speed { position: absolute; left: -25%; top: -25%; width: 150%; height: 150%; background: repeating-conic-gradient(#0000 0 4deg, #0000008c 4deg 5.2deg, #ffffff40 5.2deg 5.6deg); -webkit-mask-image: radial-gradient(circle at 50% 50%, #0000 12%, #000 55%); mask-image: radial-gradient(circle at 50% 50%, #0000 12%, #000 55%); }
@@ -302,3 +301,12 @@
 .sly-slash-holder { position: fixed; pointer-events: none; will-change: transform; }
 .sly-slash-svg { display: block; overflow: visible; will-change: transform, opacity; }
 .sly-ember-spark { width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; }
+
+/* Hinokami Kagura look: night sky, hot pink glow, torn flame ribbons, vertical flame wall */
+.sly-fire-svg { filter: drop-shadow(0 0 16px #ff2a7acc); }
+.mate-layer.lite .sly-fire-svg { filter: none; }
+.sly-wall { position: fixed; inset: 0; background: #2a0508; overflow: hidden; pointer-events: none; }
+.sly-wall-bar { position: absolute; bottom: 0; height: 100%; transform-origin: 50% 100%; background: linear-gradient(to top, #ff3a0a, #ffb42e 35%, #fff3b0 62%, #ff7a12 90%, #ff3a0a); }
+.sly-caption { position: fixed; left: 0; right: 0; bottom: 12%; text-align: center; font: 700 clamp(15px, 3.4vw, 30px)/1.2 system-ui, sans-serif; color: #fff; text-shadow: -2px 0 #000, 2px 0 #000, 0 -2px #000, 0 2px #000, 0 0 8px #000; pointer-events: none; }
+.sly-orb { position: fixed; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: radial-gradient(circle, #fff 0, #ffd0e6 30%, #ff5a9a 55%, #0000 72%); }
+.sly-hline { position: fixed; left: 0; width: 100%; height: 5px; transform-origin: 0 50%; background: linear-gradient(90deg, #0000, #ffb42e 20%, #fff 50%, #ff5a9a 80%, #0000); box-shadow: 0 0 22px 4px #ff8a3acc; pointer-events: none; }

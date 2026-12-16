@@ -1554,17 +1554,46 @@
         <path d="M70,60 C150,36 250,30 330,40" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="40 14 90 14" vector-effect="non-scaling-stroke"/>`;
       svg.innerHTML = `<defs><linearGradient id="slw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4fb4ff"/><stop offset=".45" stop-color="#1d63d4"/><stop offset="1" stop-color="#0a2a78"/></linearGradient></defs>${deco}`;
     } else {
-      for (let i = 0; i < 7; i += 1) {
-        const [x, y] = bez(0.08 + i * 0.125);
-        const h = 30 + (i % 3) * 12;
-        // curled flame tongue with an inner hot tongue
-        deco += `<path d="M${x - 8},${y + 6} C${x - 10},${y - h * 0.5} ${x + 2},${y - h * 0.6} ${x + 4},${y - h} C${x + 16},${y - h * 0.7} ${x + 10},${y - h * 0.4} ${x + 24},${y - h * 0.55} C${x + 24},${y - h * 0.2} ${x + 22},${y} ${x + 20},${y + 6} Z" fill="#e8300a" ${st}/>
-          <path d="M${x - 1},${y + 3} C${x - 2},${y - h * 0.35} ${x + 4},${y - h * 0.45} ${x + 6},${y - h * 0.7} C${x + 12},${y - h * 0.4} ${x + 14},${y - h * 0.2} ${x + 13},${y + 3} Z" fill="#ffd34a"/>`;
+      // Hinokami Kagura: torn-edged ribbons, hot white core -> yellow -> orange -> pink/red, with
+      // ragged ink shards, all riding a night sky.
+      const bz = (P, t) => {
+        const u = 1 - t;
+        return [u * u * u * P[0][0] + 3 * u * u * t * P[1][0] + 3 * u * t * t * P[2][0] + t * t * t * P[3][0],
+          u * u * u * P[0][1] + 3 * u * u * t * P[1][1] + 3 * u * t * t * P[2][1] + t * t * t * P[3][1]];
+      };
+      const UP = [[0, 88], [100, -8], [300, -14], [400, 46]];
+      const LO = [[400, 46], [300, 66], [120, 76], [0, 88]];
+      const ribbon = (grow, jag, fill, strokeW) => {
+        const pts = [];
+        const N = 22;
+        for (let k = 0; k <= N; k += 1) {
+          const [x, y] = bz(UP, k / N);
+          const j = k === 0 || k === N ? 0 : (k % 2 ? 1 : 0.25) * jag * (0.5 + Math.random() * 0.8);
+          pts.push([x + (k % 2 ? 6 : -2), y - grow - j]);
+        }
+        for (let k = 0; k <= N; k += 1) {
+          const [x, y] = bz(LO, k / N);
+          const j = k === 0 || k === N ? 0 : (k % 2 ? 0.2 : 1) * jag * 0.8 * (0.5 + Math.random() * 0.8);
+          pts.push([x - (k % 2 ? 4 : 0), y + grow * 0.7 + j]);
+        }
+        return `<polygon points="${pts.map((q) => q.map((n) => n.toFixed(1)).join(",")).join(" ")}" fill="${fill}" stroke="#12020a" stroke-width="${strokeW}" stroke-linejoin="miter" vector-effect="non-scaling-stroke"/>`;
+      };
+      let shards = "";
+      for (let i = 0; i < 9; i += 1) {
+        const [x, y] = bz(UP, 0.1 + Math.random() * 0.8);
+        const w = 8 + Math.random() * 18;
+        shards += `<polygon points="${x},${y - 10 - Math.random() * 24} ${x + w},${y - 4 - Math.random() * 10} ${x + w * 0.3},${y - 22 - Math.random() * 20}" fill="#12020a"/>`;
       }
-      deco += `<path d="${body}" fill="url(#slf)" ${st.replace('stroke-width="4"', 'stroke-width="7"')}/>
-        <path d="M24,80 C130,32 290,24 376,46" fill="none" stroke="#fff3b0" stroke-width="5" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
-        <path d="M60,82 C150,56 290,50 356,54" fill="none" stroke="#ffd34a" stroke-width="3" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
-      svg.innerHTML = `<defs><linearGradient id="slf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0a0"/><stop offset=".4" stop-color="#ff5a0a"/><stop offset="1" stop-color="#7a0a06"/></linearGradient></defs>${deco}`;
+      svg.innerHTML = `<defs>
+        <linearGradient id="slo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff3a7a"/><stop offset=".5" stop-color="#e01238"/><stop offset="1" stop-color="#5a0618"/></linearGradient>
+        <linearGradient id="slm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb42e"/><stop offset=".6" stop-color="#ff5a0a"/><stop offset="1" stop-color="#b3101e"/></linearGradient>
+        <linearGradient id="sli" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffd34a"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#ffe9a0"/></linearGradient></defs>
+        ${shards}
+        ${ribbon(10, 26, "url(#slo)", 4)}
+        ${ribbon(2, 16, "url(#slm)", 0)}
+        ${ribbon(-12, 8, "#ffd34a", 0)}
+        <path d="M20,80 C130,30 290,22 380,45" fill="none" stroke="url(#sli)" stroke-width="7" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
+      svg.classList.add("sly-fire-svg");
     }
     return svg;
   }
@@ -1584,8 +1613,7 @@
     bg.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, fill: "forwards" });
     el("div", "sly-checker", bg);
     const waves = el("div", "sly-seigaiha", bg);
-    const sun = el("div", "sly-sun", layer);
-    const speed = el("div", "sly-speed", bg);
+        const speed = el("div", "sly-speed", bg);
     speed.animate([{ transform: "rotate(0deg) scale(1.2)" }, { transform: "rotate(14deg) scale(1.2)" }], { duration: 3400, fill: "forwards" });
     el("div", "sly-vignette", bg);
     const king = cloneOf(kingEl, kingRect, layer, "mate-piece sly-king");
@@ -1635,8 +1663,8 @@
       tint.animate([{ opacity: water ? 0.3 : 0.55 }, { opacity: 0 }], { duration: 180, fill: "forwards" });
       shake(boardFrame, 4 * big + 2, 130);
       const rad = (angle * Math.PI) / 180;
-      for (let i = 0; i < LITE_N(7); i += 1) {
-        const spark = el("div", water ? "sly-drop" : "sly-ember sly-ember-spark", layer);
+      for (let i = 0; i < LITE_N(water ? 7 : 11); i += 1) {
+        const spark = el("div", water ? "sly-drop" : "sly-orb", layer);
         const along = (Math.random() - 0.5) * length * 0.55;
         const sx = cx + Math.cos(rad) * along;
         const sy = cy + Math.sin(rad) * along;
@@ -1659,10 +1687,22 @@
       if (i === 4) {
         bg.classList.add("sly-fire");
         waves.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: "forwards" });
-        flash(layer, "#ffffff", 200);
-        sun.animate([{ opacity: 0, transform: "translate(-50%,-50%) scale(.3)" }, { opacity: 1, transform: "translate(-50%,-50%) scale(1)" }], { duration: 500, easing: "cubic-bezier(.2,.9,.2,1)", fill: "forwards" });
-        sun.style.left = `${cx}px`; sun.style.top = `${cy}px`;
         king.classList.add("sly-king-hot");
+        // "Hinokami Kagura": a wall of vertical flame bursts up the screen under a subtitle.
+        const wall = el("div", "sly-wall", layer);
+        for (let k = 0; k < 34; k += 1) {
+          const bar = el("div", "sly-wall-bar", wall);
+          const w = 1.2 + Math.random() * 4.5;
+          Object.assign(bar.style, { left: `${(k / 34) * 100 + (Math.random() - 0.5) * 2}%`, width: `${w}%` });
+          bar.animate([{ transform: "scaleY(0)", opacity: 1 }, { transform: "scaleY(1)", opacity: 1, offset: 0.25 }, { transform: "scaleY(1.05)", opacity: 0.0 }],
+            { duration: 520 + Math.random() * 160, delay: Math.random() * 80, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" });
+        }
+        const cap = el("div", "sly-caption", layer);
+        cap.textContent = "Hinokami Kagura:";
+        cap.animate([{ opacity: 0 }, { opacity: 1, offset: 0.12 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: 1000, fill: "forwards" });
+        flash(layer, "#ffe9a0", 220);
+        at(800, () => wall.remove());
+        at(1100, () => cap.remove());
       }
     }));
 
@@ -1687,8 +1727,12 @@
         at(90, () => slash("fire", 34, 1.9));
         at(150, () => {
           king.remove();
+          const line = el("div", "sly-hline", layer);
+          line.style.top = `${cy - 2}px`;
+          line.animate([{ transform: "scaleX(0)", opacity: 1 }, { transform: "scaleX(1)", opacity: 1, offset: 0.25 }, { transform: "scaleX(1)", opacity: 0 }], { duration: 650, easing: "cubic-bezier(.1,.9,.2,1)", fill: "forwards" });
+          at(700, () => line.remove());
           flash(layer, "#ffffff", 220);
-          at(70, () => flash(layer, "#ff7a1a", 440));
+          at(70, () => flash(layer, "#ff3a7a", 440));
           shake(boardFrame, 24, 700);
           [["polygon(0 0, 100% 0, 100% 28%, 0 72%)", -1, -1], ["polygon(0 72%, 100% 28%, 100% 100%, 0 100%)", 1, 1]].forEach(([clip, dx, dy]) => {
             const half = cloneOf(kingEl, kingRect, layer, "mate-piece sly-king sly-king-hot");
