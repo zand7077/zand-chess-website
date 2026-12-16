@@ -1611,6 +1611,7 @@ function buildMateDemo() {
       piece.textContent = { wq: "♕", wr: "♖", bk: "♚" }[code];
       sq.append(piece);
       if (code === "bk") sq.id = "mate-demo-king";
+      if (code === "wq") sq.id = "mate-demo-mover";
     }
     frame.append(sq);
   });
@@ -1641,7 +1642,7 @@ async function previewMate(id) {
   try {
     await window.ChessMate.play({
       style: id, sound: prefs.sound !== false, customSound: prefs.mateSound === "custom", winner: "You",
-      kingSquareEl: king, kingCol: 2, boardFrame: document.querySelector("#mate-demo"),
+      kingSquareEl: king, moverSquareEl: document.querySelector("#mate-demo-mover"), kingCol: 2, boardFrame: document.querySelector("#mate-demo"),
     });
   } catch (_error) { /* ignore */ }
   matePreviewing = false;

@@ -2342,6 +2342,7 @@ function playCheckmateEffect() {
     customSound: state.boardSettings.mateSound === "custom",
     winner: winnerWhite ? "White" : "Black",
     kingSquareEl,
+    moverSquareEl: squares.get(state.game.lastMove?.to) || null,
     kingCol: "abcdefgh".indexOf(kingName[0]),
     boardFrame: document.querySelector(".board-frame"),
   }).catch(() => {});

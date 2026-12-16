@@ -275,38 +275,44 @@
 .mate-layer.lite .tit-debris { box-shadow: none; }
 
 /* ===== Slayer Mate (Hinokami Kagura) ===== */
-.sly-bg { position: absolute; inset: 0; background: #061647; overflow: hidden; transition: background 260ms; }
-.sly-bg.sly-fire { background: #07040c; }
-.sly-seigaiha { position: absolute; inset: 0; opacity: .9; background: radial-gradient(circle at 50% 100%, #0000 0 22%, #4a8fe033 22% 26%, #0000 26% 40%, #4a8fe033 40% 44%, #0000 44% 58%, #4a8fe033 58% 62%, #0000 62% 100%) 0 0 / 90px 45px, radial-gradient(circle at 50% 100%, #0000 0 22%, #4a8fe033 22% 26%, #0000 26% 40%, #4a8fe033 40% 44%, #0000 44% 58%, #4a8fe033 58% 62%, #0000 62% 100%) 45px 22px / 90px 45px; }
-.sly-breath { position: fixed; border-radius: 50%; border: 4px solid #fff; box-shadow: 0 0 14px #9fd8ff, inset 0 0 10px #9fd8ff; }
-.sly-checker { position: absolute; left: -50%; top: -50%; width: 200%; height: 200%; opacity: .3; background: repeating-conic-gradient(#0f7a3c 0 25%, #0a0a0a 0 50%) 0 0 / 90px 90px; transform: rotate(45deg); -webkit-mask-image: radial-gradient(circle at 50% 50%, #0000 14%, #000 70%); mask-image: radial-gradient(circle at 50% 50%, #0000 14%, #000 70%); }
-.sly-speed { position: absolute; left: -25%; top: -25%; width: 150%; height: 150%; background: repeating-conic-gradient(#0000 0 4deg, #0000008c 4deg 5.2deg, #ffffff40 5.2deg 5.6deg); -webkit-mask-image: radial-gradient(circle at 50% 50%, #0000 12%, #000 55%); mask-image: radial-gradient(circle at 50% 50%, #0000 12%, #000 55%); }
-.sly-vignette { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, #ff5a2a55 0, #0000 40%, #000000b0 100%); }
-.sly-king .piece { filter: drop-shadow(0 0 14px #ff7a1a) drop-shadow(0 6px 10px #000a); }
-.sly-king-hot .piece { filter: brightness(1.4) sepia(1) saturate(6) hue-rotate(-20deg) drop-shadow(0 0 22px #ff5a0a); }
-.sly-halo { position: fixed; border-radius: 50%; background: radial-gradient(circle closest-side, #fff 0, #ffd27add 25%, #ff5a1a66 55%, #0000 100%); }
-.sly-ring { position: fixed; will-change: transform, opacity; overflow: visible; }
-.sly-kanji { position: fixed; left: 50%; top: 24%; display: grid; justify-items: center; gap: 6px; font: 900 clamp(60px, 17vw, 190px)/1 "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif; letter-spacing: .1em; color: #fff; -webkit-text-stroke: 0.06em #07070b; paint-order: stroke fill; text-shadow: 0.05em 0.06em 0 #07070b, 0 0 30px #ff3a0a; white-space: nowrap; }
-.sly-kanji small { font: 900 clamp(12px, 3.2vw, 28px)/1 system-ui, sans-serif; letter-spacing: .38em; color: #fff; background: #07070b; padding: .35em .7em .35em 1em; transform: skewX(-12deg); }
-.sly-slash { position: fixed; border-radius: 50%; border: 14px solid transparent; border-top-color: #fff4c0; border-right-color: #ff8a1a; will-change: transform, opacity; }
-.sly-slash-water { border-top-color: #e8f8ff; border-right-color: #3fa6ff; }
-.sly-ember-water { background: radial-gradient(circle, #fff, #7cc8ff 60%, #2b7fd6) !important; }
-.sly-ember { position: fixed; border-radius: 50%; background: radial-gradient(circle, #fff3a0, #ff8a1a 60%, #d8180c); }
-.sly-burst { position: fixed; border-radius: 50%; background: radial-gradient(circle closest-side, #fff 0, #ffd27a 22%, #ff6a12cc 48%, #6a1004 72%, #0000 100%); }
 .mate-banner-slayer .mate-word { color: #fff3d6; font-weight: 900; letter-spacing: .1em; font-size: clamp(28px, 9vw, 100px); text-shadow: 0 0 28px #ff6a12, 0 4px 0 #4a0a02; }
 .mate-banner-slayer .mate-sub { color: #ffe2b0; }
-.mate-layer.lite .sly-king .piece { filter: none; }
-.mate-layer.lite .sly-king-hot .piece { filter: brightness(1.4) sepia(1) saturate(6) hue-rotate(-20deg); }
 
 .sly-slash-holder { position: fixed; pointer-events: none; will-change: transform; }
 .sly-slash-svg { display: block; overflow: visible; will-change: transform, opacity; }
-.sly-ember-spark { width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; }
 
 /* Hinokami Kagura look: night sky, hot pink glow, torn flame ribbons, vertical flame wall */
 .sly-fire-svg { filter: drop-shadow(0 0 16px #ff2a7acc); }
-.mate-layer.lite .sly-fire-svg { filter: none; }
-.sly-wall { position: fixed; inset: 0; background: #2a0508; overflow: hidden; pointer-events: none; }
 .sly-wall-bar { position: absolute; bottom: 0; height: 100%; transform-origin: 50% 100%; background: linear-gradient(to top, #ff3a0a, #ffb42e 35%, #fff3b0 62%, #ff7a12 90%, #ff3a0a); }
 .sly-caption { position: fixed; left: 0; right: 0; bottom: 12%; text-align: center; font: 700 clamp(15px, 3.4vw, 30px)/1.2 system-ui, sans-serif; color: #fff; text-shadow: -2px 0 #000, 2px 0 #000, 0 -2px #000, 0 2px #000, 0 0 8px #000; pointer-events: none; }
 .sly-orb { position: fixed; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: radial-gradient(circle, #fff 0, #ffd0e6 30%, #ff5a9a 55%, #0000 72%); }
 .sly-hline { position: fixed; left: 0; width: 100%; height: 5px; transform-origin: 0 50%; background: linear-gradient(90deg, #0000, #ffb42e 20%, #fff 50%, #ff5a9a 80%, #0000); box-shadow: 0 0 22px 4px #ff8a3acc; pointer-events: none; }
+
+/* Slayer storyboard */
+.sly-stage { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+.sly-scene { position: absolute; inset: 0; overflow: hidden; }
+.sly-fire-svg.lite, .mate-layer.lite .sly-fire-svg { filter: none; }
+.sly-silhouette { position: absolute; left: 50%; top: 50%; width: min(46vh, 62vw); height: auto; margin: calc(min(46vh, 62vw) * -1) 0 0 calc(min(46vh, 62vw) / -2); filter: drop-shadow(0 0 30px #ff2a8a); will-change: transform, opacity; }
+.mate-layer.lite .sly-silhouette { filter: none; }
+.sly-actor { position: absolute !important; }
+.sly-hero .piece { filter: drop-shadow(0 0 16px #ff5aa0) drop-shadow(0 6px 12px #000a); }
+.mate-layer.lite .sly-hero .piece { filter: none; }
+.sly-hero-hot .piece { filter: sepia(.7) saturate(2.4) hue-rotate(-14deg) brightness(1.12) drop-shadow(0 0 40px #ff7a1a); }
+.mate-layer.lite .sly-hero-hot .piece { filter: sepia(.7) saturate(2.4) hue-rotate(-14deg) brightness(1.12); }
+.sly-ghost .piece { filter: sepia(1) saturate(6) hue-rotate(290deg) brightness(1.2); }
+.sly-king-night .piece { filter: drop-shadow(0 0 14px #9ab4ff) drop-shadow(0 4px 10px #000a); }
+.sly-king-sil .piece { filter: brightness(0) drop-shadow(0 0 2px #fff); }
+.sly-mark { position: absolute; left: 50%; top: 17%; width: 24%; transform: translateX(-50%); pointer-events: none; }
+.sly-wallscene .sly-wall-bar { opacity: .95; }
+.sly-ridge { position: absolute; left: -2%; right: -2%; bottom: 0; }
+.sly-ridge-far { height: 46%; background: #0b1226; clip-path: polygon(0 60%, 10% 30%, 18% 52%, 30% 18%, 42% 50%, 54% 26%, 66% 56%, 78% 22%, 90% 48%, 100% 34%, 100% 100%, 0 100%); }
+.sly-ridge-near { height: 30%; background: #04060d; clip-path: polygon(0 50%, 14% 22%, 28% 58%, 44% 30%, 60% 62%, 76% 26%, 90% 56%, 100% 40%, 100% 100%, 0 100%); }
+.sly-fog { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 88%, #6a7ab044 0, #0000 60%); }
+.sly-blade { position: absolute; height: clamp(12px, 2.6vmin, 28px); transform-origin: 0 50%; background: linear-gradient(90deg, #fff 0, #ffc4e6 20%, #ff3a9a 60%, #b3105a 100%); clip-path: polygon(0 45%, 6% 0, 12% 40%, 22% 6%, 30% 42%, 44% 0, 54% 40%, 68% 8%, 80% 44%, 100% 50%, 80% 78%, 60% 100%, 36% 70%, 0 62%); filter: drop-shadow(0 0 10px #ff2a8a); }
+.sly-fireball { position: absolute; border-radius: 50%; background: radial-gradient(circle closest-side, #fff 0, #fff2a8 22%, #ffb42e 45%, #ff4a0a 66%, #0000 100%); }
+.sly-eye { position: absolute; border-radius: 50%; background: radial-gradient(circle closest-side, #fff 0 17%, #2a0610 17% 21%, #d8142e 21% 34%, #7a0a1c 34% 38%, #f6e0e4 38% 52%, #0000 52%); }
+.sly-cutline { position: absolute; height: 5px; transform-origin: 0 50%; background: linear-gradient(90deg, #0000, #fff 20%, #fff 80%, #0000); box-shadow: 0 0 18px 4px #ff7aa8; }
+.sly-shard { position: absolute; background: #0a0306; clip-path: polygon(0 0, 100% 40%, 30% 100%); }
+.sly-orb { position: absolute; border-radius: 50%; }
+.sly-caption { position: absolute; }
+.sly-hline { position: absolute; }

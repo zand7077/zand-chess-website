@@ -1428,30 +1428,30 @@
     });
   }
 
-  // "Slayer Mate": water and fire breathing. Taiko drums, then a flurry of real sword slashes
-  // (blue water cuts alternating with orange flame cuts, getting faster), "Total Concentration"
-  // slammed on screen, and a final crossing cut that splits the king.
-  const SLY_GAPS = [0, 380, 330, 280, 230, 190, 160, 130];
-  const SLY_START = 700;
-  const SLY_TIMES = SLY_GAPS.reduce((acc, gap) => { acc.push((acc.length ? acc[acc.length - 1] : SLY_START) + gap); return acc; }, []);
-  const SLY = { drum1: 250, drum2: 650, kanji: SLY_TIMES[SLY_TIMES.length - 1] + 450, final: SLY_TIMES[SLY_TIMES.length - 1] + 450 + 1150 };
+  // "Slayer Mate": a storyboard in the style of Tanjiro's Hinokami Kagura fight, with the piece
+  // that delivered mate as the swordsman. Hard cuts between shots: pink flame silhouette, the hero
+  // in a wall of fire, a night-sky wide with a glowing blade, a fireball and ribbon, the king as
+  // the "eye", the dash and cut, and a final close-up under a rain of sparks.
+  const SVGNS = "http://www.w3.org/2000/svg";
+  const SLY = { A: 0, B: 560, C: 1760, D: 2420, E: 3000, F: 3560, G: 4560, END: 5300 };
 
   function slayerSound(ctx, now) {
     const master = ctx.createGain();
     master.gain.value = 0.7;
     master.connect(ctx.destination);
-    const drum = (at, peak, freq = 88) => {
+    const S = (ms) => ms / 1000;
+    const drum = (at, peak, freq = 88, len = 0.55) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = "sine";
       osc.frequency.setValueAtTime(freq * 1.6, now + at);
-      osc.frequency.exponentialRampToValueAtTime(freq * 0.55, now + at + 0.3);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.55, now + at + len * 0.55);
       gain.gain.setValueAtTime(0.0001, now + at);
       gain.gain.exponentialRampToValueAtTime(peak, now + at + 0.012);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + at + 0.55);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + at + len);
       osc.connect(gain).connect(master);
       osc.start(now + at);
-      osc.stop(now + at + 0.6);
+      osc.stop(now + at + len + 0.05);
     };
     const swish = (at, length, from, to, peak, q = 2) => {
       const src = noise(ctx, length);
@@ -1462,308 +1462,346 @@
       filter.frequency.setValueAtTime(from, now + at);
       filter.frequency.exponentialRampToValueAtTime(to, now + at + length);
       gain.gain.setValueAtTime(0.0001, now + at);
-      gain.gain.exponentialRampToValueAtTime(peak, now + at + length * 0.25);
+      gain.gain.exponentialRampToValueAtTime(peak, now + at + length * 0.3);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + at + length);
       src.connect(filter).connect(gain).connect(master);
       src.start(now + at);
     };
-    const ting = (at, freq, peak) => {
+    const ting = (at, freq, peak, len = 0.7) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = "sine";
       osc.frequency.value = freq;
       gain.gain.setValueAtTime(0.0001, now + at);
       gain.gain.exponentialRampToValueAtTime(peak, now + at + 0.01);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + at + 0.7);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + at + len);
       osc.connect(gain).connect(master);
       osc.start(now + at);
-      osc.stop(now + at + 0.75);
+      osc.stop(now + at + len + 0.05);
     };
-    drum(SLY.drum1 / 1000, 0.8);
-    drum(SLY.drum2 / 1000, 0.95, 78);
-    // One whoosh and a steel ting per slash, water slashes a touch brighter than fire ones.
-    SLY_TIMES.forEach((t, i) => {
-      swish(t / 1000 - 0.03, 0.2, i % 2 ? 2600 : 4200, i % 2 ? 500 : 900, 0.7);
-      ting(t / 1000 + 0.04, i % 2 ? 1800 + i * 40 : 2500 + i * 40, 0.14);
-    });
-    // Fire crackle under the flurry.
-    for (let i = 0; i < 16; i += 1) {
+    const burst = (at, len, freq, peak) => {
+      const src = noise(ctx, len);
+      const lp = ctx.createBiquadFilter();
+      const g = ctx.createGain();
+      lp.type = "lowpass";
+      lp.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, now + at);
+      g.gain.exponentialRampToValueAtTime(peak, now + at + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + at + len);
+      src.connect(lp).connect(g).connect(master);
+      src.start(now + at);
+    };
+    // A: low drone swelling under the pink flame.
+    const drone = ctx.createOscillator();
+    const dg = ctx.createGain();
+    drone.type = "sawtooth";
+    drone.frequency.setValueAtTime(48, now);
+    drone.frequency.exponentialRampToValueAtTime(110, now + S(SLY.B));
+    dg.gain.setValueAtTime(0.0001, now);
+    dg.gain.exponentialRampToValueAtTime(0.16, now + S(SLY.B) - 0.05);
+    dg.gain.exponentialRampToValueAtTime(0.0001, now + S(SLY.B) + 0.2);
+    const dl = ctx.createBiquadFilter();
+    dl.type = "lowpass";
+    dl.frequency.value = 400;
+    drone.connect(dl).connect(dg).connect(master);
+    drone.start(now);
+    drone.stop(now + S(SLY.B) + 0.3);
+    swish(0.05, S(SLY.B) - 0.1, 400, 3800, 0.5, 1.2);
+    // B: taiko hit and a wall of fire.
+    drum(S(SLY.B), 1, 70, 0.7);
+    burst(S(SLY.B), 0.9, 2600, 0.55);
+    drum(S(SLY.B) + 0.45, 0.7, 82);
+    // C: wind and a drawn blade.
+    burst(S(SLY.C), 0.6, 500, 0.18);
+    ting(S(SLY.C) + 0.1, 2600, 0.16, 0.9);
+    ting(S(SLY.C) + 0.12, 3900, 0.08, 0.7);
+    // D: the fireball rushes.
+    swish(S(SLY.D), 0.55, 500, 5200, 0.9, 1.4);
+    drum(S(SLY.D) + 0.05, 0.6, 62, 0.8);
+    // E: two heartbeats as the king fills the frame.
+    drum(S(SLY.E), 0.9, 58, 0.5);
+    drum(S(SLY.E) + 0.26, 0.75, 58, 0.5);
+    swish(S(SLY.F) - 0.2, 0.2, 6000, 800, 0.8, 1.6);
+    // F: the horizon line, the dash, the cut.
+    ting(S(SLY.F), 3200, 0.22, 0.5);
+    swish(S(SLY.F) + 0.04, 0.26, 7000, 700, 1, 1.4);
+    swish(S(SLY.F) + 0.2, 0.3, 5200, 500, 1, 1.4);
+    drum(S(SLY.F) + 0.24, 1.2, 52, 0.9);
+    burst(S(SLY.F) + 0.24, 0.8, 1800, 0.95);
+    ting(S(SLY.F) + 0.28, 2100, 0.3, 0.9);
+    swish(S(SLY.F) + 0.42, 0.3, 4600, 600, 0.8, 1.6);
+    drum(S(SLY.F) + 0.5, 0.9, 64, 0.7);
+    // Embers crackling through the second half.
+    for (let i = 0; i < 18; i += 1) {
       const src = noise(ctx, 0.05);
       const f = ctx.createBiquadFilter();
       const g = ctx.createGain();
       f.type = "highpass";
-      f.frequency.value = 3000 + Math.random() * 3000;
-      const at = 0.7 + Math.random() * (SLY.final / 1000 - 0.7);
-      g.gain.setValueAtTime(0.2, now + at);
+      f.frequency.value = 3000 + Math.random() * 3500;
+      const at = S(SLY.B) + Math.random() * (S(SLY.END) - S(SLY.B));
+      g.gain.setValueAtTime(0.16, now + at);
       g.gain.exponentialRampToValueAtTime(0.0001, now + at + 0.05);
       src.connect(f).connect(g).connect(master);
       src.start(now + at);
     }
-    // Taiko build into the final crossing cut.
-    drum(SLY.kanji / 1000, 1, 70);
-    drum(SLY.kanji / 1000 + 0.35, 0.9, 70);
-    swish(SLY.final / 1000 - 0.04, 0.3, 6500, 600, 1, 1.6);
-    swish(SLY.final / 1000 + 0.08, 0.3, 5200, 500, 1, 1.6);
-    ting(SLY.final / 1000 + 0.12, 2100, 0.3);
-    drum(SLY.final / 1000 + 0.1, 1.2, 55);
-    const src = noise(ctx, 1.2);
-    const lp = ctx.createBiquadFilter();
-    const g = ctx.createGain();
-    lp.type = "lowpass";
-    lp.frequency.value = 1100;
-    g.gain.setValueAtTime(0.0001, now + SLY.final / 1000 + 0.1);
-    g.gain.exponentialRampToValueAtTime(0.9, now + SLY.final / 1000 + 0.14);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + SLY.final / 1000 + 1.3);
-    src.connect(lp).connect(g).connect(master);
-    src.start(now + SLY.final / 1000 + 0.1);
+    // G: sparks, then the finisher.
+    ting(S(SLY.G), 2400, 0.1, 1.2);
+    drum(S(SLY.END) - 0.1, 1.2, 50, 1);
+    burst(S(SLY.END) - 0.1, 1.2, 1100, 0.9);
   }
 
-  const SVGNS = "http://www.w3.org/2000/svg";
-  // A sword slash: a long tapered crescent with a white-hot core and a coloured glow.
-  // Water Breathing is drawn after Hokusai's Great Wave (the way the anime's waves are): an indigo
-  // body with white foam claws curling off the crest. Sun Breathing is a body of living flame with
-  // curled tongues. Both get a hard ink outline.
-  function slashShape(kind, length, thickness) {
-    const water = kind === "water";
+  // A torn-edged flame ribbon: hot core, then yellow, orange, and a pink-red rim with ragged
+  // black shards - the shape of the sweeping flame arcs in the fight.
+  function flameRibbon(length, thickness, tint = "fire") {
     const svg = document.createElementNS(SVGNS, "svg");
     svg.setAttribute("viewBox", "0 0 400 100");
-    svg.setAttribute("class", "sly-slash-svg");
+    svg.setAttribute("class", `sly-slash-svg sly-fire-svg${LITE ? " lite" : ""}`);
     svg.style.width = `${length}px`;
     svg.style.height = `${thickness}px`;
     svg.setAttribute("preserveAspectRatio", "none");
-    const ink = water ? "#030a1c" : "#2a0602";
-    const bez = (t) => {
+    const bz = (P, t) => {
       const u = 1 - t;
-      const P = [[0, 88], [100, -8], [300, -14], [400, 46]];
       return [u * u * u * P[0][0] + 3 * u * u * t * P[1][0] + 3 * u * t * t * P[2][0] + t * t * t * P[3][0],
         u * u * u * P[0][1] + 3 * u * u * t * P[1][1] + 3 * u * t * t * P[2][1] + t * t * t * P[3][1]];
     };
-    const st = `stroke="${ink}" stroke-width="4" stroke-linejoin="round" vector-effect="non-scaling-stroke"`;
-    let deco = "";
-    const body = "M0,88 C100,-8 300,-14 400,46 C300,66 120,76 0,88 Z";
-    if (water) {
-      // foam claws: curled fingers that hook forward off the crest
-      for (let i = 0; i < 6; i += 1) {
-        const [x, y] = bez(0.1 + i * 0.14);
-        const h = 26 + (i % 3) * 10;
-        deco += `<path d="M${x - 6},${y + 6} C${x - 2},${y - h * 0.6} ${x + 10},${y - h} ${x + 30},${y - h + 2} C${x + 40},${y - h + 6} ${x + 38},${y - h + 22} ${x + 26},${y - h + 20} C${x + 34},${y - h + 14} ${x + 26},${y - h + 8} ${x + 18},${y - h + 12} C${x + 12},${y - h * 0.4} ${x + 16},${y} ${x + 18},${y + 6} Z" fill="#f4fbff" ${st}/>`;
+    const UP = [[0, 88], [100, -8], [300, -14], [400, 46]];
+    const LO = [[400, 46], [300, 66], [120, 76], [0, 88]];
+    const ribbon = (grow, jag, fill, strokeW) => {
+      const pts = [];
+      const N = 22;
+      for (let k = 0; k <= N; k += 1) {
+        const [x, y] = bz(UP, k / N);
+        const j = k === 0 || k === N ? 0 : (k % 2 ? 1 : 0.25) * jag * (0.5 + Math.random() * 0.8);
+        pts.push([x + (k % 2 ? 6 : -2), y - grow - j]);
       }
-      deco += `<path d="${body}" fill="url(#slw)" ${st.replace('stroke-width="4"', 'stroke-width="7"')}/>
-        <path d="M20,80 C120,34 280,24 372,46" fill="none" stroke="#bfe8ff" stroke-width="4" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
-        <path d="M50,84 C150,52 290,44 360,52" fill="none" stroke="#6fb8ff" stroke-width="3" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
-        <path d="M70,60 C150,36 250,30 330,40" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="40 14 90 14" vector-effect="non-scaling-stroke"/>`;
-      svg.innerHTML = `<defs><linearGradient id="slw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4fb4ff"/><stop offset=".45" stop-color="#1d63d4"/><stop offset="1" stop-color="#0a2a78"/></linearGradient></defs>${deco}`;
-    } else {
-      // Hinokami Kagura: torn-edged ribbons, hot white core -> yellow -> orange -> pink/red, with
-      // ragged ink shards, all riding a night sky.
-      const bz = (P, t) => {
-        const u = 1 - t;
-        return [u * u * u * P[0][0] + 3 * u * u * t * P[1][0] + 3 * u * t * t * P[2][0] + t * t * t * P[3][0],
-          u * u * u * P[0][1] + 3 * u * u * t * P[1][1] + 3 * u * t * t * P[2][1] + t * t * t * P[3][1]];
-      };
-      const UP = [[0, 88], [100, -8], [300, -14], [400, 46]];
-      const LO = [[400, 46], [300, 66], [120, 76], [0, 88]];
-      const ribbon = (grow, jag, fill, strokeW) => {
-        const pts = [];
-        const N = 22;
-        for (let k = 0; k <= N; k += 1) {
-          const [x, y] = bz(UP, k / N);
-          const j = k === 0 || k === N ? 0 : (k % 2 ? 1 : 0.25) * jag * (0.5 + Math.random() * 0.8);
-          pts.push([x + (k % 2 ? 6 : -2), y - grow - j]);
-        }
-        for (let k = 0; k <= N; k += 1) {
-          const [x, y] = bz(LO, k / N);
-          const j = k === 0 || k === N ? 0 : (k % 2 ? 0.2 : 1) * jag * 0.8 * (0.5 + Math.random() * 0.8);
-          pts.push([x - (k % 2 ? 4 : 0), y + grow * 0.7 + j]);
-        }
-        return `<polygon points="${pts.map((q) => q.map((n) => n.toFixed(1)).join(",")).join(" ")}" fill="${fill}" stroke="#12020a" stroke-width="${strokeW}" stroke-linejoin="miter" vector-effect="non-scaling-stroke"/>`;
-      };
-      let shards = "";
-      for (let i = 0; i < 9; i += 1) {
-        const [x, y] = bz(UP, 0.1 + Math.random() * 0.8);
-        const w = 8 + Math.random() * 18;
-        shards += `<polygon points="${x},${y - 10 - Math.random() * 24} ${x + w},${y - 4 - Math.random() * 10} ${x + w * 0.3},${y - 22 - Math.random() * 20}" fill="#12020a"/>`;
+      for (let k = 0; k <= N; k += 1) {
+        const [x, y] = bz(LO, k / N);
+        const j = k === 0 || k === N ? 0 : (k % 2 ? 0.2 : 1) * jag * 0.8 * (0.5 + Math.random() * 0.8);
+        pts.push([x - (k % 2 ? 4 : 0), y + grow * 0.7 + j]);
       }
-      svg.innerHTML = `<defs>
-        <linearGradient id="slo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff3a7a"/><stop offset=".5" stop-color="#e01238"/><stop offset="1" stop-color="#5a0618"/></linearGradient>
-        <linearGradient id="slm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb42e"/><stop offset=".6" stop-color="#ff5a0a"/><stop offset="1" stop-color="#b3101e"/></linearGradient>
-        <linearGradient id="sli" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffd34a"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#ffe9a0"/></linearGradient></defs>
-        ${shards}
-        ${ribbon(10, 26, "url(#slo)", 4)}
-        ${ribbon(2, 16, "url(#slm)", 0)}
-        ${ribbon(-12, 8, "#ffd34a", 0)}
-        <path d="M20,80 C130,30 290,22 380,45" fill="none" stroke="url(#sli)" stroke-width="7" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
-      svg.classList.add("sly-fire-svg");
+      return `<polygon points="${pts.map((q) => q.map((n) => n.toFixed(1)).join(",")).join(" ")}" fill="${fill}" stroke="#12020a" stroke-width="${strokeW}" stroke-linejoin="miter" vector-effect="non-scaling-stroke"/>`;
+    };
+    let shards = "";
+    for (let i = 0; i < 9; i += 1) {
+      const [x, y] = bz(UP, 0.1 + Math.random() * 0.8);
+      const w = 8 + Math.random() * 18;
+      shards += `<polygon points="${x},${y - 10 - Math.random() * 24} ${x + w},${y - 4 - Math.random() * 10} ${x + w * 0.3},${y - 22 - Math.random() * 20}" fill="#12020a"/>`;
     }
+    const rim = tint === "pink" ? ["#ff7ad0", "#c4167a", "#4a0634"] : ["#ff3a7a", "#e01238", "#5a0618"];
+    svg.innerHTML = `<defs>
+      <linearGradient id="slo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${rim[0]}"/><stop offset=".5" stop-color="${rim[1]}"/><stop offset="1" stop-color="${rim[2]}"/></linearGradient>
+      <linearGradient id="slm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb42e"/><stop offset=".6" stop-color="#ff5a0a"/><stop offset="1" stop-color="#b3101e"/></linearGradient>
+      <linearGradient id="sli" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffd34a"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#ffe9a0"/></linearGradient></defs>
+      ${shards}
+      ${ribbon(10, 26, "url(#slo)", 4)}
+      ${ribbon(2, 16, "url(#slm)", 0)}
+      ${ribbon(-12, 8, "#ffd34a", 0)}
+      <path d="M20,80 C130,30 290,22 380,45" fill="none" stroke="url(#sli)" stroke-width="7" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
     return svg;
   }
 
   function slayer(ctx) {
     const { layer, kingRect, kingEl, boardFrame } = ctx;
-    const cx = kingRect.left + kingRect.width / 2;
-    const cy = kingRect.top + kingRect.height / 2;
+    const moverEl = ctx.moverEl || kingEl;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const reach = Math.max(vw, vh) * 1.05;
+    const vmin = Math.min(vw, vh);
     const timers = [];
     const at = (ms, fn) => timers.push(window.setTimeout(fn, ms));
+    const stage = el("div", "sly-stage", layer);
 
-    // Deep crimson world, a navy wash on one side, and a faint haori checker at the edges.
-    const bg = el("div", "sly-bg", layer);
-    bg.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, fill: "forwards" });
-    el("div", "sly-checker", bg);
-    const waves = el("div", "sly-seigaiha", bg);
-        const speed = el("div", "sly-speed", bg);
-    speed.animate([{ transform: "rotate(0deg) scale(1.2)" }, { transform: "rotate(14deg) scale(1.2)" }], { duration: 3400, fill: "forwards" });
-    el("div", "sly-vignette", bg);
-    const king = cloneOf(kingEl, kingRect, layer, "mate-piece sly-king");
-    king.animate(
-      [{ transform: "translate(0,0)" }, { transform: "translate(-1.5px,1px)" }, { transform: "translate(1.5px,-1px)" }, { transform: "translate(0,0)" }],
-      { duration: 90, iterations: 60, easing: "steps(2)" },
-    );
-    [SLY.drum1, SLY.drum2].forEach((t, i) => at(t, () => {
-      shake(boardFrame, 4 + i * 3, 220);
-      for (let r = 0; r < 2; r += 1) {
-        const ring = el("div", "sly-breath", layer);
-        const rs = kingRect.width * 1.5;
-        Object.assign(ring.style, { left: `${cx - rs / 2}px`, top: `${cy - rs / 2}px`, width: `${rs}px`, height: `${rs}px` });
-        ring.animate([{ transform: "scale(5)", opacity: 0 }, { transform: "scale(3)", opacity: 0.9, offset: 0.25 }, { transform: "scale(.9)", opacity: 0 }],
-          { duration: 600, delay: r * 130, easing: "cubic-bezier(.3,.7,.2,1)", fill: "forwards" });
-        at(t + 800, () => ring.remove());
+    const box = (src, size, x, y, cls = "") => {
+      const b = cloneOf(src, { left: x - size / 2, top: y - size / 2, width: size, height: size }, stage, `mate-piece sly-actor ${cls}`);
+      return b;
+    };
+    // A new shot goes on top of the old one, then the old one is dropped: a hard anime cut.
+    let current = null;
+    const cut = (bg, cls = "") => {
+      const prev = current;
+      current = el("div", `sly-scene ${cls}`, stage);
+      current.style.background = bg;
+      if (prev) at(40, () => prev.remove());
+      return current;
+    };
+    const orbs = (parent, x, y, n, spread, dur, size = 16, rise = -60) => {
+      for (let i = 0; i < LITE_N(n); i += 1) {
+        const o = el("div", "sly-orb", parent);
+        const s = size * (0.5 + Math.random());
+        Object.assign(o.style, { left: `${x + (Math.random() - 0.5) * spread}px`, top: `${y + (Math.random() - 0.5) * spread * 0.6}px`, width: `${s}px`, height: `${s}px`, margin: `${-s / 2}px 0 0 ${-s / 2}px` });
+        o.animate([{ transform: "translate(0,0) scale(.4)", opacity: 0 }, { opacity: 1, offset: 0.2 }, { transform: `translate(${(Math.random() - 0.5) * spread * 0.8}px, ${rise - Math.random() * 120}px) scale(1.1)`, opacity: 0 }],
+          { duration: dur * (0.6 + Math.random() * 0.8), delay: Math.random() * dur * 0.3, easing: "ease-out", fill: "both" });
       }
-      const pulse = el("div", "mate-flash", layer);
-      pulse.style.background = "radial-gradient(circle at 50% 50%, #ff6a1266, #0000 65%)";
-      pulse.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320, fill: "forwards" });
-      at(t + 340, () => pulse.remove());
-    }));
-    const haloSize = kingRect.width * 4;
-    const halo = el("div", "sly-halo", layer);
-    Object.assign(halo.style, { left: `${cx - haloSize / 2}px`, top: `${cy - haloSize / 2}px`, width: `${haloSize}px`, height: `${haloSize}px` });
-    halo.animate([{ opacity: 0, transform: "scale(.4)" }, { opacity: 1, transform: "scale(1)" }], { duration: 1200, delay: 300, easing: "ease-out", fill: "both" });
-
-    // One slash: reveal along its length, flash, throw sparks, then fade.
-    const slash = (kind, angle, big = 1, offset = 0) => {
-      const water = kind === "water";
-      const holder = el("div", "sly-slash-holder", layer);
-      const length = reach * (0.9 + Math.random() * 0.25);
-      const thick = Math.max(150, Math.min(vw, vh) * 0.3) * big;
-      Object.assign(holder.style, {
-        left: `${cx - length / 2}px`, top: `${cy - thick / 2 + offset}px`, width: `${length}px`, height: `${thick}px`,
-        transform: `rotate(${angle}deg)`,
-      });
-      const svg = slashShape(kind, length, thick);
+    };
+    const swoosh = (parent, cx, cy, angle, length, thick, ms = 520, tint = "fire") => {
+      const holder = el("div", "sly-slash-holder", parent);
+      Object.assign(holder.style, { left: `${cx - length / 2}px`, top: `${cy - thick / 2}px`, width: `${length}px`, height: `${thick}px`, transform: `rotate(${angle}deg)` });
+      const svg = flameRibbon(length, thick, tint);
       holder.append(svg);
       svg.style.transformOrigin = "0% 50%";
-      svg.animate(
-        [{ transform: "scaleX(0)", opacity: 1 }, { transform: "scaleX(1)", opacity: 1, offset: 0.14 }, { transform: "scaleX(1) scaleY(1)", opacity: 1, offset: 0.6 }, { transform: "scaleX(1) scaleY(.5)", opacity: 0 }],
-        { duration: 760, easing: "cubic-bezier(.1,.8,.2,1)", fill: "forwards" },
-      );
-      const tint = el("div", "mate-flash", layer);
-      tint.style.background = water ? "#bfeaff" : "#ff8a2a";
-      tint.animate([{ opacity: water ? 0.3 : 0.55 }, { opacity: 0 }], { duration: 180, fill: "forwards" });
-      shake(boardFrame, 4 * big + 2, 130);
-      const rad = (angle * Math.PI) / 180;
-      for (let i = 0; i < LITE_N(water ? 7 : 11); i += 1) {
-        const spark = el("div", water ? "sly-drop" : "sly-orb", layer);
-        const along = (Math.random() - 0.5) * length * 0.55;
-        const sx = cx + Math.cos(rad) * along;
-        const sy = cy + Math.sin(rad) * along;
-        const a = rad - Math.PI / 2 + (Math.random() - 0.5) * 1.6;
-        const d = 40 + Math.random() * 120;
-        Object.assign(spark.style, { left: `${sx}px`, top: `${sy}px` });
-        spark.animate(
-          [{ transform: "translate(0,0)", opacity: 1 }, { transform: `translate(${Math.cos(a) * d}px, ${Math.sin(a) * d + (water ? 40 : -20)}px) scale(.3)`, opacity: 0 }],
-          { duration: 450 + Math.random() * 350, easing: "ease-out", fill: "forwards" },
-        );
-        at(900, () => spark.remove());
-      }
-      at(820, () => { holder.remove(); tint.remove(); });
+      svg.animate([{ transform: "scaleX(0)", opacity: 1 }, { transform: "scaleX(1)", opacity: 1, offset: 0.2 }, { transform: "scaleX(1) scaleY(1)", opacity: 1, offset: 0.65 }, { transform: "scaleX(1) scaleY(.4)", opacity: 0 }],
+        { duration: ms, easing: "cubic-bezier(.1,.8,.2,1)", fill: "forwards" });
+      at(ms + 40, () => holder.remove());
     };
+    const night = () => {
+      const s = cut("linear-gradient(#060a1c 0%, #0e1830 55%, #05060c 100%)");
+      const far = el("div", "sly-ridge sly-ridge-far", s);
+      const near = el("div", "sly-ridge sly-ridge-near", s);
+      el("div", "sly-fog", s);
+      return s;
+    };
+    const hero = (size, x, y, cls = "") => box(moverEl, size, x, y, `sly-hero ${cls}`);
 
-    SLY_TIMES.forEach((t, i) => at(t, () => {
-      const kind = i < 4 ? "water" : "fire";
-      const side = i % 2 ? 1 : -1;
-      slash(kind, side * (18 + Math.random() * 38) + (i % 3 === 2 ? 70 * side : 0), 1, (Math.random() - 0.5) * kingRect.height * 0.7);
-      if (i === 4) {
-        bg.classList.add("sly-fire");
-        waves.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: "forwards" });
-        king.classList.add("sly-king-hot");
-        // "Hinokami Kagura": a wall of vertical flame bursts up the screen under a subtitle.
-        const wall = el("div", "sly-wall", layer);
-        for (let k = 0; k < 34; k += 1) {
-          const bar = el("div", "sly-wall-bar", wall);
-          const w = 1.2 + Math.random() * 4.5;
-          Object.assign(bar.style, { left: `${(k / 34) * 100 + (Math.random() - 0.5) * 2}%`, width: `${w}%` });
-          bar.animate([{ transform: "scaleY(0)", opacity: 1 }, { transform: "scaleY(1)", opacity: 1, offset: 0.25 }, { transform: "scaleY(1.05)", opacity: 0.0 }],
-            { duration: 520 + Math.random() * 160, delay: Math.random() * 80, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" });
-        }
-        const cap = el("div", "sly-caption", layer);
-        cap.textContent = "Hinokami Kagura:";
-        cap.animate([{ opacity: 0 }, { opacity: 1, offset: 0.12 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: 1000, fill: "forwards" });
-        flash(layer, "#ffe9a0", 220);
-        at(800, () => wall.remove());
-        at(1100, () => cap.remove());
+    // ---- A: pink flame silhouette (0 - B) ----
+    const a = cut("radial-gradient(circle at 50% 55%, #4a0a36 0, #0b0410 55%, #040207 100%)");
+    const flameSvg = document.createElementNS(SVGNS, "svg");
+    flameSvg.setAttribute("viewBox", "0 0 200 400");
+    flameSvg.setAttribute("class", "sly-silhouette");
+    flameSvg.innerHTML = `<defs><linearGradient id="sla" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#7a0a4a"/><stop offset=".55" stop-color="#ff2a8a"/><stop offset="1" stop-color="#ffd0ea"/></linearGradient></defs>
+      <path d="M100,6 L122,92 L152,58 L142,150 L178,128 L162,232 L194,262 L142,332 L100,396 L58,332 L6,262 L38,232 L22,128 L58,150 L48,58 L78,92 Z" fill="url(#sla)" stroke="#12020a" stroke-width="6" stroke-linejoin="miter"/>
+      <path d="M100,70 L112,140 L132,120 L126,210 L144,236 L110,296 L100,330 L90,296 L56,236 L74,210 L68,120 L88,140 Z" fill="#fff" opacity=".9"/>`;
+    a.append(flameSvg);
+    flameSvg.animate([{ transform: "translateY(8%) scale(.7)", opacity: 0 }, { opacity: 1, offset: 0.2 }, { transform: "translateY(-3%) scale(1.12)", opacity: 1 }], { duration: SLY.B, easing: "cubic-bezier(.2,.7,.2,1)", fill: "forwards" });
+    orbs(a, vw / 2, vh * 0.62, 14, vmin * 0.6, 700, 14, -140);
+
+    // ---- B: the hero in a wall of fire (B - C) ----
+    at(SLY.B, () => {
+      flash(layer, "#ffd0ea", 160);
+      const s = cut("#2a0508", "sly-wallscene");
+      const bars = LITE ? 16 : 30;
+      for (let k = 0; k < bars; k += 1) {
+        const bar = el("div", "sly-wall-bar", s);
+        Object.assign(bar.style, { left: `${(k / bars) * 100 + (Math.random() - 0.5) * 2}%`, width: `${1.4 + Math.random() * 5}%` });
+        bar.animate([{ transform: "scaleY(0)", opacity: 1 }, { transform: "scaleY(1)", opacity: 1, offset: 0.2 }, { transform: "scaleY(.92)", opacity: 1, offset: 0.6 }, { transform: "scaleY(1)", opacity: 1 }],
+          { duration: 700 + Math.random() * 500, delay: Math.random() * 90, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" });
       }
-    }));
-
-    // "Total Concentration".
-    at(SLY.kanji, () => {
-      flash(layer, "#ffd27a", 260);
-      shake(boardFrame, 14, 420);
-      const kanji = el("div", "sly-kanji", layer);
-      kanji.innerHTML = "全集中<small>TOTAL CONCENTRATION</small>";
-      kanji.animate(
-        [{ opacity: 0, transform: "translate(-50%,-50%) scale(2.3)" }, { opacity: 1, transform: "translate(-50%,-50%) scale(1)", offset: 0.14 },
-         { opacity: 1, transform: "translate(-50%,-50%) scale(1.05)", offset: 0.8 }, { opacity: 0, transform: "translate(-50%,-50%) scale(1.15)" }],
-        { duration: 1000, easing: "cubic-bezier(.2,.9,.2,1)", fill: "both" },
-      );
-      at(1050, () => kanji.remove());
+      const size = vmin * 0.95;
+      const h = hero(size, vw / 2, vh * 0.5, "sly-hero-hot");
+      // the flame-pattern mark that rides the forehead
+      const mark = document.createElementNS(SVGNS, "svg");
+      mark.setAttribute("viewBox", "0 0 100 40");
+      mark.setAttribute("class", "sly-mark");
+      mark.innerHTML = `<path d="M50,36 C40,22 52,16 46,6 C60,14 68,26 58,36 Z M30,30 C18,26 22,12 34,10 C28,18 36,22 40,24 Z M70,30 C82,26 78,12 66,10 C72,18 64,22 60,24 Z" fill="#e0143a" stroke="#12020a" stroke-width="2"/>`;
+      h.append(mark);
+      h.animate([{ transform: "scale(.9) translateY(4%)" }, { transform: "scale(1.22) translateY(0)" }], { duration: SLY.C - SLY.B, easing: "cubic-bezier(.2,.6,.3,1)", fill: "forwards" });
+      shake(boardFrame, 6, 300);
+      const cap = el("div", "sly-caption", s);
+      cap.textContent = "Hinokami Kagura:";
+      at(650, () => { cap.textContent = "Dragon Sun Halo Dance"; });
     });
 
-    return new Promise((resolve) => {
-      at(SLY.final, () => {
-        // The finisher: two huge slashes cross over the king and split it along the cut.
-        slash("water", -34, 1.9);
-        at(90, () => slash("fire", 34, 1.9));
-        at(150, () => {
-          king.remove();
-          const line = el("div", "sly-hline", layer);
-          line.style.top = `${cy - 2}px`;
-          line.animate([{ transform: "scaleX(0)", opacity: 1 }, { transform: "scaleX(1)", opacity: 1, offset: 0.25 }, { transform: "scaleX(1)", opacity: 0 }], { duration: 650, easing: "cubic-bezier(.1,.9,.2,1)", fill: "forwards" });
-          at(700, () => line.remove());
-          flash(layer, "#ffffff", 220);
-          at(70, () => flash(layer, "#ff3a7a", 440));
-          shake(boardFrame, 24, 700);
-          [["polygon(0 0, 100% 0, 100% 28%, 0 72%)", -1, -1], ["polygon(0 72%, 100% 28%, 100% 100%, 0 100%)", 1, 1]].forEach(([clip, dx, dy]) => {
-            const half = cloneOf(kingEl, kingRect, layer, "mate-piece sly-king sly-king-hot");
-            half.style.clipPath = clip;
-            half.animate(
-              [{ transform: "translate(0,0) rotate(0)", opacity: 1 }, { transform: `translate(${dx * 30}px, ${dy * 16}px) rotate(${dx * 4}deg)`, opacity: 1, offset: 0.35 },
-               { transform: `translate(${dx * 64}px, ${dy * 36 + 80}px) rotate(${dx * 12}deg)`, opacity: 0 }],
-              { duration: 1000, easing: "cubic-bezier(.2,.8,.3,1)", fill: "forwards" },
-            );
-            at(1050, () => half.remove());
+    // ---- C: night wide, the glowing blade (C - D) ----
+    const mx = vw * 0.27;
+    const my = vh * 0.62;
+    const msize = vmin * 0.42;
+    const kx = vw * 0.74;
+    at(SLY.C, () => {
+      flash(layer, "#ffffff", 90);
+      night();
+      const h = hero(msize, mx, my);
+      const len = vw * 0.34;
+      const blade = el("div", "sly-blade", current);
+      Object.assign(blade.style, { left: `${mx}px`, top: `${my - msize * 0.1}px`, width: `${len}px` });
+      blade.animate([{ transform: "rotate(-34deg) scaleX(0)", opacity: 0 }, { transform: "rotate(-34deg) scaleX(1)", opacity: 1, offset: 0.35 }, { transform: "rotate(-34deg) scaleX(1)", opacity: 1 }], { duration: 560, easing: "ease-out", fill: "forwards" });
+      h.animate([{ transform: "translateY(0)" }, { transform: "translateY(-1.5%)" }, { transform: "translateY(0)" }], { duration: 600, iterations: 2 });
+      orbs(current, mx + len * 0.4, my - len * 0.3, 8, vw * 0.3, 900, 8, -90);
+    });
+
+    // ---- D: fireball and the rushing ribbon (D - E) ----
+    at(SLY.D, () => {
+      const tipX = mx + Math.cos((-34 * Math.PI) / 180) * vw * 0.34;
+      const tipY = my - msize * 0.1 + Math.sin((-34 * Math.PI) / 180) * vw * 0.34;
+      const fb = el("div", "sly-fireball", current);
+      const fs = vmin * 0.26;
+      Object.assign(fb.style, { left: `${tipX}px`, top: `${tipY}px`, width: `${fs}px`, height: `${fs}px`, margin: `${-fs / 2}px 0 0 ${-fs / 2}px` });
+      fb.animate([{ transform: "scale(.15)", opacity: 0 }, { transform: "scale(1)", opacity: 1, offset: 0.35 }, { transform: `translate(${kx - tipX}px, ${my - tipY}px) scale(1.5)`, opacity: 1, offset: 0.8 }, { transform: `translate(${kx - tipX}px, ${my - tipY}px) scale(2.2)`, opacity: 0 }],
+        { duration: SLY.E - SLY.D, easing: "cubic-bezier(.3,.1,.2,1)", fill: "forwards" });
+      swoosh(current, (tipX + kx) / 2, (tipY + my) / 2, Math.atan2(my - tipY, kx - tipX) * 57.3 + 4, vw * 0.85, vmin * 0.34, 520, "pink");
+      shake(boardFrame, 5, 240);
+    });
+
+    // ---- E: the king in the eye (E - F) ----
+    at(SLY.E, () => {
+      flash(layer, "#ffffff", 110);
+      const s = cut("#f3d3da", "sly-eyescene");
+      const eye = el("div", "sly-eye", s);
+      const es = vmin * 2.8;
+      Object.assign(eye.style, { width: `${es}px`, height: `${es}px`, left: `${vw / 2 - es / 2}px`, top: `${vh / 2 - es / 2}px` });
+      eye.animate([{ transform: "scale(.55)" }, { transform: "scale(1.1)" }], { duration: SLY.F - SLY.E, easing: "cubic-bezier(.5,0,.9,.5)", fill: "forwards" });
+      const k = box(kingEl, vmin * 0.85, vw / 2, vh / 2, "sly-king-sil");
+      k.animate([{ transform: "scale(.55)" }, { transform: "scale(1.1)" }], { duration: SLY.F - SLY.E, easing: "cubic-bezier(.5,0,.9,.5)", fill: "forwards" });
+      shake(boardFrame, 4, 200);
+      // a red ribbon wipes the screen right before the next cut
+      at(SLY.F - SLY.E - 190, () => swoosh(stage, vw / 2, vh / 2, -12, vw * 1.6, vmin * 0.8, 260));
+    });
+
+    // ---- F: the horizon line, the dash, the cut (F - G) ----
+    at(SLY.F, () => {
+      night();
+      const k = box(kingEl, msize, kx, my, "sly-king-night");
+      const h = hero(msize, mx, my);
+      const line = el("div", "sly-hline", current);
+      line.style.top = `${my - 2}px`;
+      line.animate([{ transform: "scaleX(0)", opacity: 1 }, { transform: "scaleX(1)", opacity: 1, offset: 0.2 }, { transform: "scaleX(1)", opacity: 0.0 }], { duration: 520, easing: "cubic-bezier(.1,.9,.2,1)", fill: "forwards" });
+      // the dash: the hero blurs through the king, leaving ghosts behind
+      at(110, () => {
+        const dist = kx - mx + msize * 0.5;
+        h.animate([{ transform: "translateX(0)" }, { transform: `translateX(${dist}px)` }], { duration: 190, easing: "cubic-bezier(.6,0,.9,.4)", fill: "forwards" });
+        for (let g = 1; g <= 4; g += 1) {
+          at(g * 38, () => {
+            const ghost = hero(msize, mx + (dist * g) / 5, my, "sly-ghost");
+            ghost.animate([{ opacity: 0.55 }, { opacity: 0 }], { duration: 320, fill: "forwards" });
+            at(340, () => ghost.remove());
           });
-          const burst = el("div", "sly-burst", layer);
-          const bs = Math.max(vw, vh) * 0.9;
-          Object.assign(burst.style, { left: `${cx - bs / 2}px`, top: `${cy - bs / 2}px`, width: `${bs}px`, height: `${bs}px` });
-          burst.animate([{ transform: "scale(.1)", opacity: 1 }, { transform: "scale(1)", opacity: 0 }], { duration: 700, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" });
-          at(760, () => burst.remove());
-          for (let i = 0; i < LITE_N(30); i += 1) {
-            const ember = el("div", `sly-ember sly-ember-hot${i % 3 === 0 ? " sly-ember-water" : ""}`, layer);
-            const sz = 4 + Math.random() * 8;
-            const ang = Math.random() * Math.PI * 2;
-            const dist = 100 + Math.random() * 300;
-            Object.assign(ember.style, { left: `${cx}px`, top: `${cy}px`, width: `${sz}px`, height: `${sz}px` });
-            ember.animate(
-              [{ transform: "translate(0,0)", opacity: 1 }, { transform: `translate(${Math.cos(ang) * dist}px, ${Math.sin(ang) * dist - 40}px)`, opacity: 0 }],
-              { duration: 700 + Math.random() * 700, easing: "cubic-bezier(.2,.8,.3,1)", fill: "forwards" },
-            );
-            at(1500, () => ember.remove());
-          }
-          bg.animate([{ opacity: 1 }, { opacity: 0.55 }], { duration: 600, fill: "forwards" });
-          resolve();
+        }
+      });
+      // the cut lands
+      at(300, () => {
+        flash(layer, "#ffffff", 140);
+        at(60, () => flash(layer, "#ff3a7a", 360));
+        shake(boardFrame, 16, 520);
+        const cutLine = el("div", "sly-cutline", current);
+        Object.assign(cutLine.style, { left: `${kx - vmin * 0.28}px`, top: `${my}px`, width: `${vmin * 0.56}px` });
+        cutLine.animate([{ transform: "rotate(-36deg) scaleX(0)", opacity: 1 }, { transform: "rotate(-36deg) scaleX(1)", opacity: 1, offset: 0.2 }, { transform: "rotate(-36deg) scaleX(1)", opacity: 0 }], { duration: 560, easing: "ease-out", fill: "forwards" });
+        k.remove();
+        [["polygon(0 0, 100% 0, 100% 30%, 0 70%)", -1, -1], ["polygon(0 70%, 100% 30%, 100% 100%, 0 100%)", 1, 1]].forEach(([clip, dx, dy]) => {
+          const half = cloneOf(kingEl, { left: kx - msize / 2, top: my - msize / 2, width: msize, height: msize }, current, "mate-piece sly-actor sly-king-night");
+          half.style.clipPath = clip;
+          half.animate([{ transform: "translate(0,0) rotate(0)", opacity: 1 }, { transform: `translate(${dx * 24}px, ${dy * 14}px) rotate(${dx * 3}deg)`, opacity: 1, offset: 0.3 }, { transform: `translate(${dx * 90}px, ${dy * 40 + 120}px) rotate(${dx * 16}deg)`, opacity: 0 }],
+            { duration: 900, easing: "cubic-bezier(.2,.8,.3,1)", fill: "forwards" });
+          at(960, () => half.remove());
         });
+        // debris and the big sweeping flame arcs around the impact
+        for (let i = 0; i < LITE_N(14); i += 1) {
+          const shard = el("div", "sly-shard", current);
+          const sz = 6 + Math.random() * 16;
+          const ang = Math.random() * Math.PI * 2;
+          const d = vmin * (0.2 + Math.random() * 0.5);
+          Object.assign(shard.style, { left: `${kx}px`, top: `${my}px`, width: `${sz}px`, height: `${sz * 0.6}px` });
+          shard.animate([{ transform: "translate(0,0) rotate(0)", opacity: 1 }, { transform: `translate(${Math.cos(ang) * d}px, ${Math.sin(ang) * d + 40}px) rotate(${Math.random() * 540}deg)`, opacity: 0 }], { duration: 600 + Math.random() * 500, easing: "cubic-bezier(.2,.8,.3,1)", fill: "forwards" });
+        }
+        swoosh(current, kx, my, -28, vw * 0.8, vmin * 0.55, 620);
+        at(90, () => swoosh(current, kx, my, 22, vw * 0.7, vmin * 0.5, 620, "pink"));
+        at(180, () => swoosh(current, kx, my, -62, vw * 0.6, vmin * 0.42, 620));
+        at(260, () => swoosh(current, kx, my, 8, vw * 0.95, vmin * 0.4, 600));
+        orbs(current, kx, my, 26, vmin * 0.9, 900, 22, -80);
+      });
+    });
+
+    // ---- G: close-up under a rain of sparks, then out (G - END) ----
+    return new Promise((resolve) => {
+      at(SLY.G, () => {
+        cut("radial-gradient(circle at 50% 55%, #7a1a0a 0, #2a0610 50%, #08030a 100%)");
+        const h = hero(vmin * 0.8, vw / 2, vh * 0.56, "sly-hero-hot");
+        h.animate([{ transform: "scale(.95)" }, { transform: "scale(1.12)" }], { duration: SLY.END - SLY.G, easing: "cubic-bezier(.2,.6,.3,1)", fill: "forwards" });
+        orbs(current, vw / 2, vh * 0.6, 28, vw * 0.9, 900, 34, -160);
+        orbs(current, vw / 2, vh * 0.6, 16, vw * 0.9, 700, 12, -100);
+        at(150, () => swoosh(current, vw * 0.5, vh * 0.6, -14, vw * 1.3, vmin * 0.5, 560, "pink"));
+      });
+      at(SLY.END - 160, () => flash(layer, "#ffffff", 300));
+      at(SLY.END, () => {
+        stage.remove();
+        boardFrame.style.filter = "";
+        resolve();
       });
     });
   }
@@ -1810,7 +1848,8 @@
     if (options.sound) playMateSound(style, options.customSound);
 
     const col = options.kingCol ?? 4;
-    const ctx = { layer, kingRect, kingEl: kingPiece, boardFrame: options.boardFrame, kingCol: col };
+    const moverPiece = options.moverSquareEl?.querySelector(".piece") || null;
+    const ctx = { layer, kingRect, kingEl: kingPiece, moverEl: moverPiece, boardFrame: options.boardFrame, kingCol: col };
     const impact = RUNNERS[style](ctx);
 
     return impact.then(() => new Promise((resolve) => {
