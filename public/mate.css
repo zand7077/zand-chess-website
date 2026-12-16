@@ -275,15 +275,16 @@
 .mate-layer.lite .tit-debris { box-shadow: none; }
 
 /* ===== Slayer Mate (Hinokami Kagura) ===== */
-.sly-bg { position: absolute; inset: 0; background: linear-gradient(105deg, #0c2f66cc 0%, #0c2f6600 48%), radial-gradient(circle at 55% 50%, #7a1208 0%, #3a0804 55%, #120201 100%); overflow: hidden; }
-.sly-checker { position: absolute; left: -50%; top: -50%; width: 200%; height: 200%; opacity: .18; background: repeating-conic-gradient(#12803f 0 25%, #0b0b0b 0 50%) 0 0 / 70px 70px; transform: rotate(45deg); }
-.sly-center { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, #4a1a30 0%, #4a1a30 28%, #4a1a3000 80%); }
+.sly-bg { position: absolute; inset: 0; background: #b3081f; overflow: hidden; }
+.sly-checker { position: absolute; left: -50%; top: -50%; width: 200%; height: 200%; opacity: .5; background: repeating-conic-gradient(#0f7a3c 0 25%, #0a0a0a 0 50%) 0 0 / 90px 90px; transform: rotate(45deg); -webkit-mask-image: radial-gradient(circle at 50% 50%, #0000 14%, #000 70%); mask-image: radial-gradient(circle at 50% 50%, #0000 14%, #000 70%); }
+.sly-speed { position: absolute; left: -25%; top: -25%; width: 150%; height: 150%; background: repeating-conic-gradient(#0000 0 4deg, #0000008c 4deg 5.2deg, #ffffff40 5.2deg 5.6deg); -webkit-mask-image: radial-gradient(circle at 50% 50%, #0000 12%, #000 55%); mask-image: radial-gradient(circle at 50% 50%, #0000 12%, #000 55%); }
+.sly-vignette { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, #ff5a2a55 0, #0000 40%, #000000b0 100%); }
 .sly-king .piece { filter: drop-shadow(0 0 14px #ff7a1a) drop-shadow(0 6px 10px #000a); }
 .sly-king-hot .piece { filter: brightness(1.4) sepia(1) saturate(6) hue-rotate(-20deg) drop-shadow(0 0 22px #ff5a0a); }
-.sly-halo { position: fixed; border-radius: 50%; background: radial-gradient(circle closest-side, #ffd27acc 0, #ff7a1a88 35%, #ff3a0a33 65%, #0000 100%); }
+.sly-halo { position: fixed; border-radius: 50%; background: radial-gradient(circle closest-side, #fff 0, #ffd27add 25%, #ff5a1a66 55%, #0000 100%); }
 .sly-ring { position: fixed; will-change: transform, opacity; overflow: visible; }
-.sly-kanji { position: fixed; left: 50%; top: 24%; display: grid; justify-items: center; gap: 4px; font: 900 clamp(52px, 15vw, 170px)/1 "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif; letter-spacing: .14em; color: #fff3d6; text-shadow: 0 0 26px #ff6a12, 0 6px 0 #4a0a02, 0 0 4px #1b0302; white-space: nowrap; }
-.sly-kanji small { font: 800 clamp(11px, 3vw, 26px)/1 system-ui, sans-serif; letter-spacing: .4em; color: #ffd27a; text-shadow: 0 2px 0 #4a0a02; }
+.sly-kanji { position: fixed; left: 50%; top: 24%; display: grid; justify-items: center; gap: 6px; font: 900 clamp(60px, 17vw, 190px)/1 "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif; letter-spacing: .1em; color: #fff; -webkit-text-stroke: 0.06em #07070b; paint-order: stroke fill; text-shadow: 0.05em 0.06em 0 #07070b, 0 0 30px #ff3a0a; white-space: nowrap; }
+.sly-kanji small { font: 900 clamp(12px, 3.2vw, 28px)/1 system-ui, sans-serif; letter-spacing: .38em; color: #fff; background: #07070b; padding: .35em .7em .35em 1em; transform: skewX(-12deg); }
 .sly-slash { position: fixed; border-radius: 50%; border: 14px solid transparent; border-top-color: #fff4c0; border-right-color: #ff8a1a; will-change: transform, opacity; }
 .sly-slash-water { border-top-color: #e8f8ff; border-right-color: #3fa6ff; }
 .sly-ember-water { background: radial-gradient(circle, #fff, #7cc8ff 60%, #2b7fd6) !important; }

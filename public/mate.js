@@ -1528,16 +1528,29 @@
     svg.style.width = `${length}px`;
     svg.style.height = `${thickness}px`;
     svg.setAttribute("preserveAspectRatio", "none");
-    const c1 = water ? "#1f78ff" : "#ff5a0a";
-    const c2 = water ? "#8fdcff" : "#ffc04a";
-    svg.innerHTML = `<defs>
-      <linearGradient id="slg${water ? "W" : "F"}" x1="0" y1="0" x2="1" y2="0">
-        <stop offset="0" stop-color="${c1}" stop-opacity="0"/><stop offset=".18" stop-color="${c1}"/>
-        <stop offset=".5" stop-color="${c2}"/><stop offset=".82" stop-color="${c1}"/><stop offset="1" stop-color="${c1}" stop-opacity="0"/>
-      </linearGradient></defs>
-      <path d="M0,72 C110,6 290,2 400,48 C290,30 120,44 0,72 Z" fill="${c1}" opacity=".38" transform="translate(0,-3) scale(1,1.9) translate(0,-30)"/>
-      <path d="M0,72 C110,6 290,2 400,48 C290,30 120,44 0,72 Z" fill="url(#slg${water ? "W" : "F"})" stroke="${water ? "#04142e" : "#2a0602"}" stroke-width="1.6" stroke-linejoin="round"/>
-      <path d="M20,68 C120,22 290,18 380,47" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/>`;
+    const c1 = water ? "#12a0ff" : "#ff4d06";
+    const c2 = water ? "#d6f6ff" : "#ffb52e";
+    const ink = "#07070b";
+    const bez = (t) => {
+      const u = 1 - t;
+      const P = [[0, 88], [100, -8], [300, -14], [400, 46]];
+      return [u * u * u * P[0][0] + 3 * u * u * t * P[1][0] + 3 * u * t * t * P[2][0] + t * t * t * P[3][0],
+        u * u * u * P[0][1] + 3 * u * u * t * P[1][1] + 3 * u * t * t * P[2][1] + t * t * t * P[3][1]];
+    };
+    // Flame licks / water curls riding the top edge, each with a hard ink outline.
+    let tongues = "";
+    for (let i = 0; i < 7; i += 1) {
+      const [x, y] = bez(0.12 + i * 0.12);
+      const h = 22 + (i % 3) * 8;
+      tongues += water
+        ? `<path d="M${x},${y + 3} C${x + 4},${y - h} ${x + 26},${y - h - 6} ${x + 30},${y - h + 8} C${x + 18},${y - h + 2} ${x + 16},${y - 6} ${x + 20},${y + 3} Z" fill="${c2}" stroke="${ink}" stroke-width="3" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`
+        : `<path d="M${x - 4},${y + 3} C${x - 6},${y - h * 0.5} ${x + 4},${y - h * 0.7} ${x + 6},${y - h} C${x + 12},${y - h * 0.5} ${x + 22},${y - h * 0.3} ${x + 18},${y + 3} Z" fill="${c2}" stroke="${ink}" stroke-width="3" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`;
+    }
+    svg.innerHTML = `
+      ${tongues}
+      <path d="M0,88 C100,-8 300,-14 400,46 C300,66 120,76 0,88 Z" fill="${c1}" stroke="${ink}" stroke-width="5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+      <path d="M16,84 C120,20 290,12 384,44 C290,52 130,64 16,84 Z" fill="${c2}"/>
+      <path d="M40,68 C140,26 290,18 372,42" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
     return svg;
   }
 
@@ -1555,7 +1568,9 @@
     const bg = el("div", "sly-bg", layer);
     bg.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, fill: "forwards" });
     el("div", "sly-checker", bg);
-    el("div", "sly-center", bg);
+    const speed = el("div", "sly-speed", bg);
+    speed.animate([{ transform: "rotate(0deg) scale(1.2)" }, { transform: "rotate(14deg) scale(1.2)" }], { duration: 3400, fill: "forwards" });
+    el("div", "sly-vignette", bg);
     const king = cloneOf(kingEl, kingRect, layer, "mate-piece sly-king");
     king.animate(
       [{ transform: "translate(0,0)" }, { transform: "translate(-1.5px,1px)" }, { transform: "translate(1.5px,-1px)" }, { transform: "translate(0,0)" }],
@@ -1587,12 +1602,12 @@
       holder.append(svg);
       svg.style.transformOrigin = "0% 50%";
       svg.animate(
-        [{ transform: "scaleX(0)", opacity: 1 }, { transform: "scaleX(1)", opacity: 1, offset: 0.14 }, { transform: "scaleX(1) scaleY(.85)", opacity: 1, offset: 0.45 }, { transform: "scaleX(1) scaleY(.2)", opacity: 0 }],
-        { duration: 700, easing: "cubic-bezier(.1,.8,.2,1)", fill: "forwards" },
+        [{ transform: "scaleX(0)", opacity: 1 }, { transform: "scaleX(1)", opacity: 1, offset: 0.14 }, { transform: "scaleX(1) scaleY(1)", opacity: 1, offset: 0.6 }, { transform: "scaleX(1) scaleY(.5)", opacity: 0 }],
+        { duration: 760, easing: "cubic-bezier(.1,.8,.2,1)", fill: "forwards" },
       );
       const tint = el("div", "mate-flash", layer);
-      tint.style.background = water ? "#4ab0ff" : "#ff8a2a";
-      tint.animate([{ opacity: 0.3 }, { opacity: 0 }], { duration: 160, fill: "forwards" });
+      tint.style.background = water ? "#bfeaff" : "#ff8a2a";
+      tint.animate([{ opacity: water ? 0.3 : 0.55 }, { opacity: 0 }], { duration: 180, fill: "forwards" });
       shake(boardFrame, 4 * big + 2, 130);
       const rad = (angle * Math.PI) / 180;
       for (let i = 0; i < LITE_N(7); i += 1) {
@@ -1609,7 +1624,7 @@
         );
         at(900, () => spark.remove());
       }
-      at(760, () => { holder.remove(); tint.remove(); });
+      at(820, () => { holder.remove(); tint.remove(); });
     };
 
     SLY_TIMES.forEach((t, i) => at(t, () => {
