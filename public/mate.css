@@ -336,3 +336,7 @@
 @keyframes slyBar { from { transform: scaleY(.86); } to { transform: scaleY(1); } }
 .sly-half .piece { filter: none; }
 .sly-ghost .piece { filter: none; opacity: .8; }
+
+.sly-open-katana { position: absolute; overflow: visible; filter: drop-shadow(0 0 18px #ff7a1a); will-change: transform, opacity; }
+.mate-layer.lite .sly-open-katana { filter: none; }
+.sly-glint { position: absolute; top: 0; bottom: 0; left: 46%; width: 8%; background: linear-gradient(90deg, #0000, #fff, #0000); pointer-events: none; }
