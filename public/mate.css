@@ -276,7 +276,7 @@
 
 /* ===== Slayer Mate (Hinokami Kagura) ===== */
 .sly-bg { position: absolute; inset: 0; background: linear-gradient(105deg, #0c2f66cc 0%, #0c2f6600 48%), radial-gradient(circle at 55% 50%, #7a1208 0%, #3a0804 55%, #120201 100%); overflow: hidden; }
-.sly-checker { position: absolute; left: -50%; top: -50%; width: 200%; height: 200%; opacity: .32; background: repeating-conic-gradient(#12803f 0 25%, #0b0b0b 0 50%) 0 0 / 70px 70px; transform: rotate(45deg); }
+.sly-checker { position: absolute; left: -50%; top: -50%; width: 200%; height: 200%; opacity: .18; background: repeating-conic-gradient(#12803f 0 25%, #0b0b0b 0 50%) 0 0 / 70px 70px; transform: rotate(45deg); }
 .sly-center { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, #4a1a30 0%, #4a1a30 28%, #4a1a3000 80%); }
 .sly-king .piece { filter: drop-shadow(0 0 14px #ff7a1a) drop-shadow(0 6px 10px #000a); }
 .sly-king-hot .piece { filter: brightness(1.4) sepia(1) saturate(6) hue-rotate(-20deg) drop-shadow(0 0 22px #ff5a0a); }
@@ -293,3 +293,7 @@
 .mate-banner-slayer .mate-sub { color: #ffe2b0; }
 .mate-layer.lite .sly-king .piece { filter: none; }
 .mate-layer.lite .sly-king-hot .piece { filter: brightness(1.4) sepia(1) saturate(6) hue-rotate(-20deg); }
+
+.sly-slash-holder { position: fixed; pointer-events: none; will-change: transform; }
+.sly-slash-svg { display: block; overflow: visible; will-change: transform, opacity; }
+.sly-ember-spark { width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; }

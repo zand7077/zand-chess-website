@@ -674,6 +674,7 @@ def initialize_database(backend: str, config: dict[str, Any]) -> None:
                 ("daily_claim_date", "TEXT"),
                 ("board_skin", "TEXT NOT NULL DEFAULT 'classic'"),
                 ("piece_skin", "TEXT NOT NULL DEFAULT 'neo'"),
+                ("mate_effect", "TEXT NOT NULL DEFAULT 'edit'"),
                 ("puzzle_rating", "INTEGER NOT NULL DEFAULT 800"),
                 ("puzzle_solved", "INTEGER NOT NULL DEFAULT 0"),
                 ("puzzle_streak", "INTEGER NOT NULL DEFAULT 0"),
@@ -897,6 +898,7 @@ def initialize_database(backend: str, config: dict[str, Any]) -> None:
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS daily_claim_date VARCHAR(10)",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS board_skin VARCHAR(24) NOT NULL DEFAULT 'classic'",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS piece_skin VARCHAR(24) NOT NULL DEFAULT 'neo'",
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS mate_effect VARCHAR(24) NOT NULL DEFAULT 'edit'",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS puzzle_rating INTEGER NOT NULL DEFAULT 800",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS puzzle_solved INTEGER NOT NULL DEFAULT 0",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS puzzle_streak INTEGER NOT NULL DEFAULT 0",
@@ -1115,6 +1117,7 @@ def initialize_database(backend: str, config: dict[str, Any]) -> None:
             "daily_claim_date": "VARCHAR(10)",
             "board_skin": "VARCHAR(24) NOT NULL DEFAULT 'classic'",
             "piece_skin": "VARCHAR(24) NOT NULL DEFAULT 'neo'",
+            "mate_effect": "VARCHAR(24) NOT NULL DEFAULT 'edit'",
             "puzzle_rating": "INTEGER NOT NULL DEFAULT 800",
             "puzzle_solved": "INTEGER NOT NULL DEFAULT 0",
             "puzzle_streak": "INTEGER NOT NULL DEFAULT 0",
@@ -1576,9 +1579,13 @@ def session_info():
         touch_last_seen(user["id"])
     if payload is not None and user is not None:
         row = database().execute(
-            "SELECT app_installed FROM users WHERE id = ?", (user["id"],)
+            "SELECT app_installed, mate_effect FROM users WHERE id = ?", (user["id"],)
         ).fetchone()
-        payload = {**payload, "appInstalled": bool(row and row["app_installed"])}
+        payload = {
+            **payload,
+            "appInstalled": bool(row and row["app_installed"]),
+            "mateEffect": row["mate_effect"] if row else "edit",
+        }
     return jsonify(user=payload)
 
 
@@ -2242,6 +2249,23 @@ def update_profile():
         "UPDATE users SET bio = ?, country = ?, avatar_style = ? WHERE id = ?",
         (bio.strip(), country, avatar_style, user["id"]),
     )
+    connection.commit()
+    return jsonify(ok=True)
+
+
+MATE_EFFECTS = {"edit", "shatter", "fall", "glitch", "malevolent", "hollow", "hollow-fired", "titan", "slayer", "off"}
+
+
+@bp.post("/api/mate-effect")
+def set_mate_effect():
+    user = require_user()
+    if user is None:
+        return error("Sign in to save your checkmate effect.", 401)
+    effect = json_body().get("effect")
+    if effect not in MATE_EFFECTS:
+        return error("Choose one of the checkmate effects.")
+    connection = database()
+    connection.execute("UPDATE users SET mate_effect = ? WHERE id = ?", (effect, user["id"]))
     connection.commit()
     return jsonify(ok=True)
 
@@ -3240,7 +3264,11 @@ def load_room(code: str, for_update: bool = False) -> sqlite3.Row | None:
             COALESCE(white.board_skin, 'classic') AS white_board_skin,
             COALESCE(black.board_skin, 'classic') AS black_board_skin,
             COALESCE(white.piece_skin, 'neo') AS white_piece_skin,
-            COALESCE(black.piece_skin, 'neo') AS black_piece_skin
+            COALESCE(black.piece_skin, 'neo') AS black_piece_skin,
+            COALESCE(white.mate_effect, 'edit') AS white_mate_effect,
+            COALESCE(black.mate_effect, 'edit') AS black_mate_effect,
+            CASE WHEN white.password_hash LIKE '!fake%' THEN 1 ELSE 0 END AS white_is_fake,
+            CASE WHEN black.password_hash LIKE '!fake%' THEN 1 ELSE 0 END AS black_is_fake
         FROM games g
         LEFT JOIN users white ON white.id = g.white_user_id
         LEFT JOIN users black ON black.id = g.black_user_id
@@ -3864,6 +3892,10 @@ def room_snapshot(
         "blackBoardSkin": room["black_board_skin"],
         "whitePieceSkin": room["white_piece_skin"],
         "blackPieceSkin": room["black_piece_skin"],
+        # The finisher that plays is the one the player who delivered mate has equipped.
+        # Bots and matchmaking stand-ins have none, so they report null and the client picks one.
+        "whiteMateEffect": None if room["white_is_fake"] or room["white_user_id"] is None else room["white_mate_effect"],
+        "blackMateEffect": None if room["black_is_fake"] or room["black_user_id"] is None else room["black_mate_effect"],
         "blackName": (
             bot_display_name(room["bot_elo"])
             if room["bot_elo"] is not None and room["black_user_id"] is None else room["black_name"] or (

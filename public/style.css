@@ -1714,3 +1714,13 @@ html, body { overflow-x: hidden; }
 /* ===== Titan Mate (Attack on Titan) ===== */
 
 
+
+/* Laptops: a slightly smaller board so the player strips and clocks fit without scrolling. */
+@media (min-width: 761px) and (max-height: 900px) {
+  .board-column { width: min(100%, calc(100vh - 220px)); }
+}
+@media (min-width: 761px) and (max-height: 760px) {
+  .board-column { width: min(100%, calc(100vh - 235px)); }
+}
+/* keep the board at the top when the side panel grows tall */
+@media (min-width:761px){.arena,.review-mode .arena{align-items:start}.board-column{position:sticky;top:12px}}

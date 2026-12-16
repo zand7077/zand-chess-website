@@ -117,9 +117,11 @@
 
   // Phones and low-core devices get a lighter version: fewer streaks, no noise field,
   // and no blur / blend / drop-shadow filters (those are what make mobile GPUs stutter).
-  const LITE = Math.min(window.innerWidth, window.innerHeight) < 700
-    || (window.matchMedia && window.matchMedia("(pointer: coarse)").matches)
-    || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4);
+  // Only real phones/tablets get the light version. Laptops and desktops (even touch ones,
+  // or ones with few cores or a small window) always get the full effect.
+  const MOBILE_UA = /Android|iPhone|iPad|iPod|Mobile|CriOS|FxiOS/i.test(navigator.userAgent)
+    || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const LITE = MOBILE_UA;
 
   // Scale particle counts down on phones.
   const LITE_N = (n) => (LITE ? Math.max(4, Math.ceil(n * 0.55)) : n);
@@ -1426,9 +1428,13 @@
     });
   }
 
-  // "Slayer Mate": Hinokami Kagura. Taiko drums, thick-outlined flame ribbons spiralling around
-  // the king, a burning slash, "Total Concentration" slammed on screen, then a fiery burst.
-  const SLY = { drum1: 350, drum2: 950, drum3: 1500, ring1: 600, ring2: 950, ring3: 1300, kanji: 1900, slash: 2350, final: 2750 };
+  // "Slayer Mate": water and fire breathing. Taiko drums, then a flurry of real sword slashes
+  // (blue water cuts alternating with orange flame cuts, getting faster), "Total Concentration"
+  // slammed on screen, and a final crossing cut that splits the king.
+  const SLY_GAPS = [0, 380, 330, 280, 230, 190, 160, 130];
+  const SLY_START = 700;
+  const SLY_TIMES = SLY_GAPS.reduce((acc, gap) => { acc.push((acc.length ? acc[acc.length - 1] : SLY_START) + gap); return acc; }, []);
+  const SLY = { drum1: 250, drum2: 650, kanji: SLY_TIMES[SLY_TIMES.length - 1] + 450, final: SLY_TIMES[SLY_TIMES.length - 1] + 450 + 1150 };
 
   function slayerSound(ctx, now) {
     const master = ctx.createGain();
@@ -1446,83 +1452,92 @@
       osc.connect(gain).connect(master);
       osc.start(now + at);
       osc.stop(now + at + 0.6);
-      const slap = noise(ctx, 0.08);
-      const slapFilter = ctx.createBiquadFilter();
-      const slapGain = ctx.createGain();
-      slapFilter.type = "bandpass";
-      slapFilter.frequency.value = 1400;
-      slapGain.gain.setValueAtTime(peak * 0.5, now + at);
-      slapGain.gain.exponentialRampToValueAtTime(0.0001, now + at + 0.08);
-      slap.connect(slapFilter).connect(slapGain).connect(master);
-      slap.start(now + at);
     };
-    const burst = (at, length, type, freq, peak, q = 0.7, to = null) => {
+    const swish = (at, length, from, to, peak, q = 2) => {
       const src = noise(ctx, length);
       const filter = ctx.createBiquadFilter();
       const gain = ctx.createGain();
-      filter.type = type;
+      filter.type = "bandpass";
       filter.Q.value = q;
-      filter.frequency.setValueAtTime(freq, now + at);
-      if (to) filter.frequency.exponentialRampToValueAtTime(to, now + at + length);
+      filter.frequency.setValueAtTime(from, now + at);
+      filter.frequency.exponentialRampToValueAtTime(to, now + at + length);
       gain.gain.setValueAtTime(0.0001, now + at);
-      gain.gain.exponentialRampToValueAtTime(peak, now + at + length * 0.3);
+      gain.gain.exponentialRampToValueAtTime(peak, now + at + length * 0.25);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + at + length);
       src.connect(filter).connect(gain).connect(master);
       src.start(now + at);
     };
+    const ting = (at, freq, peak) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.0001, now + at);
+      gain.gain.exponentialRampToValueAtTime(peak, now + at + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + at + 0.7);
+      osc.connect(gain).connect(master);
+      osc.start(now + at);
+      osc.stop(now + at + 0.75);
+    };
     drum(SLY.drum1 / 1000, 0.8);
-    drum(SLY.drum2 / 1000, 0.9);
-    drum(SLY.drum3 / 1000, 1, 78);
-    drum(SLY.drum3 / 1000 + 0.22, 0.8, 78);
-    // Fire roars up as the ribbons spin, with crackles on top.
-    burst(SLY.ring1 / 1000, 1.9, "bandpass", 300, 0.7, 0.5, 1400);
-    burst(SLY.ring2 / 1000, 1.6, "bandpass", 1500, 0.35, 0.6, 4200);
-    for (let i = 0; i < 18; i += 1) burst(0.7 + Math.random() * 1.9, 0.05, "highpass", 3000 + Math.random() * 3000, 0.22);
-    // Slash and its ringing steel, then the blast.
-    burst(SLY.slash / 1000, 0.3, "bandpass", 6000, 0.9, 2.2, 700);
-    const ring = ctx.createOscillator();
-    const ringGain = ctx.createGain();
-    ring.type = "sine";
-    ring.frequency.value = 2100;
-    ringGain.gain.setValueAtTime(0.0001, now + SLY.slash / 1000 + 0.1);
-    ringGain.gain.exponentialRampToValueAtTime(0.25, now + SLY.slash / 1000 + 0.12);
-    ringGain.gain.exponentialRampToValueAtTime(0.0001, now + SLY.slash / 1000 + 1);
-    ring.connect(ringGain).connect(master);
-    ring.start(now + SLY.slash / 1000 + 0.1);
-    ring.stop(now + SLY.slash / 1000 + 1.1);
-    drum(SLY.final / 1000, 1.2, 60);
-    burst(SLY.final / 1000, 1.3, "lowpass", 900, 1, 0.7, 200);
+    drum(SLY.drum2 / 1000, 0.95, 78);
+    // One whoosh and a steel ting per slash, water slashes a touch brighter than fire ones.
+    SLY_TIMES.forEach((t, i) => {
+      swish(t / 1000 - 0.03, 0.2, i % 2 ? 2600 : 4200, i % 2 ? 500 : 900, 0.7);
+      ting(t / 1000 + 0.04, i % 2 ? 1800 + i * 40 : 2500 + i * 40, 0.14);
+    });
+    // Fire crackle under the flurry.
+    for (let i = 0; i < 16; i += 1) {
+      const src = noise(ctx, 0.05);
+      const f = ctx.createBiquadFilter();
+      const g = ctx.createGain();
+      f.type = "highpass";
+      f.frequency.value = 3000 + Math.random() * 3000;
+      const at = 0.7 + Math.random() * (SLY.final / 1000 - 0.7);
+      g.gain.setValueAtTime(0.2, now + at);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + at + 0.05);
+      src.connect(f).connect(g).connect(master);
+      src.start(now + at);
+    }
+    // Taiko build into the final crossing cut.
+    drum(SLY.kanji / 1000, 1, 70);
+    drum(SLY.kanji / 1000 + 0.35, 0.9, 70);
+    swish(SLY.final / 1000 - 0.04, 0.3, 6500, 600, 1, 1.6);
+    swish(SLY.final / 1000 + 0.08, 0.3, 5200, 500, 1, 1.6);
+    ting(SLY.final / 1000 + 0.12, 2100, 0.3);
+    drum(SLY.final / 1000 + 0.1, 1.2, 55);
+    const src = noise(ctx, 1.2);
+    const lp = ctx.createBiquadFilter();
+    const g = ctx.createGain();
+    lp.type = "lowpass";
+    lp.frequency.value = 1100;
+    g.gain.setValueAtTime(0.0001, now + SLY.final / 1000 + 0.1);
+    g.gain.exponentialRampToValueAtTime(0.9, now + SLY.final / 1000 + 0.14);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + SLY.final / 1000 + 1.3);
+    src.connect(lp).connect(g).connect(master);
+    src.start(now + SLY.final / 1000 + 0.1);
   }
 
   const SVGNS = "http://www.w3.org/2000/svg";
-  // A ring of thick-outlined ribbons: fire (dark outline, red body, orange/yellow core) or
-  // water (navy outline, blue body, pale core with foam curls). "mix" alternates the two.
-  function flameRing(size, tongues, radius, lean, palette = "fire") {
+  // A sword slash: a long tapered crescent with a white-hot core and a coloured glow.
+  function slashShape(kind, length, thickness) {
+    const water = kind === "water";
     const svg = document.createElementNS(SVGNS, "svg");
-    svg.setAttribute("viewBox", "-200 -200 400 400");
-    svg.setAttribute("class", "sly-ring");
-    svg.style.width = `${size}px`;
-    svg.style.height = `${size}px`;
+    svg.setAttribute("viewBox", "0 0 400 100");
+    svg.setAttribute("class", "sly-slash-svg");
+    svg.style.width = `${length}px`;
+    svg.style.height = `${thickness}px`;
+    svg.setAttribute("preserveAspectRatio", "none");
+    const c1 = water ? "#1f78ff" : "#ff5a0a";
+    const c2 = water ? "#8fdcff" : "#ffc04a";
     svg.innerHTML = `<defs>
-      <linearGradient id="slyR" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#d8180c"/><stop offset="1" stop-color="#ff6a12"/></linearGradient>
-      <linearGradient id="slyY" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ff8a14"/><stop offset="1" stop-color="#ffe45a"/></linearGradient>
-      <linearGradient id="slyW" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#0f4fc4"/><stop offset="1" stop-color="#3fb4ff"/></linearGradient>
-      <linearGradient id="slyC" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#7fd0ff"/><stop offset="1" stop-color="#f2fbff"/></linearGradient>
-    </defs>`;
-    for (let k = 0; k < tongues; k += 1) {
-      const water = palette === "water" || (palette === "mix" && k % 2 === 1);
-      const g = document.createElementNS(SVGNS, "g");
-      const scale = (0.75 + Math.random() * 0.6) * (radius / 100);
-      g.setAttribute("transform", `rotate(${(k / tongues) * 360 + Math.random() * 10}) translate(0,${-radius}) scale(${scale * lean}, ${scale})`);
-      g.innerHTML = water
-        ? `<path d="M0,0 C30,-10 58,-50 50,-112 C86,-82 92,-30 60,4 C44,22 14,20 0,0 Z" fill="url(#slyW)" stroke="#04142e" stroke-width="5" stroke-linejoin="round"/>
-        <path d="M7,-2 C26,-9 42,-34 38,-72 C58,-52 60,-20 44,0 C32,10 16,8 7,-2 Z" fill="url(#slyC)" stroke="#1a5fb0" stroke-width="2" stroke-linejoin="round"/>
-        <path d="M14,-14 C32,-30 40,-52 38,-84" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".85"/>
-        <circle cx="52" cy="-30" r="5" fill="#fff" opacity=".8"/>`
-        : `<path d="M0,0 C30,-10 58,-50 50,-112 C86,-82 92,-30 60,4 C44,22 14,20 0,0 Z" fill="url(#slyR)" stroke="#1b0302" stroke-width="5" stroke-linejoin="round"/>
-        <path d="M7,-2 C26,-9 42,-34 38,-72 C58,-52 60,-20 44,0 C32,10 16,8 7,-2 Z" fill="url(#slyY)" stroke="#8a1a06" stroke-width="2" stroke-linejoin="round"/>`;
-      svg.append(g);
-    }
+      <linearGradient id="slg${water ? "W" : "F"}" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stop-color="${c1}" stop-opacity="0"/><stop offset=".18" stop-color="${c1}"/>
+        <stop offset=".5" stop-color="${c2}"/><stop offset=".82" stop-color="${c1}"/><stop offset="1" stop-color="${c1}" stop-opacity="0"/>
+      </linearGradient></defs>
+      <path d="M0,72 C110,6 290,2 400,48 C290,30 120,44 0,72 Z" fill="${c1}" opacity=".38" transform="translate(0,-3) scale(1,1.9) translate(0,-30)"/>
+      <path d="M0,72 C110,6 290,2 400,48 C290,30 120,44 0,72 Z" fill="url(#slg${water ? "W" : "F"})" stroke="${water ? "#04142e" : "#2a0602"}" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M20,68 C120,22 290,18 380,47" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/>`;
     return svg;
   }
 
@@ -1532,11 +1547,11 @@
     const cy = kingRect.top + kingRect.height / 2;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const reach = Math.max(vw, vh) * 1.1;
+    const reach = Math.max(vw, vh) * 1.05;
     const timers = [];
     const at = (ms, fn) => timers.push(window.setTimeout(fn, ms));
 
-    // Deep crimson world with a faint green-and-black haori checker at the edges.
+    // Deep crimson world, a navy wash on one side, and a faint haori checker at the edges.
     const bg = el("div", "sly-bg", layer);
     bg.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, fill: "forwards" });
     el("div", "sly-checker", bg);
@@ -1544,41 +1559,67 @@
     const king = cloneOf(kingEl, kingRect, layer, "mate-piece sly-king");
     king.animate(
       [{ transform: "translate(0,0)" }, { transform: "translate(-1.5px,1px)" }, { transform: "translate(1.5px,-1px)" }, { transform: "translate(0,0)" }],
-      { duration: 90, iterations: 40, easing: "steps(2)" },
+      { duration: 90, iterations: 60, easing: "steps(2)" },
     );
-    [SLY.drum1, SLY.drum2, SLY.drum3].forEach((t, i) => at(t, () => {
+    [SLY.drum1, SLY.drum2].forEach((t, i) => at(t, () => {
       shake(boardFrame, 4 + i * 3, 220);
       const pulse = el("div", "mate-flash", layer);
       pulse.style.background = "radial-gradient(circle at 50% 50%, #ff6a1266, #0000 65%)";
       pulse.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320, fill: "forwards" });
       at(t + 340, () => pulse.remove());
     }));
-
-    // Warm halo behind the king.
     const haloSize = kingRect.width * 4;
     const halo = el("div", "sly-halo", layer);
     Object.assign(halo.style, { left: `${cx - haloSize / 2}px`, top: `${cy - haloSize / 2}px`, width: `${haloSize}px`, height: `${haloSize}px` });
-    halo.animate([{ opacity: 0, transform: "scale(.4)" }, { opacity: 1, transform: "scale(1)" }], { duration: 1500, delay: 400, easing: "ease-out", fill: "both" });
+    halo.animate([{ opacity: 0, transform: "scale(.4)" }, { opacity: 1, transform: "scale(1)" }], { duration: 1200, delay: 300, easing: "ease-out", fill: "both" });
 
-    // Flame ribbons spiralling around the king, each ring a different size and spin.
-    const base = Math.min(vw, vh);
-    const rings = [
-      [SLY.ring1, base * 1.0, LITE ? 7 : 10, 62, 1, 2400, "fire"],
-      [SLY.ring2, base * 1.5, LITE ? 9 : 13, 85, -1, 2900, "water"],
-      ...(LITE ? [] : [[SLY.ring3, base * 2.1, 18, 105, 1, 3400, "mix"]]),
-    ];
-    const ringNodes = rings.map(([delay, size, count, radius, dir, spin, palette]) => {
-      const svg = flameRing(size, count, radius, dir, palette);
-      Object.assign(svg.style, { left: `${cx - size / 2}px`, top: `${cy - size / 2}px` });
-      layer.append(svg);
+    // One slash: reveal along its length, flash, throw sparks, then fade.
+    const slash = (kind, angle, big = 1, offset = 0) => {
+      const water = kind === "water";
+      const holder = el("div", "sly-slash-holder", layer);
+      const length = reach * (0.9 + Math.random() * 0.25);
+      const thick = Math.max(150, Math.min(vw, vh) * 0.3) * big;
+      Object.assign(holder.style, {
+        left: `${cx - length / 2}px`, top: `${cy - thick / 2 + offset}px`, width: `${length}px`, height: `${thick}px`,
+        transform: `rotate(${angle}deg)`,
+      });
+      const svg = slashShape(kind, length, thick);
+      holder.append(svg);
+      svg.style.transformOrigin = "0% 50%";
       svg.animate(
-        [{ transform: "rotate(0deg) scale(.15)", opacity: 0 }, { transform: `rotate(${dir * 120}deg) scale(1)`, opacity: 1, offset: 0.3 }, { transform: `rotate(${dir * 360}deg) scale(1)`, opacity: 1 }],
-        { duration: spin, delay: delay - 100, easing: "cubic-bezier(.25,.7,.3,1)", fill: "both" },
+        [{ transform: "scaleX(0)", opacity: 1 }, { transform: "scaleX(1)", opacity: 1, offset: 0.14 }, { transform: "scaleX(1) scaleY(.85)", opacity: 1, offset: 0.45 }, { transform: "scaleX(1) scaleY(.2)", opacity: 0 }],
+        { duration: 700, easing: "cubic-bezier(.1,.8,.2,1)", fill: "forwards" },
       );
-      return svg;
-    });
+      const tint = el("div", "mate-flash", layer);
+      tint.style.background = water ? "#4ab0ff" : "#ff8a2a";
+      tint.animate([{ opacity: 0.3 }, { opacity: 0 }], { duration: 160, fill: "forwards" });
+      shake(boardFrame, 4 * big + 2, 130);
+      const rad = (angle * Math.PI) / 180;
+      for (let i = 0; i < LITE_N(7); i += 1) {
+        const spark = el("div", water ? "sly-drop" : "sly-ember sly-ember-spark", layer);
+        const along = (Math.random() - 0.5) * length * 0.55;
+        const sx = cx + Math.cos(rad) * along;
+        const sy = cy + Math.sin(rad) * along;
+        const a = rad - Math.PI / 2 + (Math.random() - 0.5) * 1.6;
+        const d = 40 + Math.random() * 120;
+        Object.assign(spark.style, { left: `${sx}px`, top: `${sy}px` });
+        spark.animate(
+          [{ transform: "translate(0,0)", opacity: 1 }, { transform: `translate(${Math.cos(a) * d}px, ${Math.sin(a) * d + (water ? 40 : -20)}px) scale(.3)`, opacity: 0 }],
+          { duration: 450 + Math.random() * 350, easing: "ease-out", fill: "forwards" },
+        );
+        at(900, () => spark.remove());
+      }
+      at(760, () => { holder.remove(); tint.remove(); });
+    };
 
-    // "Total Concentration", slammed on with a subtitle.
+    SLY_TIMES.forEach((t, i) => at(t, () => {
+      const kind = i % 2 ? "fire" : "water";
+      const side = i % 2 ? 1 : -1;
+      slash(kind, side * (18 + Math.random() * 38) + (i % 3 === 2 ? 70 * side : 0), 1, (Math.random() - 0.5) * kingRect.height * 0.7);
+      if (i === 3) king.classList.add("sly-king-hot");
+    }));
+
+    // "Total Concentration".
     at(SLY.kanji, () => {
       flash(layer, "#ffd27a", 260);
       shake(boardFrame, 14, 420);
@@ -1592,69 +1633,46 @@
       at(1050, () => kanji.remove());
     });
 
-    // Two crescent slashes across the king: water first, then fire, which sets it alight.
-    at(SLY.slash, () => {
-      const size = kingRect.width * 5;
-      [["sly-slash sly-slash-water", -70, 0], ["sly-slash", -50, 170]].forEach(([cls, from, delay]) => {
-        at(delay, () => {
-          const slash = el("div", cls, layer);
-          Object.assign(slash.style, { left: `${cx - size / 2}px`, top: `${cy - size / 2}px`, width: `${size}px`, height: `${size}px` });
-          slash.animate(
-            [{ transform: `rotate(${from}deg) scale(.7)`, opacity: 0 }, { transform: `rotate(${from + 70}deg) scale(1)`, opacity: 1, offset: 0.25 }, { transform: `rotate(${from + 150}deg) scale(1.1)`, opacity: 0 }],
-            { duration: 450, easing: "cubic-bezier(.2,.8,.3,1)", fill: "forwards" },
-          );
-          at(480, () => slash.remove());
-          shake(boardFrame, 10, 240);
-        });
-      });
-      at(170, () => king.classList.add("sly-king-hot"));
-    });
-
-    // Embers rise throughout.
-    for (let i = 0; i < LITE_N(40); i += 1) {
-      const ember = el("div", "sly-ember", layer);
-      const sz = 3 + Math.random() * 6;
-      Object.assign(ember.style, { left: `${cx + (Math.random() - 0.5) * vw * 0.8}px`, top: `${cy + Math.random() * vh * 0.4}px`, width: `${sz}px`, height: `${sz}px` });
-      ember.animate(
-        [{ transform: "translate(0,0)", opacity: 0 }, { opacity: 1, offset: 0.2 }, { transform: `translate(${(Math.random() - 0.5) * 100}px, ${-vh * (0.3 + Math.random() * 0.5)}px)`, opacity: 0 }],
-        { duration: 1400 + Math.random() * 1400, delay: 600 + Math.random() * 1800, fill: "both" },
-      );
-      at(4200, () => ember.remove());
-    }
-
     return new Promise((resolve) => {
       at(SLY.final, () => {
-        king.remove();
-        flash(layer, "#ffffff", 220);
-        at(60, () => flash(layer, "#ff7a1a", 460));
-        shake(boardFrame, 24, 700);
-        // The ribbons burst outward and the king is burned away.
-        ringNodes.forEach((svg, i) => {
-          svg.animate(
-            [{ transform: `rotate(${(i % 2 ? -1 : 1) * 360}deg) scale(1)`, opacity: 1 }, { transform: `rotate(${(i % 2 ? -1 : 1) * 460}deg) scale(2.4)`, opacity: 0 }],
-            { duration: 700, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" },
-          );
+        // The finisher: two huge slashes cross over the king and split it along the cut.
+        slash("water", -34, 1.9);
+        at(90, () => slash("fire", 34, 1.9));
+        at(150, () => {
+          king.remove();
+          flash(layer, "#ffffff", 220);
+          at(70, () => flash(layer, "#ff7a1a", 440));
+          shake(boardFrame, 24, 700);
+          [["polygon(0 0, 100% 0, 100% 28%, 0 72%)", -1, -1], ["polygon(0 72%, 100% 28%, 100% 100%, 0 100%)", 1, 1]].forEach(([clip, dx, dy]) => {
+            const half = cloneOf(kingEl, kingRect, layer, "mate-piece sly-king sly-king-hot");
+            half.style.clipPath = clip;
+            half.animate(
+              [{ transform: "translate(0,0) rotate(0)", opacity: 1 }, { transform: `translate(${dx * 30}px, ${dy * 16}px) rotate(${dx * 4}deg)`, opacity: 1, offset: 0.35 },
+               { transform: `translate(${dx * 64}px, ${dy * 36 + 80}px) rotate(${dx * 12}deg)`, opacity: 0 }],
+              { duration: 1000, easing: "cubic-bezier(.2,.8,.3,1)", fill: "forwards" },
+            );
+            at(1050, () => half.remove());
+          });
+          const burst = el("div", "sly-burst", layer);
+          const bs = Math.max(vw, vh) * 0.9;
+          Object.assign(burst.style, { left: `${cx - bs / 2}px`, top: `${cy - bs / 2}px`, width: `${bs}px`, height: `${bs}px` });
+          burst.animate([{ transform: "scale(.1)", opacity: 1 }, { transform: "scale(1)", opacity: 0 }], { duration: 700, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" });
+          at(760, () => burst.remove());
+          for (let i = 0; i < LITE_N(30); i += 1) {
+            const ember = el("div", `sly-ember sly-ember-hot${i % 3 === 0 ? " sly-ember-water" : ""}`, layer);
+            const sz = 4 + Math.random() * 8;
+            const ang = Math.random() * Math.PI * 2;
+            const dist = 100 + Math.random() * 300;
+            Object.assign(ember.style, { left: `${cx}px`, top: `${cy}px`, width: `${sz}px`, height: `${sz}px` });
+            ember.animate(
+              [{ transform: "translate(0,0)", opacity: 1 }, { transform: `translate(${Math.cos(ang) * dist}px, ${Math.sin(ang) * dist - 40}px)`, opacity: 0 }],
+              { duration: 700 + Math.random() * 700, easing: "cubic-bezier(.2,.8,.3,1)", fill: "forwards" },
+            );
+            at(1500, () => ember.remove());
+          }
+          bg.animate([{ opacity: 1 }, { opacity: 0.55 }], { duration: 600, fill: "forwards" });
+          resolve();
         });
-        const burst = el("div", "sly-burst", layer);
-        const bs = Math.max(vw, vh) * 0.9;
-        Object.assign(burst.style, { left: `${cx - bs / 2}px`, top: `${cy - bs / 2}px`, width: `${bs}px`, height: `${bs}px` });
-        burst.animate([{ transform: "scale(.1)", opacity: 1 }, { transform: "scale(1)", opacity: 0 }], { duration: 700, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" });
-        at(760, () => burst.remove());
-        for (let i = 0; i < LITE_N(30); i += 1) {
-          const ember = el("div", `sly-ember sly-ember-hot${i % 3 === 0 ? " sly-ember-water" : ""}`, layer);
-          const sz = 4 + Math.random() * 8;
-          const a = Math.random() * Math.PI * 2;
-          const d = 100 + Math.random() * 300;
-          Object.assign(ember.style, { left: `${cx}px`, top: `${cy}px`, width: `${sz}px`, height: `${sz}px` });
-          ember.animate(
-            [{ transform: "translate(0,0)", opacity: 1 }, { transform: `translate(${Math.cos(a) * d}px, ${Math.sin(a) * d - 40}px)`, opacity: 0 }],
-            { duration: 700 + Math.random() * 700, easing: "cubic-bezier(.2,.8,.3,1)", fill: "forwards" },
-          );
-          at(1500, () => ember.remove());
-        }
-        bg.animate([{ opacity: 1 }, { opacity: 0.55 }], { duration: 600, fill: "forwards" });
-        at(800, () => ringNodes.forEach((n) => n.remove()));
-        resolve();
       });
     });
   }

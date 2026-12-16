@@ -21,7 +21,7 @@ const trySkinMatch = new URLSearchParams(window.location.search)
   .get("try")?.match(/^(board|piece):([a-z0-9-]+)$/);
 const isSpectatorPage = new URLSearchParams(window.location.search).get("spectate") === "1";
 const defaultBoardSettings = {
-  theme: "light",
+  theme: null,
   premoves: "multiple",
   coordinates: true,
   highlights: true,
@@ -589,12 +589,14 @@ function atlasSquareDetails(side) {
 function renderConstellations() {
   const overlay = document.querySelector("#constellation-overlay");
   if (!overlay || !state.game) return;
-  const whiteSkin = state.isSkinPreview && state.trySkin?.type === "board"
+  const mySide = state.game.playerSide === "b" ? "black" : "white";
+  const mySkin = state.isSkinPreview && state.trySkin?.type === "board"
     ? state.trySkin.id
-    : state.game.whiteBoardSkin;
+    : state.game[`${mySide}BoardSkin`];
+  // One skin over the whole board: the viewer's constellation is drawn on both halves.
   const halves = [
-    { side: "white", skin: whiteSkin, y: state.flipped ? 0 : 400 },
-    { side: "black", skin: state.game.blackBoardSkin, y: state.flipped ? 400 : 0 },
+    { side: mySide, skin: mySkin, y: state.flipped ? 0 : 400 },
+    { side: mySide === "white" ? "black" : "white", skin: mySkin, y: state.flipped ? 400 : 0 },
   ];
   const gameKey = `${state.roomCode}:${state.game.gameRound || 1}`;
   const key = `${gameKey}:${halves.map(({ side, skin, y }) =>
@@ -1033,16 +1035,16 @@ function setBoardOrientation() {
       square.style.gridRow = String(displayRow + 1);
       square.style.gridColumn = String(displayCol + 1);
       square.className = `square ${(row + col) % 2 === 0 ? "light" : "dark"}`;
-      const boardSide = row >= 4 ? "white" : "black";
-      const boardSkin = boardSide === "white" &&
-        state.isSkinPreview && state.trySkin?.type === "board"
+      // The viewer's own board skin covers the whole board, not just their half.
+      const boardSide = state.game.playerSide === "b" ? "black" : "white";
+      const boardSkin = state.isSkinPreview && state.trySkin?.type === "board"
         ? state.trySkin.id
         : state.game[`${boardSide}BoardSkin`] || "classic";
       if (boardSkin !== "classic") {
         square.classList.add(`board-skin-${boardSide}-${boardSkin}`);
       }
       if (boardSkin === "nebula") {
-        const detail = atlasSquareDetails(boardSide).get(name);
+        const detail = atlasSquareDetails("white").get(name) || atlasSquareDetails("black").get(name);
         if (detail) {
           square.classList.add("nebula-detail");
           for (const [property, value] of Object.entries(detail)) {
@@ -2326,8 +2328,16 @@ function playCheckmateEffect() {
   }
   const kingSquareEl = kingName && squares.get(kingName);
   if (!kingSquareEl) return Promise.resolve();
+  // The finisher is the one the player who delivered mate has equipped. Bots and
+  // stand-in opponents have none, so they get a steady pick based on their name.
+  const winnerName = winnerWhite ? state.game.whiteName : state.game.blackName;
+  const equipped = winnerWhite ? state.game.whiteMateEffect : state.game.blackMateEffect;
+  const pool = ["edit", "shatter", "fall", "glitch", "malevolent", "hollow", "titan", "slayer"];
+  let hash = 0;
+  for (const ch of String(winnerName || "")) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  const style = equipped && equipped !== "off" ? equipped : pool[hash % pool.length];
   return window.ChessMate.play({
-    style: state.boardSettings.mateEffect,
+    style,
     sound: state.boardSettings.sound,
     customSound: state.boardSettings.mateSound === "custom",
     winner: winnerWhite ? "White" : "Black",
@@ -2833,7 +2843,7 @@ document.querySelector("#flip-board").addEventListener("click", () => {
   renderBoard();
 });
 function applyBoardSettings() {
-  document.body.classList.toggle("dark-mode", state.boardSettings.theme === "dark");
+  if (window.ChessTheme) window.ChessTheme.apply(state.boardSettings.theme);
   document.body.classList.toggle("coordinates-hidden", !state.boardSettings.coordinates);
   document.body.classList.toggle("highlights-hidden", !state.boardSettings.highlights);
   document.body.classList.toggle("animations-disabled", !state.boardSettings.animations);
@@ -2843,7 +2853,7 @@ function applyBoardSettings() {
   }
 }
 function openBoardSettings() {
-  document.querySelector("#setting-theme").value = state.boardSettings.theme;
+  document.querySelector("#setting-theme").value = window.ChessTheme ? window.ChessTheme.current() : "dark";
   document.querySelector("#setting-coordinates").checked = state.boardSettings.coordinates;
   document.querySelector("#setting-highlights").checked = state.boardSettings.highlights;
   document.querySelector("#setting-autoflip").checked = state.boardSettings.autoflip;

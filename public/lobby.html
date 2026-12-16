@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-native-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -11,13 +11,15 @@
   <title>Chess | Play with friends</title>
   <link rel="stylesheet" href="/lobby.css?v=fix-17">
   <link rel="stylesheet" href="/miniboard.css?v=1">
-  <link rel="stylesheet" href="/mate.css?v=3">
+  <link rel="stylesheet" href="/mate.css?v=5">
+  <link rel="stylesheet" href="/theme-lobby-dark.css?v=2">
   <script src="/vendor/chess.js?v=0.12.1" defer></script>
   <script src="/sfx.js?v=1" defer></script>
-  <script src="/mate.js?v=40" defer></script>
+  <script src="/mate.js?v=42" defer></script>
   <script src="/miniboard.js?v=3" defer></script>
   <script src="/bots.js?v=2b" defer></script>
-  <script src="/lobby.js?v=fix-17" defer></script>
+  <script src="/lobby.js?v=fix-18" defer></script>
+  <script src="/theme.js?v=1"></script>
 </head>
 <body>
   <main class="lobby-shell">
@@ -382,7 +384,7 @@
     <section id="mates-panel" class="shop-panel mates-panel hidden" aria-labelledby="mates-title">
       <header class="shop-heading">
         <div><span class="eyebrow">FINISHING MOVES</span><h1 id="mates-title">Checkmates</h1></div>
-        <p class="muted">Pick the animation that plays when a game ends in checkmate. Preview any of them on the board below.</p>
+        <p class="muted">Pick the animation that plays when you checkmate someone (your opponent sees it too). Preview any of them on the board below.</p>
       </header>
       <div class="mate-demo-wrap"><div id="mate-demo" class="mate-demo-frame" aria-hidden="true"></div></div>
       <div id="mates-grid" class="mates-grid"></div>
@@ -394,7 +396,7 @@
     <section id="shop-panel" class="shop-panel hidden" aria-labelledby="shop-title">
       <header class="shop-heading">
         <div><span class="eyebrow">PERSONALIZE YOUR BOARD</span><h1 id="shop-title">Shop</h1></div>
-        <p class="muted">Original color themes for your half of the board and your pieces.</p>
+        <p class="muted">Original color themes for your whole board and your pieces.</p>
       </header>
       <div id="shop-login" class="shop-login hidden">
         <p>Sign in or create an account to collect coins and save your cosmetics.</p>
@@ -407,7 +409,7 @@
         </div>
         <p id="shop-status" class="shop-status" role="status" aria-live="polite"></p>
         <section class="shop-category" aria-labelledby="board-skins-title">
-          <div class="shop-category-heading"><div><span class="eyebrow">YOUR BOARD HALF</span><h2 id="board-skins-title">Board colors</h2></div><span class="muted">Only your half changes</span></div>
+          <div class="shop-category-heading"><div><span class="eyebrow">YOUR BOARD</span><h2 id="board-skins-title">Board colors</h2></div><span class="muted">Covers the whole board</span></div>
           <div id="board-skin-list" class="skin-list"></div>
         </section>
         <section class="shop-category" aria-labelledby="piece-skins-title">

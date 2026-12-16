@@ -999,7 +999,7 @@ function renderSkinCards(type, container, skins = shopState.skins[type]) {
       const note = document.createElement("span");
       note.className = "skin-card-note";
       note.setAttribute("role", "note");
-      note.textContent = "A unique constellation is drawn across your half each game.";
+      note.textContent = "A unique constellation is drawn across your board each game.";
       copy.append(note);
     }
     const locked = Boolean(skin.ownerOnly && !skin.owned);
@@ -1616,7 +1616,17 @@ function buildMateDemo() {
   });
   mateDemoBuilt = true;
 }
+// The finisher that plays is the winner's, so the server needs to know each player's pick.
+function syncMateEffect(serverValue) {
+  const local = readBoardPrefs().mateEffect;
+  if (local && local !== serverValue) {
+    void api("/api/mate-effect", { method: "POST", body: JSON.stringify({ effect: local }) }).catch(() => {});
+  } else if (!local && serverValue) {
+    try { localStorage.setItem("chessBoardSettings", JSON.stringify({ ...readBoardPrefs(), mateEffect: serverValue })); } catch (_error) { /* ignore */ }
+  }
+}
 function setMateStyle(id) {
+  void api("/api/mate-effect", { method: "POST", body: JSON.stringify({ effect: id }) }).catch(() => {});
   const prefs = readBoardPrefs();
   try { localStorage.setItem("chessBoardSettings", JSON.stringify({ ...prefs, mateEffect: id })); } catch (_error) { /* ignore */ }
   renderMates();
@@ -2126,6 +2136,7 @@ api("/api/session")
       if (user) void api("/api/app/installed", { method: "POST", body: "{}" }).catch(() => {});
     }
     if (appCardAllowed()) document.querySelector("#app-download").hidden = false;
+    if (user) syncMateEffect(user.mateEffect);
     return Promise.resolve(setAccountView(user)).then(() => {
       // "New game" after a match comes back here and searches again straight away.
       const wanted = new URLSearchParams(window.location.search).get("quickmatch");
@@ -2180,11 +2191,11 @@ async function refreshAccountSettings() {
     document.querySelector("#email-remove").classList.toggle("hidden", !info.email);
   } catch (error) { say("#settings-message", error.message); }
 }
-const SETTING_DEFAULTS = { theme: "light", premoves: "multiple", coordinates: true, highlights: true, autoflip: true,
+const SETTING_DEFAULTS = { theme: null, premoves: "multiple", coordinates: true, highlights: true, autoflip: true,
   sound: true, voice: true, animations: true, mateEffect: "edit", mateSound: "built-in" };
 function fillSettingsForm() {
   const prefs = { ...SETTING_DEFAULTS, ...readBoardPrefs() };
-  document.querySelector("#ls-theme").value = prefs.theme;
+  document.querySelector("#ls-theme").value = window.ChessTheme ? window.ChessTheme.current() : "light";
   const radio = document.querySelector(`input[name="ls-premove"][value="${prefs.premoves}"]`);
   if (radio) radio.checked = true;
   ["coordinates", "highlights", "autoflip", "sound", "voice", "animations"].forEach((key) => {
@@ -2211,6 +2222,7 @@ document.querySelector("#save-settings").addEventListener("click", () => {
     animations: document.querySelector("#ls-animations").checked,
   };
   try { localStorage.setItem("chessBoardSettings", JSON.stringify(next)); } catch (_error) { /* ignore */ }
+  if (window.ChessTheme) window.ChessTheme.apply(next.theme);
   say("#settings-message", "Settings saved.", true);
 });
 document.querySelector("#close-settings").addEventListener("click", () => settingsModal.classList.add("hidden"));
