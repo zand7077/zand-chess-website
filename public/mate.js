@@ -1433,7 +1433,7 @@
   // in a wall of fire, a night-sky wide with a glowing blade, a fireball and ribbon, the king as
   // the "eye", the dash and cut, and a final close-up under a rain of sparks.
   const SVGNS = "http://www.w3.org/2000/svg";
-  const SLY = { A: 0, B: 560, C: 1760, D: 2420, E: 2700, F: 3060, G: 4060, END: 4800 };
+  const SLY = { A: 0, B: 560, C: 1960, D: 2620, E: 2900, F: 3260, G: 4300, END: 5040 };
 
   function slayerSound(ctx, now) {
     const master = ctx.createGain();
@@ -1673,7 +1673,8 @@
         const p = pos();
         const sz = size * (0.5 + Math.random() * 0.8);
         const puff = el("div", `sly-puff${pink ? " sly-puff-pink" : ""}`, parent);
-        Object.assign(puff.style, { left: `${p.x + (Math.random() - 0.5) * spread - sz * 0.4}px`, top: `${p.y - sz / 2}px`, width: `${sz * 0.8}px`, height: `${sz}px` });
+        puff.style.borderRadius = `${40 + Math.random() * 20}% ${40 + Math.random() * 20}% ${30 + Math.random() * 20}% ${30 + Math.random() * 20}% / ${60 + Math.random() * 20}% ${60 + Math.random() * 20}% ${25 + Math.random() * 15}% ${25 + Math.random() * 15}%`;
+        Object.assign(puff.style, { left: `${p.x + (Math.random() - 0.5) * spread - sz * 0.4}px`, top: `${p.y - sz / 2}px`, width: `${sz * 0.55}px`, height: `${sz * 1.2}px`, transform: `skewX(${(Math.random() - 0.5) * 24}deg)` });
         const anim = puff.animate([{ transform: "translate(0,0) scale(1)", opacity: 0.95 }, { transform: `translate(${(Math.random() - 0.5) * sz}px, ${-rise * (0.6 + Math.random() * 0.6)}px) scale(.2)`, opacity: 0 }],
           { duration: life * (0.7 + Math.random() * 0.6), easing: "ease-out", fill: "forwards" });
         anim.onfinish = () => puff.remove();
@@ -1764,16 +1765,21 @@
       mark.innerHTML = `<path d="M50,36 C40,22 52,16 46,6 C60,14 68,26 58,36 Z M30,30 C18,26 22,12 34,10 C28,18 36,22 40,24 Z M70,30 C82,26 78,12 66,10 C72,18 64,22 60,24 Z" fill="#e0143a" stroke="#12020a" stroke-width="2"/>`;
       h.append(mark);
       h.animate([{ transform: "scale(.9) translateY(4%)" }, { transform: "scale(1.22) translateY(0)" }], { duration: SLY.C - SLY.B, easing: "cubic-bezier(.2,.6,.3,1)", fill: "forwards" });
-      const cap = el("div", "sly-caption", s);
+      const cap = el("div", "sly-caption", stage);
       const slam = (html) => {
         cap.innerHTML = html;
-        cap.animate([{ transform: "scale(1.7) skewX(-8deg)", opacity: 0 }, { transform: "scale(1) skewX(-8deg)", opacity: 1, offset: 0.35 }, { transform: "scale(1) skewX(-8deg)", opacity: 1 }], { duration: 260, easing: "cubic-bezier(.1,.9,.2,1)", fill: "forwards" });
+        cap.animate([{ transform: "scale(1.7) skewX(-8deg)", opacity: 0 }, { transform: "scale(1) skewX(-8deg)", opacity: 1, offset: 0.35 }, { transform: "scale(1) skewX(-8deg)", opacity: 1 }], { duration: 380, easing: "cubic-bezier(.1,.9,.2,1)", fill: "forwards" });
       };
       slam("<small>Sun Breathing</small>Hinokami Kagura");
-      at(640, () => slam("<small>Thirteenth Form</small>Dragon Sun Halo Dance"));
-      const kv = el("div", "sly-kanji-v", s);
+      at(820, () => slam("<small>Thirteenth Form</small>Dragon Sun Halo Dance"));
+      const kv = el("div", "sly-kanji-v", stage);
       kv.textContent = "ヒノカミ神楽";
       kv.animate([{ opacity: 0, transform: "translateY(-14%)" }, { opacity: 1, transform: "none" }], { duration: 380, easing: "cubic-bezier(.1,.9,.2,1)", fill: "forwards" });
+      // the subtitle and kanji stay up through the slash, then fade
+      at(SLY.F - SLY.B + 900, () => {
+        [cap, kv].forEach((n) => n.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: "forwards" }));
+        at(420, () => { cap.remove(); kv.remove(); });
+      });
     });
 
     // ---- C: night wide, the katana is drawn (C - D) ----
