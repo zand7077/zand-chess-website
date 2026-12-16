@@ -1433,7 +1433,7 @@
   // in a wall of fire, a night-sky wide with a glowing blade, a fireball and ribbon, the king as
   // the "eye", the dash and cut, and a final close-up under a rain of sparks.
   const SVGNS = "http://www.w3.org/2000/svg";
-  const SLY = { A: 0, B: 560, C: 1960, D: 2620, E: 3060, F: 3520, G: 4560, END: 5300 };
+  const SLY = { A: 0, B: 560, C: 1960, D: 2620, E: 3060, F: 3520, G: 5260, END: 6000 };
 
   function slayerSound(ctx, now) {
     const master = ctx.createGain();
@@ -1851,8 +1851,8 @@
       }
       // the cut lands
       at(190, () => {
-        flash(layer, "#ffffff", 140);
-        at(60, () => flash(layer, "#ff3a7a", 360));
+        flash(layer, "#ffffff", 120);
+        shake(stage, 10, 260);
         const cutLine = el("div", "sly-cutline", current);
         Object.assign(cutLine.style, { left: `${kx - vmin * 0.28}px`, top: `${my}px`, width: `${vmin * 0.56}px` });
         cutLine.animate([{ transform: "rotate(-36deg) scaleX(0)", opacity: 1 }, { transform: "rotate(-36deg) scaleX(1)", opacity: 1, offset: 0.2 }, { transform: "rotate(-36deg) scaleX(1)", opacity: 0 }], { duration: 560, easing: "ease-out", fill: "forwards" });
@@ -1860,9 +1860,15 @@
         [["polygon(0 0, 100% 0, 100% 30%, 0 70%)", -1, -1], ["polygon(0 70%, 100% 30%, 100% 100%, 0 100%)", 1, 1]].forEach(([clip, dx, dy]) => {
           const half = cloneOf(kingEl, { left: kx - msize / 2, top: my - msize / 2, width: msize, height: msize }, current, "mate-piece sly-actor sly-half");
           half.style.clipPath = clip;
-          half.animate([{ transform: "translate(0,0) rotate(0)", opacity: 1 }, { transform: `translate(${dx * 24}px, ${dy * 14}px) rotate(${dx * 3}deg)`, opacity: 1, offset: 0.3 }, { transform: `translate(${dx * 90}px, ${dy * 40 + 120}px) rotate(${dx * 16}deg)`, opacity: 0 }],
-            { duration: 900, easing: "cubic-bezier(.2,.8,.3,1)", fill: "forwards" });
-          at(960, () => half.remove());
+          half.animate([{ transform: "translate(0,0) rotate(0)", opacity: 1, filter: "brightness(3) sepia(1) saturate(4)" },
+            { transform: `translate(${dx * 20}px, ${dy * 10}px) rotate(${dx * 2}deg)`, opacity: 1, filter: "brightness(1.6) sepia(1) saturate(5) hue-rotate(-12deg)", offset: 0.25 },
+            { transform: `translate(${dx * 46}px, ${dy * 22 + 20}px) rotate(${dx * 6}deg)`, opacity: 1, filter: "brightness(.55) sepia(1) saturate(3)", offset: 0.6 },
+            { transform: `translate(${dx * 90}px, ${dy * 40 + 150}px) rotate(${dx * 16}deg)`, opacity: 0, filter: "brightness(.2)" }],
+            { duration: 1500, easing: "cubic-bezier(.2,.7,.3,1)", fill: "forwards" });
+          // the halves burn as they fall apart
+          const hx = kx + dx * msize * 0.18;
+          fire(current, () => ({ x: hx + (Math.random() - 0.5) * msize * 0.5, y: my + (Math.random() - 0.2) * msize * 0.5 }), { size: vmin * 0.2, rise: vmin * 0.5, spread: msize * 0.3, ms: 34, life: 1000, maxMs: 1300 });
+          at(1560, () => half.remove());
         });
         // debris and the big sweeping flame arcs around the impact
         for (let i = 0; i < LITE_N(8); i += 1) {
@@ -1874,11 +1880,11 @@
           shard.animate([{ transform: "translate(0,0) rotate(0)", opacity: 1 }, { transform: `translate(${Math.cos(ang) * d}px, ${Math.sin(ang) * d + 40}px) rotate(${Math.random() * 540}deg)`, opacity: 0 }], { duration: 600 + Math.random() * 500, easing: "cubic-bezier(.2,.8,.3,1)", fill: "forwards" });
         }
         swoosh(current, kx, my, -28, vw * 0.8, vmin * 0.55, 620);
-        at(90, () => swoosh(current, kx, my, 22, vw * 0.7, vmin * 0.5, 620, "pink"));
+        at(90, () => swoosh(current, kx, my, 22, vw * 0.7, vmin * 0.5, 620));
         at(260, () => swoosh(current, kx, my, 8, vw * 0.95, vmin * 0.4, 600));
         orbs(current, kx, my, 14, vmin * 0.9, 900, 22, -80);
-        fire(current, () => ({ x: kx, y: my + msize * 0.2 }), { size: vmin * 0.22, rise: vmin * 0.45, spread: msize * 1.2, ms: 55, maxMs: 800 });
-        fire(current, () => ({ x: mx + (kx - mx) * Math.random(), y: my + msize * 0.3 }), { size: vmin * 0.12, rise: vmin * 0.3, pink: true, spread: 20, ms: 90, maxMs: 800 });
+        fire(current, () => ({ x: kx, y: my + msize * 0.2 }), { size: vmin * 0.3, rise: vmin * 0.6, spread: msize * 1.2, ms: 30, life: 1100, maxMs: 1500 });
+        fire(current, () => ({ x: mx + (kx - mx) * Math.random(), y: my + msize * 0.3 }), { size: vmin * 0.12, rise: vmin * 0.3, spread: 20, ms: 90, maxMs: 800 });
       });
     });
 
