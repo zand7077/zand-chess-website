@@ -1,0 +1,20 @@
+/* generated: light overrides for the profile page */
+html[data-theme="light"]{--bg:#f3f2f2;--card:#eeedec;--card2:#f0f0ef;--line:#a9a7a5;--text:#141414;--muted:#5c5c59}
+html[data-theme="light"] .pf-top{background:#ebebea}
+html[data-theme="light"] .pf-home:hover{color:#141414}
+html[data-theme="light"] .pf-avatar{color:#141414}
+html[data-theme="light"] .pf-bio{color:#2d2d2a}
+html[data-theme="light"] .pf-btn{color:#141414;background:#fcfcfc}
+html[data-theme="light"] .pf-btn:hover{background:#fdfcfc}
+html[data-theme="light"] .pf-link:hover{color:#141414}
+html[data-theme="light"] .pf-tabs button:hover{color:#141414}
+html[data-theme="light"] .pf-tabs button.on{color:#141414}
+html[data-theme="light"] .pf-game:hover{background:#f4f4f3}
+html[data-theme="light"] .pf-res{color:#141414}
+html[data-theme="light"] .pf-pl i{border:1px solid #dbdbdb66}
+html[data-theme="light"] .pf-pl i.b{background:#e9e8e7;border-color:#7f7f7f}
+html[data-theme="light"] .pf-chips button.on{color:#141414}
+html[data-theme="light"] .pf-wdl b{color:#141414}
+html[data-theme="light"] .pf-modal{background:#dbdbdbaa}
+html[data-theme="light"] .pf-dialog textarea,
+html[data-theme="light"] .pf-dialog select{color:#141414}

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-native-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,7 +9,10 @@
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <link rel="manifest" href="/manifest.webmanifest">
   <title>Chess</title>
-  <link rel="stylesheet" href="/style.css?v=fix-11">
+  <link rel="stylesheet" href="/style.css?v=fix-15">
+  <link rel="stylesheet" href="/mate.css?v=5">
+  <link rel="stylesheet" href="/theme-game-dark.css?v=1">
+  <script src="/theme.js?v=1"></script>
 </head>
 <body>
   <main class="app-shell">
@@ -246,27 +249,6 @@
           <input id="setting-voice" type="checkbox" checked>
         </label>
         <label class="setting-row">
-          <span><b>Checkmate effect</b><small>Finisher when a game ends in mate</small></span>
-          <select id="setting-mate">
-            <option value="edit">Edit (beat drop)</option>
-            <option value="shatter">Shatter</option>
-            <option value="fall">Topple</option>
-            <option value="glitch">Glitch</option>
-            <option value="malevolent">Malevolent Mate</option>
-            <option value="hollow">Hollow Mate (Honored One)</option>
-            <option value="hollow-fired">Hollow Mate (Fired)</option>
-            <option value="titan">Titan Mate (Attack on Titan)</option>
-            <option value="off">Off</option>
-          </select>
-        </label>
-        <label class="setting-row">
-          <span><b>Checkmate sound</b><small>Custom plays public/sounds/checkmate.mp3 if you add one</small></span>
-          <select id="setting-mate-sound">
-            <option value="built-in">Built-in</option>
-            <option value="custom">Custom file</option>
-          </select>
-        </label>
-        <label class="setting-row">
           <span><b>Animations</b><small>Animate captures and move updates</small></span>
           <input id="setting-animations" type="checkbox" checked>
         </label>
@@ -288,7 +270,7 @@
   </div>
   <script src="/sfx.js?v=1" defer></script>
   <script src="/bots.js?v=2b" defer></script>
-  <script src="/mate.js?v=35" defer></script>
-  <script src="/app.js?v=fix-9" defer></script>
+  <script src="/mate.js?v=42" defer></script>
+  <script src="/app.js?v=fix-11" defer></script>
 </body>
 </html>

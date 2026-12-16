@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-native-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,13 +9,17 @@
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <link rel="manifest" href="/manifest.webmanifest">
   <title>Chess | Play with friends</title>
-  <link rel="stylesheet" href="/lobby.css?v=fix-14">
+  <link rel="stylesheet" href="/lobby.css?v=fix-17">
   <link rel="stylesheet" href="/miniboard.css?v=1">
+  <link rel="stylesheet" href="/mate.css?v=5">
+  <link rel="stylesheet" href="/theme-lobby-dark.css?v=2">
   <script src="/vendor/chess.js?v=0.12.1" defer></script>
   <script src="/sfx.js?v=1" defer></script>
+  <script src="/mate.js?v=42" defer></script>
   <script src="/miniboard.js?v=3" defer></script>
   <script src="/bots.js?v=2b" defer></script>
-  <script src="/lobby.js?v=fix-13" defer></script>
+  <script src="/lobby.js?v=fix-18" defer></script>
+  <script src="/theme.js?v=1"></script>
 </head>
 <body>
   <main class="lobby-shell">
@@ -27,6 +31,7 @@
         <details id="feature-menu" class="feature-menu">
           <summary aria-label="Open feature menu"><span aria-hidden="true">☰</span><b>Menu</b></summary>
           <div class="feature-menu-popover">
+            <div class="menu-group">Play</div>
             <button id="home-toggle" type="button">
               <span class="feature-menu-icon">⌂</span><span><b>Home</b><small>Play & matchmaking</small></span>
             </button>
@@ -37,23 +42,28 @@
               <span class="feature-menu-icon">▦</span><span><b>Lessons</b><small>Openings, tactics & endgames</small></span>
             </button>
             <button id="bots-toggle" type="button">
-              <span class="feature-menu-icon">♟</span><span><b>Bots & Coaches</b><small>Practice opponents</small></span>
+              <span class="feature-menu-icon">♟</span><span><b>Bots</b><small>Practice opponents</small></span>
             </button>
+            <div class="menu-group">Community & style</div>
             <button id="global-chat-toggle" type="button" aria-controls="global-chat-panel">
-              <span class="feature-menu-icon">◉</span><span><b>Global chat</b><small>Community room</small></span>
+              <span class="feature-menu-icon">◉</span><span><b>Chat</b><small>Community room</small></span>
             </button>
-            <button id="shop-toggle" type="button" aria-controls="shop-panel">
-              <span class="feature-menu-icon">◆</span><span><b>Shop</b><small>Boards & piece sets</small></span>
-            </button>
-            <a id="download-menu" class="menu-download" href="/download/android" download="ChessLarp.apk">
-              <span class="feature-menu-icon">⬇</span><span><b>Downloads</b><small>Android app (APK)</small></span>
-            </a>
             <a id="profile-menu" class="menu-profile hidden" href="/">
               <span class="feature-menu-icon">☺</span><span><b>Profile</b><small>Stats, games & friends</small></span>
             </a>
+            <button id="shop-toggle" type="button" aria-controls="shop-panel">
+              <span class="feature-menu-icon">◆</span><span><b>Shop</b><small>Boards & piece sets</small></span>
+            </button>
+            <button id="mates-toggle" type="button" aria-controls="mates-panel">
+              <span class="feature-menu-icon">✦</span><span><b>Checkmates</b><small>Finishing animations</small></span>
+            </button>
+            <div class="menu-group">App</div>
             <button id="settings-toggle" type="button">
               <span class="feature-menu-icon">⚙</span><span><b>Settings</b><small>Email, password & sound</small></span>
             </button>
+            <a id="download-menu" class="menu-download" href="/download/android" download="ChessLarp.apk">
+              <span class="feature-menu-icon">⬇</span><span><b>Download</b><small>Android app (APK)</small></span>
+            </a>
             <button id="logout-button" class="menu-signout hidden" type="button">
               <span class="feature-menu-icon">⎋</span><span><b>Sign out</b><small>Log out of this device</small></span>
             </button>
@@ -371,10 +381,22 @@
         <p id="global-chat-status" class="global-chat-status" role="status" aria-live="polite"></p>
       </div>
     </section>
+    <section id="mates-panel" class="shop-panel mates-panel hidden" aria-labelledby="mates-title">
+      <header class="shop-heading">
+        <div><span class="eyebrow">FINISHING MOVES</span><h1 id="mates-title">Checkmates</h1></div>
+        <p class="muted">Pick the animation that plays when you checkmate someone (your opponent sees it too). Preview any of them on the board below.</p>
+      </header>
+      <div class="mate-demo-wrap"><div id="mate-demo" class="mate-demo-frame" aria-hidden="true"></div></div>
+      <div id="mates-grid" class="mates-grid"></div>
+      <label class="setting-row mates-sound">
+        <span><b>Custom sound file</b><small>Plays public/sounds/checkmate.mp3 instead of the built-in sound, if you add one</small></span>
+        <input id="mates-custom-sound" type="checkbox">
+      </label>
+    </section>
     <section id="shop-panel" class="shop-panel hidden" aria-labelledby="shop-title">
       <header class="shop-heading">
         <div><span class="eyebrow">PERSONALIZE YOUR BOARD</span><h1 id="shop-title">Shop</h1></div>
-        <p class="muted">Original color themes for your half of the board and your pieces.</p>
+        <p class="muted">Original color themes for your whole board and your pieces.</p>
       </header>
       <div id="shop-login" class="shop-login hidden">
         <p>Sign in or create an account to collect coins and save your cosmetics.</p>
@@ -387,7 +409,7 @@
         </div>
         <p id="shop-status" class="shop-status" role="status" aria-live="polite"></p>
         <section class="shop-category" aria-labelledby="board-skins-title">
-          <div class="shop-category-heading"><div><span class="eyebrow">YOUR BOARD HALF</span><h2 id="board-skins-title">Board colors</h2></div><span class="muted">Only your half changes</span></div>
+          <div class="shop-category-heading"><div><span class="eyebrow">YOUR BOARD</span><h2 id="board-skins-title">Board colors</h2></div><span class="muted">Covers the whole board</span></div>
           <div id="board-skin-list" class="skin-list"></div>
         </section>
         <section class="shop-category" aria-labelledby="piece-skins-title">
@@ -447,24 +469,6 @@
         <label class="setting-row"><span><b>Auto-flip board</b><small>Keep your side at the bottom</small></span><input id="ls-autoflip" type="checkbox" checked></label>
         <label class="setting-row"><span><b>Move sounds</b><small>Play feedback for moves</small></span><input id="ls-sound" type="checkbox" checked></label>
         <label class="setting-row"><span><b>Coach voices</b><small>Bots and coaches speak their lines aloud</small></span><input id="ls-voice" type="checkbox" checked></label>
-        <label class="setting-row">
-          <span><b>Checkmate effect</b><small>Finisher when a game ends in mate</small></span>
-          <select id="ls-mate">
-            <option value="edit">Edit (beat drop)</option>
-            <option value="shatter">Shatter</option>
-            <option value="fall">Topple</option>
-            <option value="glitch">Glitch</option>
-            <option value="malevolent">Malevolent Mate</option>
-            <option value="hollow">Hollow Mate (Nuke)</option>
-            <option value="hollow-fired">Hollow Mate (Fired)</option>
-            <option value="titan">Titan Mate (Attack on Titan)</option>
-            <option value="off">Off</option>
-          </select>
-        </label>
-        <label class="setting-row">
-          <span><b>Checkmate sound</b><small>Custom plays public/sounds/checkmate.mp3 if you add one</small></span>
-          <select id="ls-mate-sound"><option value="built-in">Built-in</option><option value="custom">Custom file</option></select>
-        </label>
         <label class="setting-row"><span><b>Animations</b><small>Animate captures and move updates</small></span><input id="ls-animations" type="checkbox" checked></label>
       </div>
       <button id="save-settings" class="ls-save" type="button">Save settings</button>

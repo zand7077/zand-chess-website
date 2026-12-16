@@ -936,6 +936,7 @@ function setLobbyView(view) {
   document.querySelector("#puzzles-panel").classList.toggle("hidden", view !== "puzzles");
   document.querySelector("#lessons-panel").classList.toggle("hidden", view !== "lessons");
   document.querySelector("#bots-panel").classList.toggle("hidden", view !== "bots");
+  document.querySelector("#mates-panel").classList.toggle("hidden", view !== "mates");
   const chatToggle = document.querySelector("#global-chat-toggle");
   chatToggle.setAttribute("aria-pressed", String(view === "chat"));
   const shopToggle = document.querySelector("#shop-toggle");
@@ -956,6 +957,8 @@ function setLobbyView(view) {
     void loadPuzzles();
   } else if (view === "lessons") {
     void loadLessons();
+  } else if (view === "mates") {
+    renderMates();
   }
 }
 
@@ -996,7 +999,7 @@ function renderSkinCards(type, container, skins = shopState.skins[type]) {
       const note = document.createElement("span");
       note.className = "skin-card-note";
       note.setAttribute("role", "note");
-      note.textContent = "A unique constellation is drawn across your half each game.";
+      note.textContent = "A unique constellation is drawn across your board each game.";
       copy.append(note);
     }
     const locked = Boolean(skin.ownerOnly && !skin.owned);
@@ -1549,6 +1552,10 @@ document.querySelector("#shop-toggle").addEventListener("click", () => {
   setLobbyView(activeView === "shop" ? "home" : "shop");
   document.querySelector("#feature-menu").open = false;
 });
+document.querySelector("#mates-toggle").addEventListener("click", () => {
+  setLobbyView("mates");
+  document.querySelector("#feature-menu").open = false;
+});
 document.querySelector("#puzzles-toggle").addEventListener("click", () => {
   setLobbyView(activeView === "puzzles" ? "home" : "puzzles");
   document.querySelector("#feature-menu").open = false;
@@ -1574,6 +1581,122 @@ for (const card of document.querySelectorAll(".puzzle-mode-card")) {
 document.querySelector("#puzzle-back").addEventListener("click", showPuzzleModes);
 document.querySelector("#puzzle-next").addEventListener("click", nextPuzzle);
 document.querySelector("#puzzle-rush-start").addEventListener("click", startRush);
+
+/* ---------- Checkmates ---------- */
+const MATE_CATALOG = [
+  { id: "edit", name: "Edit", tag: "Beat drop", icon: "♬", desc: "Three punchy beats, a freeze and zoom punches, then the drop." },
+  { id: "shatter", name: "Shatter", tag: "Classic", icon: "✧", desc: "The king breaks into shards." },
+  { id: "fall", name: "Topple", tag: "Classic", icon: "↯", desc: "The king tips over and crashes down." },
+  { id: "glitch", name: "Glitch", tag: "Classic", icon: "▚", desc: "RGB-split glitch-out with scanlines." },
+  { id: "malevolent", name: "Malevolent Mate", tag: "Jujutsu Kaisen", icon: "⛩", desc: "Domain expansion: a blood-red shrine and a rain of cuts." },
+  { id: "hollow", name: "Hollow Mate (Honored One)", tag: "Jujutsu Kaisen", icon: "◉", desc: "Blue and red orbs merge into a purple sphere that erases the king." },
+  { id: "hollow-fired", name: "Hollow Mate (Fired)", tag: "Jujutsu Kaisen", icon: "✺", desc: "Skips the chant and fires the purple straight away." },
+  { id: "titan", name: "Titan Mate", tag: "Attack on Titan", icon: "⚡", desc: "Heartbeats, transformation lightning, steam and thunder spears." },
+  { id: "slayer", name: "Slayer Mate", tag: "Demon Slayer", icon: "♨", desc: "Taiko drums, water and flame ribbons spiralling together, twin slashes and Total Concentration." },
+  { id: "off", name: "No animation", tag: "Off", icon: "∅", desc: "Skip the finisher and go straight to the result." },
+];
+let mateDemoBuilt = false;
+let matePreviewing = false;
+function buildMateDemo() {
+  if (mateDemoBuilt) return;
+  const frame = document.querySelector("#mate-demo");
+  const layout = ["", "", "", "", "", "", "", "", "wq", "", "bk", "", "", "wr", "", ""];
+  layout.forEach((code, index) => {
+    const sq = document.createElement("div");
+    sq.className = `mate-demo-sq ${(Math.floor(index / 4) + index) % 2 ? "dark" : "light"}`;
+    if (code) {
+      const piece = document.createElement("span");
+      piece.className = `piece ${code[0] === "w" ? "white" : "black"}`;
+      piece.dataset.piece = code;
+      piece.textContent = { wq: "♕", wr: "♖", bk: "♚" }[code];
+      sq.append(piece);
+      if (code === "bk") sq.id = "mate-demo-king";
+    }
+    frame.append(sq);
+  });
+  mateDemoBuilt = true;
+}
+// The finisher that plays is the winner's, so the server needs to know each player's pick.
+function syncMateEffect(serverValue) {
+  const local = readBoardPrefs().mateEffect;
+  if (local && local !== serverValue) {
+    void api("/api/mate-effect", { method: "POST", body: JSON.stringify({ effect: local }) }).catch(() => {});
+  } else if (!local && serverValue) {
+    try { localStorage.setItem("chessBoardSettings", JSON.stringify({ ...readBoardPrefs(), mateEffect: serverValue })); } catch (_error) { /* ignore */ }
+  }
+}
+function setMateStyle(id) {
+  void api("/api/mate-effect", { method: "POST", body: JSON.stringify({ effect: id }) }).catch(() => {});
+  const prefs = readBoardPrefs();
+  try { localStorage.setItem("chessBoardSettings", JSON.stringify({ ...prefs, mateEffect: id })); } catch (_error) { /* ignore */ }
+  renderMates();
+}
+async function previewMate(id) {
+  if (matePreviewing || !window.ChessMate || id === "off") return;
+  const king = document.querySelector("#mate-demo-king");
+  if (!king) return;
+  matePreviewing = true;
+  document.querySelectorAll(".mate-card button").forEach((b) => { b.disabled = true; });
+  const prefs = { sound: true, ...readBoardPrefs() };
+  try {
+    await window.ChessMate.play({
+      style: id, sound: prefs.sound !== false, customSound: prefs.mateSound === "custom", winner: "You",
+      kingSquareEl: king, kingCol: 2, boardFrame: document.querySelector("#mate-demo"),
+    });
+  } catch (_error) { /* ignore */ }
+  matePreviewing = false;
+  document.querySelectorAll(".mate-card button").forEach((b) => { b.disabled = false; });
+}
+function renderMates() {
+  buildMateDemo();
+  const prefs = { mateEffect: "edit", ...readBoardPrefs() };
+  const grid = document.querySelector("#mates-grid");
+  grid.replaceChildren();
+  for (const mate of MATE_CATALOG) {
+    const card = document.createElement("article");
+    card.className = `mate-card mate-card-${mate.id}${prefs.mateEffect === mate.id ? " equipped" : ""}`;
+    const art = document.createElement("div");
+    art.className = "mate-card-art";
+    art.textContent = mate.icon;
+    const copy = document.createElement("div");
+    copy.className = "mate-card-copy";
+    const title = document.createElement("strong");
+    title.textContent = mate.name;
+    const tag = document.createElement("span");
+    tag.className = "mate-card-tag";
+    tag.textContent = mate.tag;
+    const desc = document.createElement("p");
+    desc.textContent = mate.desc;
+    copy.append(title, tag, desc);
+    const actions = document.createElement("div");
+    actions.className = "mate-card-actions";
+    if (mate.id !== "off") {
+      const preview = document.createElement("button");
+      preview.type = "button";
+      preview.className = "button";
+      preview.textContent = "Preview";
+      preview.addEventListener("click", () => {
+        document.querySelector("#mate-demo").scrollIntoView({ block: "center", behavior: "smooth" });
+        window.setTimeout(() => { void previewMate(mate.id); }, 350);
+      });
+      actions.append(preview);
+    }
+    const use = document.createElement("button");
+    use.type = "button";
+    use.className = "button primary";
+    use.textContent = prefs.mateEffect === mate.id ? "Equipped" : "Use";
+    use.disabled = prefs.mateEffect === mate.id;
+    use.addEventListener("click", () => setMateStyle(mate.id));
+    actions.append(use);
+    card.append(art, copy, actions);
+    grid.append(card);
+  }
+  document.querySelector("#mates-custom-sound").checked = prefs.mateSound === "custom";
+}
+document.querySelector("#mates-custom-sound").addEventListener("change", (event) => {
+  const prefs = readBoardPrefs();
+  try { localStorage.setItem("chessBoardSettings", JSON.stringify({ ...prefs, mateSound: event.target.checked ? "custom" : "built-in" })); } catch (_error) { /* ignore */ }
+});
 /* ---------- Lessons ---------- */
 let lessonData = null;
 let lessonBoard = null;
@@ -2013,6 +2136,7 @@ api("/api/session")
       if (user) void api("/api/app/installed", { method: "POST", body: "{}" }).catch(() => {});
     }
     if (appCardAllowed()) document.querySelector("#app-download").hidden = false;
+    if (user) syncMateEffect(user.mateEffect);
     return Promise.resolve(setAccountView(user)).then(() => {
       // "New game" after a match comes back here and searches again straight away.
       const wanted = new URLSearchParams(window.location.search).get("quickmatch");
@@ -2067,18 +2191,16 @@ async function refreshAccountSettings() {
     document.querySelector("#email-remove").classList.toggle("hidden", !info.email);
   } catch (error) { say("#settings-message", error.message); }
 }
-const SETTING_DEFAULTS = { theme: "light", premoves: "multiple", coordinates: true, highlights: true, autoflip: true,
+const SETTING_DEFAULTS = { theme: null, premoves: "multiple", coordinates: true, highlights: true, autoflip: true,
   sound: true, voice: true, animations: true, mateEffect: "edit", mateSound: "built-in" };
 function fillSettingsForm() {
   const prefs = { ...SETTING_DEFAULTS, ...readBoardPrefs() };
-  document.querySelector("#ls-theme").value = prefs.theme;
+  document.querySelector("#ls-theme").value = window.ChessTheme ? window.ChessTheme.current() : "light";
   const radio = document.querySelector(`input[name="ls-premove"][value="${prefs.premoves}"]`);
   if (radio) radio.checked = true;
   ["coordinates", "highlights", "autoflip", "sound", "voice", "animations"].forEach((key) => {
     document.querySelector(`#ls-${key}`).checked = prefs[key] !== false;
   });
-  document.querySelector("#ls-mate").value = prefs.mateEffect;
-  document.querySelector("#ls-mate-sound").value = prefs.mateSound;
 }
 document.querySelector("#settings-toggle").addEventListener("click", () => {
   document.querySelector(".feature-menu")?.removeAttribute("open");
@@ -2098,10 +2220,9 @@ document.querySelector("#save-settings").addEventListener("click", () => {
     sound: document.querySelector("#ls-sound").checked,
     voice: document.querySelector("#ls-voice").checked,
     animations: document.querySelector("#ls-animations").checked,
-    mateEffect: document.querySelector("#ls-mate").value,
-    mateSound: document.querySelector("#ls-mate-sound").value,
   };
   try { localStorage.setItem("chessBoardSettings", JSON.stringify(next)); } catch (_error) { /* ignore */ }
+  if (window.ChessTheme) window.ChessTheme.apply(next.theme);
   say("#settings-message", "Settings saved.", true);
 });
 document.querySelector("#close-settings").addEventListener("click", () => settingsModal.classList.add("hidden"));
