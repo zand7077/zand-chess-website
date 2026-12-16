@@ -1639,10 +1639,30 @@
     if (!LITE) {
       // Animated turbulence makes the flame shapes ripple and lick like real fire.
       stage.insertAdjacentHTML("beforeend", `<svg class="sly-defs" width="0" height="0" aria-hidden="true"><defs>
-        <filter id="slyBurn" x="-15%" y="-40%" width="130%" height="180%"><feTurbulence type="fractalNoise" baseFrequency="0.014 0.03" numOctaves="2" seed="4" result="n"><animate attributeName="baseFrequency" dur="0.7s" values="0.014 0.03;0.02 0.05;0.012 0.036;0.014 0.03" repeatCount="indefinite"/></feTurbulence><feDisplacementMap in="SourceGraphic" in2="n" scale="26" xChannelSelector="R" yChannelSelector="G"/></filter>
-        <filter id="slyBurnWall" x="0" y="-5%" width="100%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.006 0.02" numOctaves="2" seed="9" result="n"><animate attributeName="baseFrequency" dur="0.8s" values="0.006 0.02;0.01 0.034;0.007 0.024;0.006 0.02" repeatCount="indefinite"/></feTurbulence><feDisplacementMap in="SourceGraphic" in2="n" scale="46" xChannelSelector="R" yChannelSelector="G"/></filter>
+        <filter id="slyBurn" x="-15%" y="-40%" width="130%" height="180%"><feTurbulence type="fractalNoise" baseFrequency="0.014 0.03" numOctaves="1" seed="4" result="n"><animate attributeName="baseFrequency" dur="0.7s" values="0.014 0.03;0.02 0.05;0.012 0.036;0.014 0.03" repeatCount="indefinite"/></feTurbulence><feDisplacementMap in="SourceGraphic" in2="n" scale="26" xChannelSelector="R" yChannelSelector="G"/></filter>
+        <filter id="slyBurnWall" x="0" y="-5%" width="100%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.006 0.02" numOctaves="1" seed="9" result="n"><animate attributeName="baseFrequency" dur="0.8s" values="0.006 0.02;0.01 0.034;0.007 0.024;0.006 0.02" repeatCount="indefinite"/></feTurbulence><feDisplacementMap in="SourceGraphic" in2="n" scale="46" xChannelSelector="R" yChannelSelector="G"/></filter>
       </defs></svg>`);
     }
+    // Adaptive quality: if the device can't keep up with the ripple filters, drop to the cheap look.
+    let alive = true;
+    const probe = () => {
+      if (LITE || layer.classList.contains("lite")) return;
+      let n = 0;
+      let first = 0;
+      const tick = (t) => {
+        if (!alive) return;
+        n += 1;
+        if (n === 1) first = t;
+        if (n >= 4 && (n === 14 || t - first >= 350)) {
+          if ((t - first) / (n - 1) > 24) layer.classList.add("lite");
+          return;
+        }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    };
+    probe();
+    at(SLY.B + 120, probe);
     // Rising flame puffs: soft hot blobs that float up, shrink and die, so fire keeps burning.
     const emitters = [];
     const fire = (parent, pos, o = {}) => {
@@ -1859,6 +1879,7 @@
       });
       at(SLY.END - 160, () => flash(layer, "#ffffff", 300));
       at(SLY.END, () => {
+        alive = false;
         stopFire();
         stage.remove();
         boardFrame.style.filter = "";
