@@ -275,7 +275,7 @@
 .mate-layer.lite .tit-debris { box-shadow: none; }
 
 /* ===== Slayer Mate (Hinokami Kagura) ===== */
-.mate-banner-slayer .mate-word { color: #fff3d6; font-weight: 900; letter-spacing: .1em; font-size: clamp(28px, 9vw, 100px); text-shadow: 0 0 28px #ff6a12, 0 4px 0 #4a0a02; }
+.mate-banner-slayer .mate-word { color: #fff; font-style: italic; font-weight: 900; letter-spacing: .08em; font-size: clamp(30px, 9.5vw, 110px); -webkit-text-stroke: .08em #0a0204; paint-order: stroke fill; text-shadow: .06em .07em 0 #c8200a, 0 0 .5em #ff7a1a; transform: skewX(-8deg); }
 .mate-banner-slayer .mate-sub { color: #ffe2b0; }
 
 .sly-slash-holder { position: fixed; pointer-events: none; will-change: transform; }
@@ -310,18 +310,18 @@
 .sly-cutline { position: absolute; height: 5px; transform-origin: 0 50%; background: linear-gradient(90deg, #0000, #fff 20%, #fff 80%, #0000); box-shadow: 0 0 18px 4px #ff7aa8; }
 .sly-shard { position: absolute; background: #0a0306; clip-path: polygon(0 0, 100% 40%, 30% 100%); }
 .sly-orb { position: absolute; border-radius: 50%; }
-.sly-caption { position: absolute; }
+.sly-caption { position: absolute; left: 0; right: 0; bottom: 9%; text-align: center; font: italic 900 clamp(26px, 6.4vw, 70px)/1.05 "Trebuchet MS", system-ui, sans-serif; letter-spacing: .04em; color: #fff; -webkit-text-stroke: .09em #0a0204; paint-order: stroke fill; text-shadow: .06em .07em 0 #c8200a, 0 0 .5em #ff7a1a; pointer-events: none; z-index: 5; }
+.sly-caption small { display: block; font-size: .42em; letter-spacing: .3em; color: #ffd34a; text-transform: uppercase; margin-bottom: .2em; }
+.sly-kanji-v { position: absolute; z-index: 5; left: 5%; top: 8%; writing-mode: vertical-rl; font: 900 clamp(34px, 11vmin, 120px)/1.05 "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif; letter-spacing: .08em; color: #fff; -webkit-text-stroke: .08em #0a0204; paint-order: stroke fill; text-shadow: .05em .06em 0 #c8200a, 0 0 .4em #ff7a1a; pointer-events: none; }
 .sly-hline { position: absolute; }
 
 .sly-defs { position: absolute; width: 0; height: 0; }
 .sly-wallbars { position: absolute; inset: 0; filter: url(#slyBurnWall); }
 .mate-layer.lite .sly-wallbars { filter: none; }
 .sly-actor { z-index: 2; }
-.sly-puff { position: absolute; z-index: 1; pointer-events: none; }
-.sly-puff::before { content: ""; position: absolute; inset: 14%; border-radius: 50% 0 50% 50%; transform: rotate(-45deg); background: radial-gradient(circle at 50% 58%, #fff6b0 0, #ffc23a 26%, #ff5a0a 52%, #c8200a 72%, #0000 100%); filter: blur(2px); }
-.sly-puff-pink::before { background: radial-gradient(circle at 50% 58%, #fff 0, #ffb0dc 26%, #ff2a8a 54%, #7a0a4a 74%, #0000 100%); }
+.sly-puff { position: absolute; z-index: 1; pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 60 90%22%3E%3Cdefs%3E%3CradialGradient id=%22o%22 cx=%2250%25%22 cy=%2272%25%22 r=%2260%25%22%3E%3Cstop offset=%220%22 stop-color=%22%23fffbd0%22/%3E%3Cstop offset=%22.4%22 stop-color=%22%23ffc23a%22/%3E%3Cstop offset=%22.75%22 stop-color=%22%23ff5a0a%22/%3E%3Cstop offset=%221%22 stop-color=%22%23c8200a00%22/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d=%22M30%2C1 C33%2C18 40%2C24 47%2C34 C55%2C46 56%2C62 50%2C74 C45%2C84 38%2C89 30%2C89 C20%2C89 11%2C84 7%2C74 C3%2C62 6%2C50 14%2C40 C17%2C36 19%2C32 20%2C27 C24%2C32 25%2C34 27%2C34 C23%2C22 26%2C10 30%2C1 Z%22 fill=%22url%28%23o%29%22/%3E%3Cpath d=%22M30%2C36 C34%2C46 42%2C52 42%2C64 C42%2C76 37%2C84 30%2C84 C23%2C84 18%2C76 18%2C64 C18%2C56 24%2C52 26%2C44 C28%2C48 29%2C48 30%2C36 Z%22 fill=%22%23fffbd0%22 opacity=%22.85%22/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+.sly-puff-pink { background-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 60 90%22%3E%3Cdefs%3E%3CradialGradient id=%22o%22 cx=%2250%25%22 cy=%2272%25%22 r=%2260%25%22%3E%3Cstop offset=%220%22 stop-color=%22%23ffffff%22/%3E%3Cstop offset=%22.4%22 stop-color=%22%23ffb0dc%22/%3E%3Cstop offset=%22.75%22 stop-color=%22%23ff2a8a%22/%3E%3Cstop offset=%221%22 stop-color=%22%237a0a4a00%22/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d=%22M30%2C1 C33%2C18 40%2C24 47%2C34 C55%2C46 56%2C62 50%2C74 C45%2C84 38%2C89 30%2C89 C20%2C89 11%2C84 7%2C74 C3%2C62 6%2C50 14%2C40 C17%2C36 19%2C32 20%2C27 C24%2C32 25%2C34 27%2C34 C23%2C22 26%2C10 30%2C1 Z%22 fill=%22url%28%23o%29%22/%3E%3Cpath d=%22M30%2C36 C34%2C46 42%2C52 42%2C64 C42%2C76 37%2C84 30%2C84 C23%2C84 18%2C76 18%2C64 C18%2C56 24%2C52 26%2C44 C28%2C48 29%2C48 30%2C36 Z%22 fill=%22%23ffffff%22 opacity=%22.85%22/%3E%3C/svg%3E"); }
 .mate-layer.lite .sly-puff { position: absolute; z-index: 1; pointer-events: none; }
-.sly-puff::before { content: ""; position: absolute; inset: 14%; border-radius: 50% 0 50% 50%; transform: rotate(-45deg); background: radial-gradient(circle at 50% 58%, #fff6b0 0, #ffc23a 26%, #ff5a0a 52%, #c8200a 72%, #0000 100%); filter: blur(2px); }
 .sly-flick { transform-box: fill-box; transform-origin: 50% 100%; animation: slyFlick .22s ease-in-out infinite alternate; }
 .sly-flick2 { animation-duration: .17s; animation-delay: -.06s; }
 .sly-flick3 { animation-duration: .13s; animation-delay: -.1s; }
@@ -332,7 +332,7 @@
 .mate-layer.lite .sly-katana { filter: none; }
 .sly-charge { position: absolute; height: 3px; transform-origin: 0 50%; background: linear-gradient(90deg, #fff, #ff7ac0 40%, #0000); }
 
-.sly-bar-in { position: absolute; inset: 0; transform-origin: 50% 100%; background: linear-gradient(to top, #ff3a0a, #ffb42e 35%, #fff3b0 62%, #ff7a12 90%, #ff3a0a); animation: slyBar .3s ease-in-out infinite alternate; }
+.sly-bar-in { position: absolute; inset: 0; transform-origin: 50% 100%; background: linear-gradient(to top, #ff3a0a, #ffb42e 35%, #fff3b0 62%, #ff7a12 90%, #ff3a0a); clip-path: polygon(0 100%, 4% 34%, 22% 46%, 38% 10%, 50% 0, 64% 22%, 80% 8%, 94% 38%, 100% 100%); animation: slyBar .3s ease-in-out infinite alternate; }
 @keyframes slyBar { from { transform: scaleY(.86); } to { transform: scaleY(1); } }
 .sly-half .piece { filter: none; }
 .sly-ghost .piece { filter: none; opacity: .8; }

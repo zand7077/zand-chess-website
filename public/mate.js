@@ -1754,8 +1754,8 @@
           { duration: 700 + Math.random() * 500, delay: Math.random() * 90, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" });
       }
       fire(s, () => ({ x: vw / 2, y: vh * 0.98 }), { size: vmin * 0.34, rise: vmin * 0.6, spread: vw, ms: 28, life: 800 });
-      const size = vmin * 0.95;
-      const h = hero(size, vw / 2, vh * 0.5, "sly-hero-hot");
+      const size = vmin * 0.82;
+      const h = hero(size, vw / 2, vh * 0.43, "sly-hero-hot");
       fire(s, () => ({ x: vw / 2, y: vh * 0.82 }), { size: vmin * 0.2, rise: vmin * 0.55, spread: vmin * 0.8, ms: 32 });
       // the flame-pattern mark that rides the forehead
       const mark = document.createElementNS(SVGNS, "svg");
@@ -1765,8 +1765,15 @@
       h.append(mark);
       h.animate([{ transform: "scale(.9) translateY(4%)" }, { transform: "scale(1.22) translateY(0)" }], { duration: SLY.C - SLY.B, easing: "cubic-bezier(.2,.6,.3,1)", fill: "forwards" });
       const cap = el("div", "sly-caption", s);
-      cap.textContent = "Hinokami Kagura:";
-      at(650, () => { cap.textContent = "Dragon Sun Halo Dance"; });
+      const slam = (html) => {
+        cap.innerHTML = html;
+        cap.animate([{ transform: "scale(1.7) skewX(-8deg)", opacity: 0 }, { transform: "scale(1) skewX(-8deg)", opacity: 1, offset: 0.35 }, { transform: "scale(1) skewX(-8deg)", opacity: 1 }], { duration: 260, easing: "cubic-bezier(.1,.9,.2,1)", fill: "forwards" });
+      };
+      slam("<small>Sun Breathing</small>Hinokami Kagura");
+      at(640, () => slam("<small>Thirteenth Form</small>Dragon Sun Halo Dance"));
+      const kv = el("div", "sly-kanji-v", s);
+      kv.textContent = "ヒノカミ神楽";
+      kv.animate([{ opacity: 0, transform: "translateY(-14%)" }, { opacity: 1, transform: "none" }], { duration: 380, easing: "cubic-bezier(.1,.9,.2,1)", fill: "forwards" });
     });
 
     // ---- C: night wide, the katana is drawn (C - D) ----
