@@ -59,7 +59,7 @@
 
 .mal-mist { position: fixed; background: radial-gradient(ellipse at 50% 40%, #ff3a2a66 0%, #8a0a1244 45%, #0000 72%); filter: blur(10px); }
 
-.mal-ripple { position: fixed; width: min(120vw, 1100px); height: min(26vw, 220px); border-radius: 50%; border: 3px solid #ff4a3a; box-shadow: 0 0 30px 6px #ff2a2a88; }
+.mal-ripple { position: fixed; width: min(80vw, 700px); height: min(26vw, 220px); border-radius: 50%; border: 3px solid #ff4a3a; box-shadow: 0 0 30px 6px #ff2a2a88; }
 
 .mal-spike { position: fixed; bottom: 0; background: linear-gradient(180deg, #f4ecd8, #b8ac92); clip-path: polygon(50% 0, 100% 100%, 0 100%); filter: drop-shadow(0 0 10px #ff2a2a); }
 
@@ -275,8 +275,12 @@
 .mate-layer.lite .tit-debris { box-shadow: none; }
 
 /* ===== Slayer Mate (Hinokami Kagura) ===== */
-.sly-bg { position: absolute; inset: 0; background: #b3081f; overflow: hidden; }
-.sly-checker { position: absolute; left: -50%; top: -50%; width: 200%; height: 200%; opacity: .5; background: repeating-conic-gradient(#0f7a3c 0 25%, #0a0a0a 0 50%) 0 0 / 90px 90px; transform: rotate(45deg); -webkit-mask-image: radial-gradient(circle at 50% 50%, #0000 14%, #000 70%); mask-image: radial-gradient(circle at 50% 50%, #0000 14%, #000 70%); }
+.sly-bg { position: absolute; inset: 0; background: #061647; overflow: hidden; transition: background 260ms; }
+.sly-bg.sly-fire { background: #5a0612; }
+.sly-seigaiha { position: absolute; inset: 0; opacity: .9; background: radial-gradient(circle at 50% 100%, #0000 0 22%, #4a8fe033 22% 26%, #0000 26% 40%, #4a8fe033 40% 44%, #0000 44% 58%, #4a8fe033 58% 62%, #0000 62% 100%) 0 0 / 90px 45px, radial-gradient(circle at 50% 100%, #0000 0 22%, #4a8fe033 22% 26%, #0000 26% 40%, #4a8fe033 40% 44%, #0000 44% 58%, #4a8fe033 58% 62%, #0000 62% 100%) 45px 22px / 90px 45px; }
+.sly-sun { position: fixed; width: min(80vw, 700px); aspect-ratio: 1; border-radius: 50%; opacity: 0; background: repeating-conic-gradient(#ffb23a2a 0 5deg, #0000 5deg 15deg), radial-gradient(circle closest-side, #ffe9a8 0, #ffb23a 24%, #b3200a 48%, #0000 50%); box-shadow: inset 0 0 0 4px #0000; pointer-events: none; }
+.sly-breath { position: fixed; border-radius: 50%; border: 4px solid #fff; box-shadow: 0 0 14px #9fd8ff, inset 0 0 10px #9fd8ff; }
+.sly-checker { position: absolute; left: -50%; top: -50%; width: 200%; height: 200%; opacity: .3; background: repeating-conic-gradient(#0f7a3c 0 25%, #0a0a0a 0 50%) 0 0 / 90px 90px; transform: rotate(45deg); -webkit-mask-image: radial-gradient(circle at 50% 50%, #0000 14%, #000 70%); mask-image: radial-gradient(circle at 50% 50%, #0000 14%, #000 70%); }
 .sly-speed { position: absolute; left: -25%; top: -25%; width: 150%; height: 150%; background: repeating-conic-gradient(#0000 0 4deg, #0000008c 4deg 5.2deg, #ffffff40 5.2deg 5.6deg); -webkit-mask-image: radial-gradient(circle at 50% 50%, #0000 12%, #000 55%); mask-image: radial-gradient(circle at 50% 50%, #0000 12%, #000 55%); }
 .sly-vignette { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, #ff5a2a55 0, #0000 40%, #000000b0 100%); }
 .sly-king .piece { filter: drop-shadow(0 0 14px #ff7a1a) drop-shadow(0 6px 10px #000a); }

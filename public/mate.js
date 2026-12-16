@@ -1520,6 +1520,9 @@
 
   const SVGNS = "http://www.w3.org/2000/svg";
   // A sword slash: a long tapered crescent with a white-hot core and a coloured glow.
+  // Water Breathing is drawn after Hokusai's Great Wave (the way the anime's waves are): an indigo
+  // body with white foam claws curling off the crest. Sun Breathing is a body of living flame with
+  // curled tongues. Both get a hard ink outline.
   function slashShape(kind, length, thickness) {
     const water = kind === "water";
     const svg = document.createElementNS(SVGNS, "svg");
@@ -1528,29 +1531,41 @@
     svg.style.width = `${length}px`;
     svg.style.height = `${thickness}px`;
     svg.setAttribute("preserveAspectRatio", "none");
-    const c1 = water ? "#12a0ff" : "#ff4d06";
-    const c2 = water ? "#d6f6ff" : "#ffb52e";
-    const ink = "#07070b";
+    const ink = water ? "#030a1c" : "#2a0602";
     const bez = (t) => {
       const u = 1 - t;
       const P = [[0, 88], [100, -8], [300, -14], [400, 46]];
       return [u * u * u * P[0][0] + 3 * u * u * t * P[1][0] + 3 * u * t * t * P[2][0] + t * t * t * P[3][0],
         u * u * u * P[0][1] + 3 * u * u * t * P[1][1] + 3 * u * t * t * P[2][1] + t * t * t * P[3][1]];
     };
-    // Flame licks / water curls riding the top edge, each with a hard ink outline.
-    let tongues = "";
-    for (let i = 0; i < 7; i += 1) {
-      const [x, y] = bez(0.12 + i * 0.12);
-      const h = 22 + (i % 3) * 8;
-      tongues += water
-        ? `<path d="M${x},${y + 3} C${x + 4},${y - h} ${x + 26},${y - h - 6} ${x + 30},${y - h + 8} C${x + 18},${y - h + 2} ${x + 16},${y - 6} ${x + 20},${y + 3} Z" fill="${c2}" stroke="${ink}" stroke-width="3" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`
-        : `<path d="M${x - 4},${y + 3} C${x - 6},${y - h * 0.5} ${x + 4},${y - h * 0.7} ${x + 6},${y - h} C${x + 12},${y - h * 0.5} ${x + 22},${y - h * 0.3} ${x + 18},${y + 3} Z" fill="${c2}" stroke="${ink}" stroke-width="3" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`;
+    const st = `stroke="${ink}" stroke-width="4" stroke-linejoin="round" vector-effect="non-scaling-stroke"`;
+    let deco = "";
+    const body = "M0,88 C100,-8 300,-14 400,46 C300,66 120,76 0,88 Z";
+    if (water) {
+      // foam claws: curled fingers that hook forward off the crest
+      for (let i = 0; i < 6; i += 1) {
+        const [x, y] = bez(0.1 + i * 0.14);
+        const h = 26 + (i % 3) * 10;
+        deco += `<path d="M${x - 6},${y + 6} C${x - 2},${y - h * 0.6} ${x + 10},${y - h} ${x + 30},${y - h + 2} C${x + 40},${y - h + 6} ${x + 38},${y - h + 22} ${x + 26},${y - h + 20} C${x + 34},${y - h + 14} ${x + 26},${y - h + 8} ${x + 18},${y - h + 12} C${x + 12},${y - h * 0.4} ${x + 16},${y} ${x + 18},${y + 6} Z" fill="#f4fbff" ${st}/>`;
+      }
+      deco += `<path d="${body}" fill="url(#slw)" ${st.replace('stroke-width="4"', 'stroke-width="7"')}/>
+        <path d="M20,80 C120,34 280,24 372,46" fill="none" stroke="#bfe8ff" stroke-width="4" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+        <path d="M50,84 C150,52 290,44 360,52" fill="none" stroke="#6fb8ff" stroke-width="3" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+        <path d="M70,60 C150,36 250,30 330,40" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="40 14 90 14" vector-effect="non-scaling-stroke"/>`;
+      svg.innerHTML = `<defs><linearGradient id="slw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4fb4ff"/><stop offset=".45" stop-color="#1d63d4"/><stop offset="1" stop-color="#0a2a78"/></linearGradient></defs>${deco}`;
+    } else {
+      for (let i = 0; i < 7; i += 1) {
+        const [x, y] = bez(0.08 + i * 0.125);
+        const h = 30 + (i % 3) * 12;
+        // curled flame tongue with an inner hot tongue
+        deco += `<path d="M${x - 8},${y + 6} C${x - 10},${y - h * 0.5} ${x + 2},${y - h * 0.6} ${x + 4},${y - h} C${x + 16},${y - h * 0.7} ${x + 10},${y - h * 0.4} ${x + 24},${y - h * 0.55} C${x + 24},${y - h * 0.2} ${x + 22},${y} ${x + 20},${y + 6} Z" fill="#e8300a" ${st}/>
+          <path d="M${x - 1},${y + 3} C${x - 2},${y - h * 0.35} ${x + 4},${y - h * 0.45} ${x + 6},${y - h * 0.7} C${x + 12},${y - h * 0.4} ${x + 14},${y - h * 0.2} ${x + 13},${y + 3} Z" fill="#ffd34a"/>`;
+      }
+      deco += `<path d="${body}" fill="url(#slf)" ${st.replace('stroke-width="4"', 'stroke-width="7"')}/>
+        <path d="M24,80 C130,32 290,24 376,46" fill="none" stroke="#fff3b0" stroke-width="5" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+        <path d="M60,82 C150,56 290,50 356,54" fill="none" stroke="#ffd34a" stroke-width="3" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
+      svg.innerHTML = `<defs><linearGradient id="slf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0a0"/><stop offset=".4" stop-color="#ff5a0a"/><stop offset="1" stop-color="#7a0a06"/></linearGradient></defs>${deco}`;
     }
-    svg.innerHTML = `
-      ${tongues}
-      <path d="M0,88 C100,-8 300,-14 400,46 C300,66 120,76 0,88 Z" fill="${c1}" stroke="${ink}" stroke-width="5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
-      <path d="M16,84 C120,20 290,12 384,44 C290,52 130,64 16,84 Z" fill="${c2}"/>
-      <path d="M40,68 C140,26 290,18 372,42" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
     return svg;
   }
 
@@ -1568,6 +1583,8 @@
     const bg = el("div", "sly-bg", layer);
     bg.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, fill: "forwards" });
     el("div", "sly-checker", bg);
+    const waves = el("div", "sly-seigaiha", bg);
+    const sun = el("div", "sly-sun", layer);
     const speed = el("div", "sly-speed", bg);
     speed.animate([{ transform: "rotate(0deg) scale(1.2)" }, { transform: "rotate(14deg) scale(1.2)" }], { duration: 3400, fill: "forwards" });
     el("div", "sly-vignette", bg);
@@ -1578,6 +1595,14 @@
     );
     [SLY.drum1, SLY.drum2].forEach((t, i) => at(t, () => {
       shake(boardFrame, 4 + i * 3, 220);
+      for (let r = 0; r < 2; r += 1) {
+        const ring = el("div", "sly-breath", layer);
+        const rs = kingRect.width * 1.5;
+        Object.assign(ring.style, { left: `${cx - rs / 2}px`, top: `${cy - rs / 2}px`, width: `${rs}px`, height: `${rs}px` });
+        ring.animate([{ transform: "scale(5)", opacity: 0 }, { transform: "scale(3)", opacity: 0.9, offset: 0.25 }, { transform: "scale(.9)", opacity: 0 }],
+          { duration: 600, delay: r * 130, easing: "cubic-bezier(.3,.7,.2,1)", fill: "forwards" });
+        at(t + 800, () => ring.remove());
+      }
       const pulse = el("div", "mate-flash", layer);
       pulse.style.background = "radial-gradient(circle at 50% 50%, #ff6a1266, #0000 65%)";
       pulse.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320, fill: "forwards" });
@@ -1628,10 +1653,17 @@
     };
 
     SLY_TIMES.forEach((t, i) => at(t, () => {
-      const kind = i % 2 ? "fire" : "water";
+      const kind = i < 4 ? "water" : "fire";
       const side = i % 2 ? 1 : -1;
       slash(kind, side * (18 + Math.random() * 38) + (i % 3 === 2 ? 70 * side : 0), 1, (Math.random() - 0.5) * kingRect.height * 0.7);
-      if (i === 3) king.classList.add("sly-king-hot");
+      if (i === 4) {
+        bg.classList.add("sly-fire");
+        waves.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: "forwards" });
+        flash(layer, "#ffffff", 200);
+        sun.animate([{ opacity: 0, transform: "translate(-50%,-50%) scale(.3)" }, { opacity: 1, transform: "translate(-50%,-50%) scale(1)" }], { duration: 500, easing: "cubic-bezier(.2,.9,.2,1)", fill: "forwards" });
+        sun.style.left = `${cx}px`; sun.style.top = `${cy}px`;
+        king.classList.add("sly-king-hot");
+      }
     }));
 
     // "Total Concentration".
