@@ -1433,6 +1433,76 @@
   // in a wall of fire, a night-sky wide with a glowing blade, a fireball and ribbon, the king as
   // the "eye", the dash and cut, and a final close-up under a rain of sparks.
   const SVGNS = "http://www.w3.org/2000/svg";
+
+  // Real-time shader fire (fbm noise, hot core to red edge). Returns a canvas, or null when
+  // WebGL is missing or the device is in lite mode. mode 0 = bank across the width, 1 = column.
+  function glFire(parent, rect, mode = 0, level = 1) {
+    if (LITE) return null;
+    const cv = document.createElement("canvas");
+    const sc = 0.5;
+    cv.width = Math.max(16, Math.round(rect.width * sc));
+    cv.height = Math.max(16, Math.round(rect.height * sc));
+    Object.assign(cv.style, { position: "absolute", left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px`, pointerEvents: "none" });
+    const gl = cv.getContext("webgl", { premultipliedAlpha: true, alpha: true, antialias: false });
+    if (!gl) return null;
+    const vs = "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
+    const fs = `precision mediump float;
+uniform float t;uniform vec2 res;uniform float mode;uniform float lvl;
+float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*n(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return v;}
+void main(){
+  vec2 uv=gl_FragCoord.xy/res;float asp=res.x/res.y;
+  vec2 p=vec2(uv.x*asp*2.6,uv.y*2.6);
+  float w=fbm(p*1.3+vec2(0.,-t*.9));
+  vec2 q=p+vec2((w-.5)*.9,-t*1.5);
+  float f=fbm(q)*.75+fbm(q*2.1+vec2(3.,-t*2.4))*.35;
+  float edge=clamp(1.-uv.y/lvl,0.,1.);
+  if(mode>.5){edge*=pow(clamp(1.-abs(uv.x-.5)*2.,0.,1.),.7);}
+  float v=f*1.25*edge+edge*.55-.32;
+  vec3 c=vec3(.35,0.,0.);
+  c=mix(c,vec3(.95,.2,0.),smoothstep(.0,.3,v));
+  c=mix(c,vec3(1.,.62,.05),smoothstep(.25,.55,v));
+  c=mix(c,vec3(1.,.93,.5),smoothstep(.55,.85,v));
+  c=mix(c,vec3(1.,1.,.9),smoothstep(.85,1.1,v));
+  float a=smoothstep(.04,.3,v);
+  gl_FragColor=vec4(c*a,a);
+}`;
+    const mk = (type, src) => { const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh); return sh; };
+    const pr = gl.createProgram();
+    gl.attachShader(pr, mk(gl.VERTEX_SHADER, vs));
+    gl.attachShader(pr, mk(gl.FRAGMENT_SHADER, fs));
+    gl.linkProgram(pr);
+    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return null;
+    gl.useProgram(pr);
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(pr, "p");
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    gl.viewport(0, 0, cv.width, cv.height);
+    gl.uniform2f(gl.getUniformLocation(pr, "res"), cv.width, cv.height);
+    gl.uniform1f(gl.getUniformLocation(pr, "mode"), mode);
+    const uT = gl.getUniformLocation(pr, "t");
+    const uL = gl.getUniformLocation(pr, "lvl");
+    const api = { canvas: cv, level, stop: false };
+    const t0 = performance.now();
+    const frame = () => {
+      if (api.stop || !cv.isConnected) { const e = gl.getExtension("WEBGL_lose_context"); if (e) e.loseContext(); return; }
+      gl.uniform1f(uT, (performance.now() - t0) / 1000);
+      gl.uniform1f(uL, Math.max(0.05, api.level));
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      requestAnimationFrame(frame);
+    };
+    parent.append(cv);
+    requestAnimationFrame(frame);
+    return api;
+  }
+
   const SLY = { A: 0, B: 560, C: 1960, D: 2620, E: 3060, F: 3520, G: 5260, END: 6000 };
 
   function slayerSound(ctx, now) {
@@ -1756,7 +1826,8 @@
         bar.animate([{ transform: "scaleY(0)", opacity: 1 }, { transform: "scaleY(1)", opacity: 1, offset: 0.2 }, { transform: "scaleY(.92)", opacity: 1, offset: 0.6 }, { transform: "scaleY(1)", opacity: 1 }],
           { duration: 700 + Math.random() * 500, delay: Math.random() * 90, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" });
       }
-      fire(s, () => ({ x: vw / 2, y: vh * 0.98 }), { size: vmin * 0.34, rise: vmin * 0.6, spread: vw, ms: 28, life: 800 });
+      const gfB = glFire(s, { left: 0, top: vh * 0.25, width: vw, height: vh * 0.75 }, 0, 0.9);
+      if (gfB) gfB.canvas.style.zIndex = "1"; else fire(s, () => ({ x: vw / 2, y: vh * 0.98 }), { size: vmin * 0.34, rise: vmin * 0.6, spread: vw, ms: 28, life: 800 });
       const size = vmin * 0.82;
       const h = hero(size, vw / 2, vh * 0.43, "sly-hero-hot");
       fire(s, () => ({ x: vw / 2, y: vh * 0.82 }), { size: vmin * 0.2, rise: vmin * 0.55, spread: vmin * 0.8, ms: 32 });
@@ -1839,18 +1910,18 @@
       const line = el("div", "sly-hline", current);
       line.style.top = `${my - 2}px`;
       line.animate([{ transform: "scaleX(0)", opacity: 1 }, { transform: "scaleX(1)", opacity: 1, offset: 0.2 }, { transform: "scaleX(1)", opacity: 0.0 }], { duration: 520, easing: "cubic-bezier(.1,.9,.2,1)", fill: "forwards" });
-      katana.animate([{ transform: "rotate(-172deg)" }, { transform: "rotate(-2deg)" }], { duration: 150, easing: "cubic-bezier(.5,0,.9,.3)", fill: "forwards" });
+      katana.animate([{ transform: "rotate(-172deg)" }, { transform: "rotate(-2deg)" }], { duration: 110, easing: "cubic-bezier(.5,0,.9,.3)", fill: "forwards" });
       const dist = kx - mx + pull + msize * 0.5;
-      h.animate([{ transform: `translate(${-pull}px, ${msize * 0.04}px) rotate(-11deg) scale(1.04, .94)` }, { transform: `translate(${dist - pull}px, 0) rotate(0) scale(1.05, .96)` }], { duration: 190, easing: "cubic-bezier(.6,0,.9,.4)", fill: "forwards" });
+      h.animate([{ transform: `translate(${-pull}px, ${msize * 0.04}px) rotate(-11deg) scale(1.04, .94)` }, { transform: `translate(${dist - pull}px, 0) rotate(0) scale(1.05, .96)` }], { duration: 120, easing: "cubic-bezier(.4,0,.8,.5)", fill: "forwards" });
       for (let g = 1; g <= 4; g += 1) {
-        at(g * 38, () => {
+        at(g * 24, () => {
           const ghost = hero(msize, mx - pull + (dist * g) / 5, my, "sly-ghost");
           ghost.animate([{ opacity: 0.55 }, { opacity: 0 }], { duration: 320, fill: "forwards" });
           at(340, () => ghost.remove());
         });
       }
       // the cut lands
-      at(190, () => {
+      at(105, () => {
         flash(layer, "#ffffff", 120);
         shake(stage, 10, 260);
         const cutLine = el("div", "sly-cutline", current);
@@ -1861,7 +1932,7 @@
           const half = cloneOf(kingEl, { left: kx - msize / 2, top: my - msize / 2, width: msize, height: msize }, current, "mate-piece sly-actor sly-half");
           half.style.clipPath = clip;
           half.animate([{ transform: "translate(0,0) rotate(0)", opacity: 1, filter: "brightness(3) sepia(1) saturate(4)" },
-            { transform: `translate(${dx * 20}px, ${dy * 10}px) rotate(${dx * 2}deg)`, opacity: 1, filter: "brightness(1.6) sepia(1) saturate(5) hue-rotate(-12deg)", offset: 0.25 },
+            { transform: `translate(${dx * 26}px, ${dy * 14}px) rotate(${dx * 3}deg)`, opacity: 1, filter: "brightness(1.6) sepia(1) saturate(5) hue-rotate(-12deg)", offset: 0.12 },
             { transform: `translate(${dx * 46}px, ${dy * 22 + 20}px) rotate(${dx * 6}deg)`, opacity: 1, filter: "brightness(.55) sepia(1) saturate(3)", offset: 0.6 },
             { transform: `translate(${dx * 90}px, ${dy * 40 + 150}px) rotate(${dx * 16}deg)`, opacity: 0, filter: "brightness(.2)" }],
             { duration: 1500, easing: "cubic-bezier(.2,.7,.3,1)", fill: "forwards" });
@@ -1883,7 +1954,13 @@
         at(90, () => swoosh(current, kx, my, 22, vw * 0.7, vmin * 0.5, 620));
         at(260, () => swoosh(current, kx, my, 8, vw * 0.95, vmin * 0.4, 600));
         orbs(current, kx, my, 14, vmin * 0.9, 900, 22, -80);
-        fire(current, () => ({ x: kx, y: my + msize * 0.2 }), { size: vmin * 0.3, rise: vmin * 0.6, spread: msize * 1.2, ms: 30, life: 1100, maxMs: 1500 });
+        const gfK = glFire(current, { left: kx - msize * 1.1, top: my - msize * 1.5, width: msize * 2.2, height: msize * 2.4 }, 1, 0.1);
+        if (gfK) {
+          gfK.canvas.style.zIndex = "1";
+          const t1 = performance.now();
+          const grow = () => { const e = performance.now() - t1; gfK.level = e < 250 ? 0.1 + (e / 250) * 0.7 : Math.max(0.2, 0.8 - (e - 900) / 700); if (e < 1700 && !gfK.stop) requestAnimationFrame(grow); else gfK.stop = true; };
+          grow();
+        } else fire(current, () => ({ x: kx, y: my + msize * 0.2 }), { size: vmin * 0.3, rise: vmin * 0.6, spread: msize * 1.2, ms: 30, life: 1100, maxMs: 1500 });
         fire(current, () => ({ x: mx + (kx - mx) * Math.random(), y: my + msize * 0.3 }), { size: vmin * 0.12, rise: vmin * 0.3, spread: 20, ms: 90, maxMs: 800 });
       });
     });
@@ -1894,7 +1971,8 @@
         cut("radial-gradient(circle at 50% 55%, #7a1a0a 0, #2a0610 50%, #08030a 100%)");
         const h = hero(vmin * 0.8, vw / 2, vh * 0.56, "sly-hero-hot");
         h.animate([{ transform: "scale(.95)" }, { transform: "scale(1.12)" }], { duration: SLY.END - SLY.G, easing: "cubic-bezier(.2,.6,.3,1)", fill: "forwards" });
-        fire(current, () => ({ x: vw / 2, y: vh * 0.9 }), { size: vmin * 0.4, rise: vmin * 0.8, spread: vw * 0.9, ms: 26, life: 950 });
+        const gfG = glFire(current, { left: 0, top: vh * 0.3, width: vw, height: vh * 0.7 }, 0, 1);
+        if (!gfG) fire(current, () => ({ x: vw / 2, y: vh * 0.9 }), { size: vmin * 0.4, rise: vmin * 0.8, spread: vw * 0.9, ms: 26, life: 950 });
         fire(current, () => ({ x: vw / 2, y: vh * 0.78 }), { size: vmin * 0.22, rise: vmin * 0.6, spread: vmin * 0.7, ms: 34 });
         orbs(current, vw / 2, vh * 0.6, 28, vw * 0.9, 900, 34, -160);
         orbs(current, vw / 2, vh * 0.6, 16, vw * 0.9, 700, 12, -100);
