@@ -2498,7 +2498,7 @@ def update_profile():
     return jsonify(ok=True)
 
 
-MATE_EFFECTS = {"edit", "shatter", "fall", "glitch", "malevolent", "hollow", "hollow-fired", "titan", "slayer", "revenant", "off"}
+MATE_EFFECTS = {"edit", "shatter", "fall", "glitch", "malevolent", "hollow", "hollow-fired", "titan", "slayer", "off"}
 
 
 @bp.post("/api/mate-effect")

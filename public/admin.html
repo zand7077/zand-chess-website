@@ -2,8 +2,8 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Zand Chess · Admin</title><link rel="stylesheet" href="/admin.css"></head>
 <body><main class="wrap">
-<header><div><p class="eyebrow">ZAND CHESS CONTROL</p><h1>Administration</h1><p class="muted">Manage live rooms and player accounts.</p></div><button id="logout" class="secondary hidden">Sign out</button></header>
-<section id="login" class="panel login"><h2>Administrator sign in</h2><form id="login-form"><label>Password<input id="admin-password" type="password" autocomplete="current-password" required></label><button class="primary">Sign in</button><p id="login-error" class="error"></p></form></section>
+<header class="admin-topbar"><button id="logout" class="secondary hidden">Sign out</button></header>
+<section id="login" class="panel login"><form id="login-form"><label>Password<input id="admin-password" type="password" autocomplete="current-password" required></label><button class="primary">Sign In</button><p id="login-error" class="error"></p></form></section>
 <div id="console" class="hidden">
 <nav><button class="tab active" data-tab="rooms">Live rooms</button><button class="tab" data-tab="accounts">Accounts</button></nav>
 <section id="rooms" class="tab-panel">
@@ -11,7 +11,12 @@
 <div class="row"><label>Room ID<input id="room-id" placeholder="e.g. ABCD2345" maxlength="8"></label><button id="load-room" class="primary">Load room</button></div>
 <div id="room-editor" class="hidden">
 <div class="room-summary" id="room-summary"></div>
-<h3>Board position</h3><label>FEN position<textarea id="fen" rows="3" spellcheck="false"></textarea></label><p class="hint">Paste any valid FEN to set the board position, including positions that are illegal under normal chess rules. This resets move history.</p><button id="save-fen" class="primary">Apply board position</button>
+<div class="board-editor-head"><div><h3>Board editor</h3><p class="hint">Select a piece, then select a square to place it. Choose the eraser to clear a square.</p></div><label class="turn-select">Side to move<select id="board-turn"><option value="w">White to move</option><option value="b">Black to move</option></select></label></div>
+<div class="board-tools" id="piece-tools">
+<button type="button" class="piece-tool active" data-piece="P">♙</button><button type="button" class="piece-tool" data-piece="N">♘</button><button type="button" class="piece-tool" data-piece="B">♗</button><button type="button" class="piece-tool" data-piece="R">♖</button><button type="button" class="piece-tool" data-piece="Q">♕</button><button type="button" class="piece-tool" data-piece="K">♔</button><span class="tool-divider"></span>
+<button type="button" class="piece-tool black-piece" data-piece="p">♟︎</button><button type="button" class="piece-tool black-piece" data-piece="n">♞</button><button type="button" class="piece-tool black-piece" data-piece="b">♝</button><button type="button" class="piece-tool black-piece" data-piece="r">♜</button><button type="button" class="piece-tool black-piece" data-piece="q">♛</button><button type="button" class="piece-tool black-piece" data-piece="k">♚</button><span class="tool-divider"></span><button type="button" class="piece-tool erase-tool" data-piece=".">⌫</button>
+</div><div id="board-editor" class="board-editor" aria-label="Interactive chessboard editor"></div>
+<div class="board-editor-footer"><span id="selected-tool-label">Selected: White pawn</span><button id="save-fen" class="primary">Apply board position</button></div>
 <div class="force-move"><h3>Force a move (legal or illegal)</h3><div class="row"><label>UCI move<input id="force-move" placeholder="e2e4 or e7e8q" maxlength="5"></label><button id="apply-force-move" class="danger">Force move</button></div><p class="hint">Uses UCI coordinates and bypasses chess legality checks. Example: e2e4.</p></div><h3>Clock controls</h3><div class="grid2"><label>White remaining (milliseconds)<input id="white-time" type="number" min="0" max="86400000"></label><label>Black remaining (milliseconds)<input id="black-time" type="number" min="0" max="86400000"></label></div><div class="actions"><button id="save-times" class="primary">Update clocks</button><button id="pause-timers" class="secondary">Pause timers</button><button id="resume-timers" class="secondary">Resume timers</button></div>
 <h3>Player input</h3><div class="actions"><button id="block-white" class="danger">Block White</button><button id="block-black" class="danger">Block Black</button><button id="unblock" class="secondary">Unblock both</button></div><p class="hint">Blocked players see only an “Input Blocked” warning overlay and cannot submit chess moves.</p>
 </div><p id="room-message" class="muted"></p></div>

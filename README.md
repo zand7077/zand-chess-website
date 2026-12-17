@@ -175,3 +175,18 @@ SITE_URL=https://chesslarp.dynv6.net
 ```
 
 Without them, players can still save an email but it can't be confirmed, and reset emails are disabled.
+
+
+## Administrator console
+
+Visit `/admin/` and sign in using `CHESS_ADMIN_PASSWORD` from `.env`. The uploaded development configuration has this temporary value set to `123456`; replace it with a long unique password before making the site publicly accessible.
+
+The console currently supports:
+- Listing recent rooms and loading a room by its room ID.
+- Setting a room's board from FEN, including custom/illegal positions.
+- Forcing a move using UCI notation (for example `e2e4`) without checking chess legality.
+- Editing each player's remaining clock time, pausing/resuming a room, and pausing/resuming all active room timers.
+- Blocking White or Black input in a room. The affected player sees an `Input Blocked` overlay and server-side move/chat input is rejected.
+- Viewing account records, editing usernames, email, country, bio, ratings and coins, and resetting a user's password without their current password.
+
+The administrator password is server-side only and is never sent to the browser. Do not use the temporary password in production. Administrator actions are highly privileged; restrict access to trusted operators and use HTTPS.
