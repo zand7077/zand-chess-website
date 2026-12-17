@@ -3,7 +3,7 @@
 // "glitch" (RGB-split glitch-out). Everything is drawn in a temporary overlay,
 // so the real board is never modified.
 (function () {
-  const STYLES = ["edit", "shatter", "fall", "glitch", "malevolent", "hollow", "hollow-fired", "titan", "slayer", "warden"];
+  const STYLES = ["edit", "shatter", "fall", "glitch", "malevolent", "hollow", "hollow-fired", "titan", "slayer", "revenant"];
   const reduced = () =>
     window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -36,7 +36,7 @@
     if (style === "malevolent") { malevolentSound(ctx, now); return; }
     if (style === "titan") { titanSound(ctx, now); return; }
     if (style === "slayer") { slayerSound(ctx, now); return; }
-    if (style === "warden") { wardenSound(ctx, now); return; }
+    if (style === "revenant") { revenantSound(ctx, now); return; }
     if (style === "hollow" || style === "hollow-fired") { hollowSound(ctx, now, style === "hollow-fired"); return; }
     const t = now + (style === "edit" ? 1.09 : 0);
     if (style === "edit") {
@@ -154,7 +154,7 @@
   function banner(layer, winner, style) {
     const wrap = el("div", `mate-banner mate-banner-${style}`, layer);
     const word = el("div", "mate-word", wrap);
-    word.textContent = style === "malevolent" ? "MALEVOLENT MATE" : style === "hollow" || style === "hollow-fired" ? "HOLLOW MATE" : style === "titan" ? "TITAN MATE" : style === "slayer" ? "SLAYER MATE" : style === "warden" ? "WARDEN MATE" : "CHECKMATE";
+    word.textContent = style === "malevolent" ? "MALEVOLENT MATE" : style === "hollow" || style === "hollow-fired" ? "HOLLOW MATE" : style === "titan" ? "TITAN MATE" : style === "slayer" ? "SLAYER MATE" : style === "revenant" ? "REVENANT MATE" : "CHECKMATE";
     word.dataset.text = word.textContent;
     const sub = el("div", "mate-sub", wrap);
     sub.textContent = `${winner} wins`;
@@ -1991,11 +1991,11 @@ void main(){
   }
 
 
-  // "Warden Mate": an original summoning sequence. The mating piece calls a colossal stone
+  // "Revenant Mate": an original summoning sequence. The mating piece calls a colossal stone
   // hand up through the cracked floor and it closes on the king.
-  const WD = { A: 0, B: 1000, C: 1900, S: 3000, D: 4900, E: 5800, END: 6800 };
+  const WD = { A: 0, B: 1400, C: 2600, S: 3600, D: 7600, E: 8500, END: 9500 };
 
-  function wardenSound(ctx, now) {
+  function revenantSound(ctx, now) {
     const master = ctx.createGain();
     master.gain.value = 0.75;
     master.connect(ctx.destination);
@@ -2033,10 +2033,10 @@ void main(){
       env(g, at, peak, Math.min(0.05, len / 3), len); src.connect(f).connect(g).connect(master); src.start(now + at);
     };
     // slow heartbeat, then ground cracks, then the rise and the crush
-    [0.2, 0.55, 1.15, 1.5, 3.3, 3.75, 4.1, 4.4, 4.6, 4.75].forEach((t, i) => thump(t, 0.4 + i * 0.03, 60, 0.35));
+    { let t = 0.2; let gap = 0.9; let k = 0; while (t < S(WD.D)) { thump(t, Math.min(0.9, 0.35 + k * 0.025), 60, 0.35); thump(t + 0.22, 0.25, 55, 0.3); t += gap; gap = Math.max(0.3, gap * 0.92); k += 1; } }
     // the summoning rite: a rising shimmer and two arrival hits
     burst(S(WD.S), S(WD.D - WD.S), 400, 4200, 0.22);
-    thump(S(WD.S) + 0.9, 0.7, 55, 0.8); thump(S(WD.S) + 1.25, 0.7, 55, 0.8);
+    thump(S(WD.S) + 2.0, 0.7, 55, 0.8); thump(S(WD.S) + 2.4, 0.7, 55, 0.8);
     for (let i = 0; i < 9; i += 1) burst(S(WD.C) + i * 0.1 + Math.random() * 0.05, 0.08, 3000, 700, 0.16, "highpass");
     burst(S(WD.C) + 0.3, S(WD.S - WD.C), 80, 380, 0.5, "lowpass");
     thump(S(WD.D), 0.9, 50, 1);
@@ -2046,7 +2046,7 @@ void main(){
     burst(S(WD.E) + 0.05, 1.4, 600, 60, 0.4, "lowpass");
   }
 
-  function wardenHand() {
+  function revenantHand() {
     const svg = document.createElementNS(SVGNS, "svg");
     svg.setAttribute("viewBox", "0 0 240 330");
     svg.setAttribute("class", "wd-hand");
@@ -2064,7 +2064,7 @@ void main(){
     return svg;
   }
 
-  function warden(ctx) {
+  function revenant(ctx) {
     const { layer, kingRect, kingEl, boardFrame } = ctx;
     const moverEl = ctx.moverEl || kingEl;
     const vw = window.innerWidth;
@@ -2090,6 +2090,16 @@ void main(){
     const top = el("div", "wd-bar", stage); top.style.cssText = `top:0;height:${barH}px`;
     const bot = el("div", "wd-bar", stage); bot.style.cssText = `bottom:0;height:${barH}px`;
     const sub = el("div", "wd-sub", stage);
+    // the incantation: shown as subtitles and, where the browser has a voice, muttered low
+    const chant = (html) => {
+      say(html);
+      if (!ctx.sound || !window.speechSynthesis) return;
+      try {
+        const u = new SpeechSynthesisUtterance(html.replace(/<[^>]+>/g, "").replace(/—/g, ","));
+        u.pitch = 0.05; u.rate = 0.62; u.volume = 0.9; u.lang = "en-GB";
+        window.speechSynthesis.speak(u);
+      } catch (e) { /* no voice available */ }
+    };
     const say = (html) => { sub.innerHTML = html; sub.animate([{ opacity: 0, letterSpacing: ".3em" }, { opacity: 1, letterSpacing: ".12em" }], { duration: 700, easing: "ease-out", fill: "forwards" }); };
     const dust = (parent, x, y, n, spread, dur) => {
       for (let i = 0; i < LITE_N(n); i += 1) {
@@ -2106,7 +2116,7 @@ void main(){
     cone.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 600, fill: "forwards" });
     const h1 = actor(moverEl, vmin * (portrait ? 0.7 : 0.5), vw / 2, vh * 0.52, "wd-cold");
     h1.animate([{ transform: "scale(.94)", opacity: 0 }, { opacity: 1, offset: 0.35 }, { transform: "scale(1.1)", opacity: 1 }], { duration: WD.B, easing: "ease-out", fill: "forwards" });
-    say("The board falls silent.");
+    chant("Bone of the board, ash of the crown —");
 
     // ---- B: extreme close-up (B - C) ----
     at(WD.B, () => {
@@ -2114,7 +2124,7 @@ void main(){
       const h = actor(moverEl, vmin * (portrait ? 1.6 : 1.5), vw / 2, vh * 0.78, "wd-cold wd-rim");
       h.animate([{ transform: "scale(1)" }, { transform: "scale(1.14)" }], { duration: WD.C - WD.B, easing: "linear", fill: "forwards" });
       dust(b, vw / 2, vh * 0.8, 14, vw * 0.7, 1400);
-      say("By the hollow crown, I call you.");
+      chant("By the sixty-four graves beneath my feet,");
     });
 
     // ---- C: wide empty floor, the ground cracks (C - D) ----
@@ -2148,7 +2158,7 @@ void main(){
         l.animate([{ opacity: 0, transformOrigin: "0 50%", clipPath: "inset(0 100% 0 0)" }, { opacity: 0.8, clipPath: "inset(0 0 0 0)", offset: 0.5 }, { opacity: 0, clipPath: "inset(0 0 0 100%)" }], { duration: 500 + Math.random() * 300, delay: 200 + Math.random() * 600, fill: "both" });
       }
       shake(stage, 4, 700);
-      say("Rise, <b>Warden of the Sixty-Four</b>.");
+      chant("By every piece that fell for me —");
     });
 
     // ---- S: the rite. A glowing ring is drawn, two shades answer the call (S - D) ----
@@ -2177,7 +2187,7 @@ void main(){
       // two shades rise out of the ring on either side
       [-1, 1].forEach((d, i) => {
         const sh = actor(moverEl, vmin * (portrait ? 0.34 : 0.3), cx + d * rx * 0.5, cy - vmin * 0.05, "wd-shade");
-        sh.animate([{ transform: "translateY(40%) scale(.5)", opacity: 0 }, { transform: "translateY(0) scale(1)", opacity: 1, offset: 0.35 }, { transform: "translateY(-3%) scale(1.04)", opacity: 0.9 }], { duration: WD.D - WD.S - 600 - i * 200, delay: 1000 + i * 250, easing: "cubic-bezier(.2,.9,.2,1)", fill: "both" });
+        sh.animate([{ transform: "translateY(40%) scale(.5)", opacity: 0 }, { transform: "translateY(0) scale(1)", opacity: 1, offset: 0.35 }, { transform: "translateY(-3%) scale(1.04)", opacity: 0.9 }], { duration: 900, delay: 2000 + i * 400, easing: "cubic-bezier(.2,.9,.2,1)", fill: "both" });
         el("div", "wd-beam", r).style.cssText = `left:${cx + d * rx * 0.5 - vmin * 0.05}px;top:${cy - vh * 0.5}px;width:${vmin * 0.1}px;height:${vh * 0.5}px`;
       });
       // motes streaming into the circle
@@ -2191,14 +2201,15 @@ void main(){
       }
       r.animate([{ transform: "scale(1)" }, { transform: "scale(1.12)" }], { duration: WD.D - WD.S, easing: "ease-in", fill: "forwards" });
       shake(stage, 5, 600);
-      at(1000, () => say("Come forth."));
-      at(1700, () => { flash(layer, "#bcd8ff", 140); say("<b>Divine Guardian</b> — answer the crown."); });
+      chant("I open the door that was never meant to open.");
+      at(1900, () => chant("Rise from the hollow. Hear the crown."));
+      at(3000, () => { flash(layer, "#bcd8ff", 140); chant("<b>Answer — IVORY REVENANT.</b>"); });
     });
 
     // ---- D: the stone hand rises toward the camera (D - E) ----
     at(WD.D, () => {
       const d = cut("radial-gradient(ellipse at 50% 70%, #3a4658 0, #0b1018 62%, #020306 100%)");
-      const hand = wardenHand();
+      const hand = revenantHand();
       const hh = vh * (portrait ? 0.95 : 1.15);
       hand.style.cssText = `position:absolute;left:${vw / 2 - hh * 0.36}px;top:${vh - hh * 0.2}px;height:${hh}px;width:${hh * 0.727}px;z-index:2;overflow:visible`;
       d.append(hand);
@@ -2208,7 +2219,7 @@ void main(){
       dust(d, vw / 2, vh * 0.95, 40, vw * 0.9, 1200);
       shake(stage, 12, 500);
       flash(layer, "#dfe9ff", 120);
-      say("<b>WARDEN OF THE SIXTY-FOUR</b>");
+      say("<b>THE IVORY REVENANT</b>");
       sub.classList.add("wd-big");
     });
 
@@ -2219,7 +2230,7 @@ void main(){
         const ksize = vmin * (portrait ? 0.62 : 0.52);
         const king = actor(kingEl, ksize, vw / 2, vh * 0.54, "wd-king");
         king.style.zIndex = "4";
-        const hand = wardenHand();
+        const hand = revenantHand();
         const hh = vmin * 1.5;
         hand.style.cssText = `position:absolute;left:${vw / 2 - hh * 0.36}px;top:${vh * 0.54 + ksize * 0.3 - hh * (175 / 330)}px;height:${hh}px;width:${hh * 0.727}px;z-index:3;overflow:visible`;
         e.append(hand);
@@ -2246,11 +2257,11 @@ void main(){
         sub.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: "forwards" });
       });
       at(WD.END - 200, () => flash(layer, "#ffffff", 260));
-      at(WD.END, () => { stage.remove(); boardFrame.style.filter = ""; resolve(); });
+      at(WD.END, () => { try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) { /* ignore */ } stage.remove(); boardFrame.style.filter = ""; resolve(); });
     });
   }
 
-  const RUNNERS = { edit, shatter, fall, glitch, malevolent, hollow, titan, slayer, warden, "hollow-fired": (ctx) => hollow(ctx, true) };
+  const RUNNERS = { edit, shatter, fall, glitch, malevolent, hollow, titan, slayer, revenant, "hollow-fired": (ctx) => hollow(ctx, true) };
 
   // options: {style, sound, winner, kingSquareEl, moverSquareEl, boardFrame}
   // Resolves when the finisher is done so the caller can show the result.
@@ -2293,7 +2304,7 @@ void main(){
 
     const col = options.kingCol ?? 4;
     const moverPiece = options.moverSquareEl?.querySelector(".piece") || null;
-    const ctx = { layer, kingRect, kingEl: kingPiece, moverEl: moverPiece, boardFrame: options.boardFrame, kingCol: col };
+    const ctx = { layer, kingRect, kingEl: kingPiece, moverEl: moverPiece, boardFrame: options.boardFrame, kingCol: col, sound: !!options.sound };
     const impact = RUNNERS[style](ctx);
 
     return impact.then(() => new Promise((resolve) => {

@@ -361,7 +361,7 @@
 .wd-sub { position: absolute; left: 0; right: 0; bottom: 14%; text-align: center; z-index: 7; font: italic 600 clamp(18px, 3.4vw, 40px) Georgia, "Times New Roman", serif; letter-spacing: .12em; color: #e9f0ff; text-shadow: 0 2px 10px #000, 0 0 18px #6fa4ff88; padding: 0 6%; }
 .wd-sub b { font-weight: 900; color: #fff; }
 .wd-sub.wd-big { font-size: clamp(18px, 3.6vw, 44px); font-style: normal; letter-spacing: .12em; }
-.mate-banner-warden .mate-word { font-family: Georgia, serif; letter-spacing: .14em; color: #f1ecd8; -webkit-text-stroke: 2px #12151c; paint-order: stroke fill; text-shadow: 0 0 24px #9ec4ff; }
+.mate-banner-revenant .mate-word { font-family: Georgia, serif; letter-spacing: .14em; color: #f1ecd8; -webkit-text-stroke: 2px #12151c; paint-order: stroke fill; text-shadow: 0 0 24px #9ec4ff; }
 
 .wd-ring { position: absolute; left: 0; top: 0; overflow: visible; }
 .wd-ringl { fill: none; stroke: #cfe3ff; stroke-width: 3; stroke-dasharray: 3000; stroke-dashoffset: 3000; animation: wdRing 1.4s ease-out forwards; filter: drop-shadow(0 0 8px #7fb0ff); }
