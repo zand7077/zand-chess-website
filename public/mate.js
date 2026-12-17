@@ -1993,7 +1993,7 @@ void main(){
 
   // "Revenant Mate": an original summoning sequence. The mating piece calls a colossal stone
   // hand up through the cracked floor and it closes on the king.
-  const WD = { A: 0, B: 1400, C: 2600, S: 3600, D: 7600, E: 8500, END: 9500 };
+  const WD = { A: 0, B: 1400, C: 2600, S: 3600, D: 7600, E: 8500, END: 11500 };
 
   function revenantSound(ctx, now) {
     const master = ctx.createGain();
@@ -2041,9 +2041,12 @@ void main(){
     burst(S(WD.C) + 0.3, S(WD.S - WD.C), 80, 380, 0.5, "lowpass");
     thump(S(WD.D), 0.9, 50, 1);
     burst(S(WD.D), 0.9, 900, 90, 0.5);
-    thump(S(WD.E), 1.1, 46, 1.1);
-    burst(S(WD.E), 0.7, 5000, 200, 0.7);
-    burst(S(WD.E) + 0.05, 1.4, 600, 60, 0.4, "lowpass");
+    // the squeeze: a groan that climbs, then the detonation
+    burst(S(WD.E) + 0.45, 1.1, 90, 900, 0.45, "bandpass");
+    { const o = ctx.createOscillator(); const g = ctx.createGain(); o.type = "sawtooth"; o.frequency.setValueAtTime(40, now + S(WD.E) + 0.4); o.frequency.exponentialRampToValueAtTime(220, now + S(WD.E) + 1.55); env(g, S(WD.E) + 0.4, 0.22, 1.1, 1.2); o.connect(g).connect(master); o.start(now + S(WD.E) + 0.4); o.stop(now + S(WD.E) + 1.7); }
+    thump(S(WD.E) + 1.55, 1.1, 46, 1.2);
+    burst(S(WD.E) + 1.55, 0.8, 5000, 200, 0.75);
+    burst(S(WD.E) + 1.6, 1.6, 600, 60, 0.45, "lowpass");
   }
 
   function revenantHand() {
@@ -2150,13 +2153,13 @@ void main(){
       svg.innerHTML = lines + `<circle cx="${px}" cy="${py}" r="${vmin * 0.012}" fill="#fff"/>`;
       c.append(svg);
       
-      // speed lines drawing in on the point (transform-only, so they stay cheap)
-      for (let i = 0; i < LITE_N(12); i += 1) {
-        const l = el("div", "wd-speed", c);
-        const ang = Math.random() * 360;
-        Object.assign(l.style, { left: `${px}px`, top: `${py}px`, width: `${vmin * (0.3 + Math.random() * 0.6)}px`, transform: `rotate(${ang}deg)` });
+      // anime speed lines rushing in on the point: tapered, transform/opacity only
+      for (let i = 0; i < LITE_N(30); i += 1) {
+        const L = vmin * (0.5 + Math.random() * 0.7);
+        const l = el("div", "wd-speed2", c);
+        Object.assign(l.style, { left: `${px}px`, top: `${py}px`, width: `${L}px`, height: `${2 + Math.random() * 4}px`, transform: `rotate(${(i / 30) * 360 + Math.random() * 10}deg)` });
         const inner = el("i", "", l);
-        inner.animate([{ transform: "scaleX(0)", opacity: 0 }, { transform: "scaleX(1)", opacity: 0.8, offset: 0.5 }, { transform: "scaleX(1)", opacity: 0 }], { duration: 500 + Math.random() * 300, delay: 200 + Math.random() * 600, fill: "both" });
+        inner.animate([{ transform: `translateX(${L * 1.5}px)`, opacity: 0 }, { transform: `translateX(${L * 0.7}px)`, opacity: 0.95, offset: 0.35 }, { transform: `translateX(${L * 0.12}px)`, opacity: 0 }], { duration: 360 + Math.random() * 240, delay: Math.random() * 700, iterations: 2, easing: "cubic-bezier(.3,0,.9,.6)", fill: "both" });
       }
       shake(stage, 4, 700);
       chant("By every piece that fell for me —");
@@ -2185,12 +2188,36 @@ void main(){
       r.append(ring);
       // the summoner stands at the rim
       actor(moverEl, vmin * 0.2, cx - rx * 1.25, cy - vmin * 0.02, "wd-cold");
-      // two shades rise out of the ring on either side
+      // two shades rise out of the ring, flicker and trail wisps, then rush together at the centre
       [-1, 1].forEach((d, i) => {
-        const sh = actor(moverEl, vmin * (portrait ? 0.34 : 0.3), cx + d * rx * 0.5, cy - vmin * 0.05, "wd-shade");
-        sh.animate([{ transform: "translateY(40%) scale(.5)", opacity: 0 }, { transform: "translateY(0) scale(1)", opacity: 1, offset: 0.35 }, { transform: "translateY(-3%) scale(1.04)", opacity: 0.9 }], { duration: 900, delay: 2000 + i * 400, easing: "cubic-bezier(.2,.9,.2,1)", fill: "both" });
-        el("div", "wd-beam", r).style.cssText = `left:${cx + d * rx * 0.5 - vmin * 0.05}px;top:${cy - vh * 0.5}px;width:${vmin * 0.1}px;height:${vh * 0.5}px`;
+        const sx = cx + d * rx * 0.5;
+        const sy = cy - vmin * 0.05;
+        const ssize = vmin * (portrait ? 0.34 : 0.3);
+        const sh = actor(moverEl, ssize, sx, sy, "wd-shade");
+        const rise = 2000 + i * 400;
+        sh.animate([{ transform: "translateY(40%) scale(.5)", opacity: 0 }, { transform: "translateY(0) scale(1)", opacity: 1, offset: 0.35 }, { transform: "translateY(-3%) scale(1.04)", opacity: 0.9 }], { duration: 900, delay: rise, easing: "cubic-bezier(.2,.9,.2,1)", fill: "both" });
+        el("div", "wd-beam", r).style.cssText = `left:${sx - vmin * 0.05}px;top:${cy - vh * 0.5}px;width:${vmin * 0.1}px;height:${vh * 0.5}px`;
+        // wisps streaming up off the shade
+        for (let k = 0; k < LITE_N(7); k += 1) {
+          const w = el("div", "wd-wisp", r);
+          Object.assign(w.style, { left: `${sx + (Math.random() - 0.5) * ssize * 0.7}px`, top: `${sy}px`, height: `${vmin * (0.1 + Math.random() * 0.14)}px` });
+          w.animate([{ transform: "translateY(0)", opacity: 0 }, { opacity: 0.8, offset: 0.25 }, { transform: `translateY(${-vmin * 0.4}px)`, opacity: 0 }], { duration: 900 + Math.random() * 500, delay: rise + 500 + Math.random() * 600, iterations: 2, fill: "both", easing: "ease-out" });
+        }
+        // at the end of the rite they dash together, leaving afterimages
+        const go = WD.D - WD.S - 650;
+        at(go, () => {
+          for (let k = 0; k < (LITE ? 3 : 6); k += 1) {
+            at(k * 60, () => {
+              const t = k / 6;
+              const gh = actor(moverEl, ssize, sx - d * rx * 0.5 * t * 1.2, sy, "wd-shade");
+              gh.animate([{ opacity: 0.55 }, { opacity: 0 }], { duration: 320, fill: "forwards" });
+              at(340, () => gh.remove());
+            });
+          }
+          sh.animate([{ transform: "translateY(-3%) scale(1.04)", opacity: 0.9 }, { transform: `translate(${-d * rx * 0.5}px, 0) scale(1.15)`, opacity: 1, offset: 0.85 }, { transform: `translate(${-d * rx * 0.5}px, 0) scale(.4)`, opacity: 0 }], { duration: 450, easing: "cubic-bezier(.6,0,.9,.4)", fill: "forwards" });
+        });
       });
+      at(WD.D - WD.S - 200, () => { flash(layer, "#e8f1ff", 160); shake(stage, 12, 260); });
       // motes streaming into the circle
       for (let i = 0; i < LITE_N(34); i += 1) {
         const m = el("div", "wd-dust", r);
@@ -2251,35 +2278,49 @@ void main(){
         hand.style.cssText = `position:absolute;left:${vw / 2 - hh * 0.36}px;top:${vh * 0.54 + ksize * 0.3 - hh * (175 / 330)}px;height:${hh}px;width:${hh * 0.727}px;z-index:3;overflow:visible`;
         e.append(hand);
         hand.animate([{ transform: "translateY(45%)", opacity: 0 }, { transform: "translateY(0)", opacity: 1, offset: 0.4 }, { transform: "translateY(0)", opacity: 1 }], { duration: 420, easing: "cubic-bezier(.2,.9,.2,1)", fill: "forwards" });
-        hand.querySelectorAll(".wd-fing").forEach((f, i) => f.animate([{ transform: `rotate(${(i - 1.5) * 9}deg) scaleY(1)` }, { transform: `rotate(${(1.5 - i) * 30}deg) scaleY(.7)` }], { duration: 300, delay: 260, easing: "cubic-bezier(.6,0,.9,.4)", fill: "forwards" }));
-        hand.querySelector(".wd-thumb").animate([{ transform: "rotate(0)" }, { transform: "rotate(38deg)" }], { duration: 300, delay: 260, fill: "forwards" });
-        // the squeeze: instant hit, shards, king breaks
-        // the king cracks under the grip before it bursts
-        at(380, () => {
-          const cr = document.createElementNS(SVGNS, "svg");
-          cr.setAttribute("class", "wd-kcrack");
-          cr.setAttribute("viewBox", "0 0 100 100");
-          cr.style.cssText = `position:absolute;left:${vw / 2 - ksize / 2}px;top:${vh * 0.54 - ksize / 2}px;width:${ksize}px;height:${ksize}px;z-index:5`;
-          cr.innerHTML = '<path d="M50,8 L46,28 L56,42 L44,58 L54,74 L48,94" fill="none" stroke="#12151c" stroke-width="2.2"/><path d="M46,28 L30,36 L22,52 M56,42 L72,48 L80,62 M44,58 L28,70" fill="none" stroke="#12151c" stroke-width="1.6"/>';
-          e.append(cr);
-          shake(stage, 8, 180);
-          giant.querySelector(".wd-eyes").classList.add("wd-flare");
-        });
-        at(560, () => {
+        hand.querySelectorAll(".wd-fing").forEach((f, i) => f.animate([{ transform: `rotate(${(i - 1.5) * 9}deg) scaleY(1)` }, { transform: `rotate(${(1.5 - i) * 30}deg) scaleY(.7)` }], { duration: 800, delay: 450, easing: "cubic-bezier(.5,0,.8,.4)", fill: "forwards" }));
+        hand.querySelector(".wd-thumb").animate([{ transform: "rotate(0)" }, { transform: "rotate(38deg)" }], { duration: 800, delay: 450, fill: "forwards" });
+        // the squeeze: the fist closes slowly, light leaks through, the king shudders...
+        const fistGlow = el("div", "wd-fistglow", e);
+        fistGlow.style.cssText = `left:${vw / 2 - ksize * 0.7}px;top:${vh * 0.54 - ksize * 0.7}px;width:${ksize * 1.4}px;height:${ksize * 1.4}px`;
+        fistGlow.animate([{ opacity: 0, transform: "scale(.6)" }, { opacity: 1, transform: "scale(1.1)" }], { duration: 900, delay: 700, easing: "ease-in", fill: "both" });
+        at(700, () => {
           king.style.zIndex = "2";
-          flash(layer, "#ffffff", 200);
-          shake(stage, 18, 500);
-          king.animate([{ transform: "scale(1)", opacity: 1 }, { transform: "scale(.5, .35)", opacity: 1, offset: 0.4 }, { transform: "scale(.2,.1)", opacity: 0 }], { duration: 480, easing: "ease-in", fill: "forwards" });
-          hand.animate([{ transform: "scale(1)" }, { transform: "scale(.94)" }, { transform: "scale(.96)" }], { duration: 600, fill: "forwards" });
-          for (let i = 0; i < LITE_N(26); i += 1) {
+          giant.querySelector(".wd-eyes").classList.add("wd-flare");
+          const cr = document.createElementNS(SVGNS, "svg");
+          cr.setAttribute("viewBox", "0 0 100 100");
+          cr.style.cssText = `position:absolute;left:${vw / 2 - ksize * 0.5}px;top:${vh * 0.54 - ksize * 0.5}px;width:${ksize}px;height:${ksize}px;z-index:6`;
+          cr.innerHTML = '<g fill="none" stroke="#fff" stroke-linecap="round"><path class="wd-lk" d="M50,6 L46,28 L56,42 L44,58 L54,74 L48,96" stroke-width="2.6"/><path class="wd-lk" d="M46,28 L28,36 L18,54 M56,42 L74,46 L84,64 M44,58 L26,72 M54,74 L72,84" stroke-width="1.8" style="animation-delay:.25s"/></g>';
+          e.append(cr);
+          for (let k = 0; k < 7; k += 1) at(k * 110, () => shake(stage, 3 + k * 2, 120));
+          king.animate([{ transform: "scale(1)" }, { transform: "scale(.97) translateX(-3px)" }, { transform: "scale(.93) translateX(3px)" }, { transform: "scale(.88) translateX(-3px)" }, { transform: "scale(.82) translateX(3px)" }], { duration: 800, fill: "forwards" });
+        });
+        // ...then it detonates
+        at(1550, () => {
+          flash(layer, "#ffffff", 240);
+          shake(stage, 22, 650);
+          king.remove();
+          [["polygon(0 0, 100% 0, 100% 34%, 0 66%)", -1, -1], ["polygon(0 66%, 100% 34%, 100% 100%, 0 100%)", 1, 1]].forEach(([clip, dx, dy]) => {
+            const half = cloneOf(kingEl, { left: vw / 2 - ksize * 0.41, top: vh * 0.54 - ksize * 0.41, width: ksize * 0.82, height: ksize * 0.82 }, e, "mate-piece wd-actor wd-king");
+            half.style.clipPath = clip; half.style.zIndex = "5";
+            half.animate([{ transform: "translate(0,0) rotate(0)", opacity: 1 }, { transform: `translate(${dx * vmin * 0.5}px, ${dy * vmin * 0.2 + vmin * 0.5}px) rotate(${dx * 40}deg)`, opacity: 0 }], { duration: 900, easing: "cubic-bezier(.1,.7,.3,1)", fill: "forwards" });
+            at(940, () => half.remove());
+          });
+          [0, 140].forEach((dl) => { const ring = el("div", "wd-shock", e); ring.style.cssText = `left:${vw / 2}px;top:${vh * 0.54}px`; ring.animate([{ transform: "translate(-50%,-50%) scale(.1)", opacity: 1 }, { transform: `translate(-50%,-50%) scale(${vmin / 60})`, opacity: 0 }], { duration: 700, delay: dl, easing: "cubic-bezier(.1,.8,.3,1)", fill: "both" }); });
+          hand.querySelectorAll(".wd-fing").forEach((f, i) => f.animate([{ transform: `rotate(${(1.5 - i) * 30}deg) scaleY(.7)` }, { transform: `rotate(${(i - 1.5) * 26}deg) scaleY(1.05)` }], { duration: 260, easing: "cubic-bezier(.1,.9,.2,1)", fill: "forwards" }));
+          hand.animate([{ transform: "scale(1)" }, { transform: "scale(1.06) translateY(-3%)" }], { duration: 260, fill: "forwards" });
+          fistGlow.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: "forwards" });
+          giant.animate([{ transform: "scale(1.04)" }, { transform: "scale(1.1) translateY(-2%)" }], { duration: 500, easing: "ease-out", fill: "forwards" });
+          for (let i = 0; i < LITE_N(34); i += 1) {
             const sh = el("div", "wd-shard", e);
             const sz = 6 + Math.random() * 20;
             const ang = Math.random() * Math.PI * 2;
-            const dd = vmin * (0.25 + Math.random() * 0.7);
+            const dd = vmin * (0.25 + Math.random() * 0.8);
             Object.assign(sh.style, { left: `${vw / 2}px`, top: `${vh * 0.54}px`, width: `${sz}px`, height: `${sz * 0.6}px` });
-            sh.animate([{ transform: "translate(0,0) rotate(0)", opacity: 1 }, { transform: `translate(${Math.cos(ang) * dd}px, ${Math.sin(ang) * dd + 60}px) rotate(${Math.random() * 720}deg)`, opacity: 0 }], { duration: 700 + Math.random() * 600, easing: "cubic-bezier(.15,.8,.3,1)", fill: "forwards" });
+            sh.animate([{ transform: "translate(0,0) rotate(0)", opacity: 1 }, { transform: `translate(${Math.cos(ang) * dd}px, ${Math.sin(ang) * dd + 80}px) rotate(${Math.random() * 720}deg)`, opacity: 0 }], { duration: 800 + Math.random() * 700, easing: "cubic-bezier(.15,.8,.3,1)", fill: "forwards" });
+            at(1600, () => sh.remove());
           }
-          dust(e, vw / 2, vh * 0.58, 30, vw * 0.8, 1100);
+          dust(e, vw / 2, vh * 0.58, 36, vw * 0.8, 1300);
         });
         sub.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: "forwards" });
       });

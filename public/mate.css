@@ -380,3 +380,10 @@
 .wd-eyes i { width: 7%; height: 3.2%; min-height: 6px; border-radius: 50%; background: #05070b; box-shadow: 0 0 0 3px #12151c, 0 0 18px 4px #7fb0ff; transform: skewY(-8deg); }
 .wd-eyes i:last-child { transform: skewY(8deg); }
 .wd-eyes.wd-flare i { background: #fff; box-shadow: 0 0 0 3px #12151c, 0 0 40px 14px #9ec4ff; }
+
+.wd-speed2 { position: absolute; transform-origin: 0 50%; pointer-events: none; }
+.wd-speed2 i { display: block; width: 100%; height: 100%; background: linear-gradient(90deg, #0000, #fff); clip-path: polygon(0 45%, 100% 0, 100% 100%, 0 55%); will-change: transform, opacity; }
+.wd-wisp { position: absolute; width: 3px; border-radius: 3px; background: linear-gradient(to top, #cfe3ff, #0000); pointer-events: none; transform-origin: 50% 100%; margin-top: -4px; }
+.wd-fistglow { position: absolute; border-radius: 50%; background: radial-gradient(circle, #fff 0, #bcd8ffcc 30%, #0000 68%); z-index: 4; pointer-events: none; }
+.wd-lk { stroke-dasharray: 260; stroke-dashoffset: 260; animation: wdCrack .5s ease-out forwards; filter: none; }
+.wd-shock { position: absolute; width: 60px; height: 60px; border-radius: 50%; border: 5px solid #fff; box-shadow: 0 0 20px #9ec4ff; z-index: 6; pointer-events: none; }
