@@ -2140,8 +2140,8 @@ void main(){
       svg.setAttribute("class", "wd-cracks");
       svg.setAttribute("width", vw); svg.setAttribute("height", vh);
       let lines = "";
-      for (let i = 0; i < 26; i += 1) {
-        const ang = (i / 26) * Math.PI * 2 + Math.random() * 0.2;
+      for (let i = 0; i < (LITE ? 10 : 14); i += 1) {
+        const ang = (i / 14) * Math.PI * 2 + Math.random() * 0.2;
         const len = vmin * (0.5 + Math.random() * 0.9);
         const mx = px + Math.cos(ang) * len * 0.5 + (Math.random() - 0.5) * 20;
         const my = py + Math.sin(ang) * len * 0.25 + (Math.random() - 0.5) * 12;
@@ -2149,13 +2149,14 @@ void main(){
       }
       svg.innerHTML = lines + `<circle cx="${px}" cy="${py}" r="${vmin * 0.012}" fill="#fff"/>`;
       c.append(svg);
-      svg.animate([{ transform: "scale(.6)", opacity: 0 }, { transform: "scale(1)", opacity: 1, offset: 0.4 }], { duration: WD.D - WD.C, easing: "cubic-bezier(.1,.8,.2,1)", fill: "forwards", transformOrigin: `${px}px ${py}px` });
-      // speed lines drawing in on the point
-      for (let i = 0; i < LITE_N(22); i += 1) {
+      
+      // speed lines drawing in on the point (transform-only, so they stay cheap)
+      for (let i = 0; i < LITE_N(12); i += 1) {
         const l = el("div", "wd-speed", c);
         const ang = Math.random() * 360;
         Object.assign(l.style, { left: `${px}px`, top: `${py}px`, width: `${vmin * (0.3 + Math.random() * 0.6)}px`, transform: `rotate(${ang}deg)` });
-        l.animate([{ opacity: 0, transformOrigin: "0 50%", clipPath: "inset(0 100% 0 0)" }, { opacity: 0.8, clipPath: "inset(0 0 0 0)", offset: 0.5 }, { opacity: 0, clipPath: "inset(0 0 0 100%)" }], { duration: 500 + Math.random() * 300, delay: 200 + Math.random() * 600, fill: "both" });
+        const inner = el("i", "", l);
+        inner.animate([{ transform: "scaleX(0)", opacity: 0 }, { transform: "scaleX(1)", opacity: 0.8, offset: 0.5 }, { transform: "scaleX(1)", opacity: 0 }], { duration: 500 + Math.random() * 300, delay: 200 + Math.random() * 600, fill: "both" });
       }
       shake(stage, 4, 700);
       chant("By every piece that fell for me —");
@@ -2206,9 +2207,21 @@ void main(){
       at(3000, () => { flash(layer, "#bcd8ff", 140); chant("<b>Answer — IVORY REVENANT.</b>"); });
     });
 
+    // the Ivory Revenant itself: a colossal, stone-white version of the mating piece with hollow eyes
+    const colossus = (parent, startAt, rise = true) => {
+      const size = vmin * (portrait ? 1.5 : 1.35);
+      const c = actor(moverEl, size, vw / 2, vh * 0.36, "wd-colossus");
+      parent.append(c);
+      const eyes = el("div", "wd-eyes", c);
+      eyes.innerHTML = "<i></i><i></i>";
+      if (rise) c.animate([{ transform: "translateY(35%) scale(.9)", opacity: 0 }, { opacity: 1, offset: 0.3 }, { transform: "translateY(0) scale(1)", opacity: 1 }], { duration: WD.E - WD.D, easing: "cubic-bezier(.2,.7,.2,1)", fill: "forwards" });
+      return c;
+    };
+
     // ---- D: the stone hand rises toward the camera (D - E) ----
     at(WD.D, () => {
       const d = cut("radial-gradient(ellipse at 50% 70%, #3a4658 0, #0b1018 62%, #020306 100%)");
+      colossus(d, 0);
       const hand = revenantHand();
       const hh = vh * (portrait ? 0.95 : 1.15);
       hand.style.cssText = `position:absolute;left:${vw / 2 - hh * 0.36}px;top:${vh - hh * 0.2}px;height:${hh}px;width:${hh * 0.727}px;z-index:2;overflow:visible`;
@@ -2228,6 +2241,9 @@ void main(){
       at(WD.E, () => {
         const e = cut("radial-gradient(circle at 50% 50%, #4a5a70 0, #0c121b 65%, #020306 100%)");
         const ksize = vmin * (portrait ? 0.62 : 0.52);
+        const giant = colossus(e, 0, false);
+        giant.style.zIndex = "1";
+        giant.animate([{ transform: "scale(1)" }, { transform: "scale(1.08) translateY(3%)" }], { duration: WD.END - WD.E, easing: "ease-in", fill: "forwards" });
         const king = actor(kingEl, ksize, vw / 2, vh * 0.54, "wd-king");
         king.style.zIndex = "4";
         const hand = revenantHand();
@@ -2238,6 +2254,17 @@ void main(){
         hand.querySelectorAll(".wd-fing").forEach((f, i) => f.animate([{ transform: `rotate(${(i - 1.5) * 9}deg) scaleY(1)` }, { transform: `rotate(${(1.5 - i) * 30}deg) scaleY(.7)` }], { duration: 300, delay: 260, easing: "cubic-bezier(.6,0,.9,.4)", fill: "forwards" }));
         hand.querySelector(".wd-thumb").animate([{ transform: "rotate(0)" }, { transform: "rotate(38deg)" }], { duration: 300, delay: 260, fill: "forwards" });
         // the squeeze: instant hit, shards, king breaks
+        // the king cracks under the grip before it bursts
+        at(380, () => {
+          const cr = document.createElementNS(SVGNS, "svg");
+          cr.setAttribute("class", "wd-kcrack");
+          cr.setAttribute("viewBox", "0 0 100 100");
+          cr.style.cssText = `position:absolute;left:${vw / 2 - ksize / 2}px;top:${vh * 0.54 - ksize / 2}px;width:${ksize}px;height:${ksize}px;z-index:5`;
+          cr.innerHTML = '<path d="M50,8 L46,28 L56,42 L44,58 L54,74 L48,94" fill="none" stroke="#12151c" stroke-width="2.2"/><path d="M46,28 L30,36 L22,52 M56,42 L72,48 L80,62 M44,58 L28,70" fill="none" stroke="#12151c" stroke-width="1.6"/>';
+          e.append(cr);
+          shake(stage, 8, 180);
+          giant.querySelector(".wd-eyes").classList.add("wd-flare");
+        });
         at(560, () => {
           king.style.zIndex = "2";
           flash(layer, "#ffffff", 200);
