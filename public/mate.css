@@ -362,3 +362,13 @@
 .wd-sub b { font-weight: 900; color: #fff; }
 .wd-sub.wd-big { font-size: clamp(18px, 3.6vw, 44px); font-style: normal; letter-spacing: .12em; }
 .mate-banner-warden .mate-word { font-family: Georgia, serif; letter-spacing: .14em; color: #f1ecd8; -webkit-text-stroke: 2px #12151c; paint-order: stroke fill; text-shadow: 0 0 24px #9ec4ff; }
+
+.wd-ring { position: absolute; left: 0; top: 0; overflow: visible; }
+.wd-ringl { fill: none; stroke: #cfe3ff; stroke-width: 3; stroke-dasharray: 3000; stroke-dashoffset: 3000; animation: wdRing 1.4s ease-out forwards; filter: drop-shadow(0 0 8px #7fb0ff); }
+.wd-ring2 { animation-delay: .5s; }
+@keyframes wdRing { to { stroke-dashoffset: 0; } }
+.wd-rune { stroke: #cfe3ff; stroke-width: 3; stroke-linecap: round; opacity: 0; animation: wdRune .5s ease-out forwards; filter: drop-shadow(0 0 6px #7fb0ff); }
+@keyframes wdRune { to { opacity: 1; } }
+.wd-shade .piece { filter: brightness(8) saturate(0) drop-shadow(0 0 22px #9ec4ff) drop-shadow(0 0 60px #6fa4ff); opacity: .85; animation: wdPulse .5s ease-in-out infinite alternate; }
+@keyframes wdPulse { from { opacity: .6; } to { opacity: 1; } }
+.wd-beam { position: absolute; background: linear-gradient(to top, #9ec4ff88, #0000); }

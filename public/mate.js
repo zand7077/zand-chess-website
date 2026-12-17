@@ -1993,7 +1993,7 @@ void main(){
 
   // "Warden Mate": an original summoning sequence. The mating piece calls a colossal stone
   // hand up through the cracked floor and it closes on the king.
-  const WD = { A: 0, B: 1000, C: 1900, D: 3000, E: 3900, END: 4900 };
+  const WD = { A: 0, B: 1000, C: 1900, S: 3000, D: 4900, E: 5800, END: 6800 };
 
   function wardenSound(ctx, now) {
     const master = ctx.createGain();
@@ -2033,9 +2033,12 @@ void main(){
       env(g, at, peak, Math.min(0.05, len / 3), len); src.connect(f).connect(g).connect(master); src.start(now + at);
     };
     // slow heartbeat, then ground cracks, then the rise and the crush
-    [0.2, 0.55, 1.15, 1.5].forEach((t) => thump(t, 0.5, 60, 0.35));
+    [0.2, 0.55, 1.15, 1.5, 3.3, 3.75, 4.1, 4.4, 4.6, 4.75].forEach((t, i) => thump(t, 0.4 + i * 0.03, 60, 0.35));
+    // the summoning rite: a rising shimmer and two arrival hits
+    burst(S(WD.S), S(WD.D - WD.S), 400, 4200, 0.22);
+    thump(S(WD.S) + 0.9, 0.7, 55, 0.8); thump(S(WD.S) + 1.25, 0.7, 55, 0.8);
     for (let i = 0; i < 9; i += 1) burst(S(WD.C) + i * 0.1 + Math.random() * 0.05, 0.08, 3000, 700, 0.16, "highpass");
-    burst(S(WD.C) + 0.3, S(WD.D - WD.C), 80, 380, 0.5, "lowpass");
+    burst(S(WD.C) + 0.3, S(WD.S - WD.C), 80, 380, 0.5, "lowpass");
     thump(S(WD.D), 0.9, 50, 1);
     burst(S(WD.D), 0.9, 900, 90, 0.5);
     thump(S(WD.E), 1.1, 46, 1.1);
@@ -2146,7 +2149,50 @@ void main(){
       }
       shake(stage, 4, 700);
       say("Rise, <b>Warden of the Sixty-Four</b>.");
-      ctx._wd = { px, py };
+    });
+
+    // ---- S: the rite. A glowing ring is drawn, two shades answer the call (S - D) ----
+    at(WD.S, () => {
+      const r = cut("radial-gradient(ellipse at 50% 62%, #17283d 0, #070b12 60%, #020306 100%)");
+      const floor = el("div", "wd-floor", r);
+      floor.style.top = `${vh * 0.46}px`;
+      const cx = vw / 2;
+      const cy = vh * (portrait ? 0.66 : 0.68);
+      const rx = vw * (portrait ? 0.42 : 0.26);
+      const ry = rx * 0.32;
+      const ring = document.createElementNS(SVGNS, "svg");
+      ring.setAttribute("class", "wd-ring");
+      ring.setAttribute("width", vw); ring.setAttribute("height", vh);
+      let marks = "";
+      for (let i = 0; i < 24; i += 1) {
+        const an = (i / 24) * Math.PI * 2;
+        const x1 = cx + Math.cos(an) * rx * 0.86; const y1 = cy + Math.sin(an) * ry * 0.86;
+        const x2 = cx + Math.cos(an) * rx * 1.12; const y2 = cy + Math.sin(an) * ry * 1.12;
+        marks += `<line class="wd-rune" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" style="animation-delay:${600 + i * 38}ms"/>`;
+      }
+      ring.innerHTML = `<ellipse class="wd-ringl" cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"/><ellipse class="wd-ringl wd-ring2" cx="${cx}" cy="${cy}" rx="${rx * 0.66}" ry="${ry * 0.66}"/>${marks}`;
+      r.append(ring);
+      // the summoner stands at the rim
+      actor(moverEl, vmin * 0.2, cx - rx * 1.25, cy - vmin * 0.02, "wd-cold");
+      // two shades rise out of the ring on either side
+      [-1, 1].forEach((d, i) => {
+        const sh = actor(moverEl, vmin * (portrait ? 0.34 : 0.3), cx + d * rx * 0.5, cy - vmin * 0.05, "wd-shade");
+        sh.animate([{ transform: "translateY(40%) scale(.5)", opacity: 0 }, { transform: "translateY(0) scale(1)", opacity: 1, offset: 0.35 }, { transform: "translateY(-3%) scale(1.04)", opacity: 0.9 }], { duration: WD.D - WD.S - 600 - i * 200, delay: 1000 + i * 250, easing: "cubic-bezier(.2,.9,.2,1)", fill: "both" });
+        el("div", "wd-beam", r).style.cssText = `left:${cx + d * rx * 0.5 - vmin * 0.05}px;top:${cy - vh * 0.5}px;width:${vmin * 0.1}px;height:${vh * 0.5}px`;
+      });
+      // motes streaming into the circle
+      for (let i = 0; i < LITE_N(34); i += 1) {
+        const m = el("div", "wd-dust", r);
+        const an = Math.random() * Math.PI * 2;
+        const dist = vmin * (0.5 + Math.random() * 0.6);
+        const s0 = 3 + Math.random() * 5;
+        Object.assign(m.style, { left: `${cx}px`, top: `${cy}px`, width: `${s0}px`, height: `${s0}px`, background: "#bcd8ff" });
+        m.animate([{ transform: `translate(${Math.cos(an) * dist}px, ${Math.sin(an) * dist * 0.5}px)`, opacity: 0 }, { opacity: 1, offset: 0.4 }, { transform: "translate(0,0)", opacity: 0 }], { duration: 900 + Math.random() * 700, delay: Math.random() * (WD.D - WD.S - 900), iterations: 1, easing: "ease-in", fill: "both" });
+      }
+      r.animate([{ transform: "scale(1)" }, { transform: "scale(1.12)" }], { duration: WD.D - WD.S, easing: "ease-in", fill: "forwards" });
+      shake(stage, 5, 600);
+      at(1000, () => say("Come forth."));
+      at(1700, () => { flash(layer, "#bcd8ff", 140); say("<b>Divine Guardian</b> — answer the crown."); });
     });
 
     // ---- D: the stone hand rises toward the camera (D - E) ----
