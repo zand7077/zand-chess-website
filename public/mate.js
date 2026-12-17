@@ -2292,14 +2292,13 @@ void main(){
         hand.style.cssText = `position:absolute;left:${vw / 2 - hh * 0.36}px;top:${vh * 0.54 + ksize * 0.3 - hh * (175 / 330)}px;height:${hh}px;width:${hh * 0.727}px;z-index:3;overflow:visible`;
         e.append(hand);
         hand.animate([{ transform: "translateY(45%)", opacity: 0 }, { transform: "translateY(0)", opacity: 1, offset: 0.4 }, { transform: "translateY(0)", opacity: 1 }], { duration: 420, easing: "cubic-bezier(.2,.9,.2,1)", fill: "forwards" });
-        hand.querySelectorAll(".wd-fing").forEach((f, i) => f.animate([{ transform: `rotate(${(i - 1.5) * 9}deg) scaleY(1)` }, { transform: `rotate(${(1.5 - i) * 30}deg) scaleY(.7)` }], { duration: 800, delay: 450, easing: "cubic-bezier(.5,0,.8,.4)", fill: "forwards" }));
-        hand.querySelector(".wd-thumb").animate([{ transform: "rotate(0)" }, { transform: "rotate(38deg)" }], { duration: 800, delay: 450, fill: "forwards" });
+        hand.querySelectorAll(".wd-fing").forEach((f, i) => f.animate([{ transform: `rotate(${(i - 1.5) * 9}deg) scaleY(1)` }, { transform: `rotate(${(1.5 - i) * 20}deg) scaleY(.82)` }], { duration: 800, delay: 450, easing: "cubic-bezier(.5,0,.8,.4)", fill: "forwards" }));
+        hand.querySelector(".wd-thumb").animate([{ transform: "rotate(0)" }, { transform: "rotate(26deg)" }], { duration: 800, delay: 450, fill: "forwards" });
         // the squeeze: the fist closes slowly, light leaks through, the king shudders...
         const fistGlow = el("div", "wd-fistglow", e);
         fistGlow.style.cssText = `left:${vw / 2 - ksize * 0.7}px;top:${vh * 0.54 - ksize * 0.7}px;width:${ksize * 1.4}px;height:${ksize * 1.4}px`;
         fistGlow.animate([{ opacity: 0, transform: "scale(.6)" }, { opacity: 1, transform: "scale(1.1)" }], { duration: 900, delay: 700, easing: "ease-in", fill: "both" });
         at(700, () => {
-          king.style.zIndex = "2";
           giant.querySelector(".wd-eyes").classList.add("wd-flare");
           const cr = document.createElementNS(SVGNS, "svg");
           cr.setAttribute("viewBox", "0 0 100 100");
@@ -2321,8 +2320,9 @@ void main(){
             at(940, () => half.remove());
           });
           [0, 140].forEach((dl) => { const ring = el("div", "wd-shock", e); ring.style.cssText = `left:${vw / 2}px;top:${vh * 0.54}px`; ring.animate([{ transform: "translate(-50%,-50%) scale(.1)", opacity: 1 }, { transform: `translate(-50%,-50%) scale(${vmin / 60})`, opacity: 0 }], { duration: 700, delay: dl, easing: "cubic-bezier(.1,.8,.3,1)", fill: "both" }); });
-          hand.querySelectorAll(".wd-fing").forEach((f, i) => f.animate([{ transform: `rotate(${(1.5 - i) * 30}deg) scaleY(.7)` }, { transform: `rotate(${(i - 1.5) * 26}deg) scaleY(1.05)` }], { duration: 260, easing: "cubic-bezier(.1,.9,.2,1)", fill: "forwards" }));
-          hand.animate([{ transform: "scale(1)" }, { transform: "scale(1.06) translateY(-3%)" }], { duration: 260, fill: "forwards" });
+          // the fist clenches tighter on the blast and holds, shuddering
+          hand.querySelectorAll(".wd-fing").forEach((f, i) => f.animate([{ transform: `rotate(${(1.5 - i) * 20}deg) scaleY(.82)` }, { transform: `rotate(${(1.5 - i) * 32}deg) scaleY(.66)` }], { duration: 200, easing: "cubic-bezier(.1,.9,.2,1)", fill: "forwards" }));
+          hand.animate([{ transform: "scale(1)" }, { transform: "scale(.93)" }, { transform: "scale(.95) translateX(2px)" }, { transform: "scale(.95) translateX(-2px)" }, { transform: "scale(.95)" }], { duration: 700, fill: "forwards" });
           fistGlow.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: "forwards" });
           giant.animate([{ transform: "scale(1.04)" }, { transform: "scale(1.1) translateY(-2%)" }], { duration: 500, easing: "ease-out", fill: "forwards" });
           for (let i = 0; i < LITE_N(34); i += 1) {
