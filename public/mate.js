@@ -2077,6 +2077,20 @@ void main(){
     const timers = [];
     const at = (ms, fn) => timers.push(window.setTimeout(fn, ms));
     const stage = el("div", "wd-stage", layer);
+    // adaptive quality: if frames run long, strip the filters for the rest of the sequence
+    let wdAlive = true;
+    const wdProbe = () => {
+      if (LITE || stage.classList.contains("wd-lite")) return;
+      let n = 0; let first = 0;
+      const tick = (t) => {
+        if (!wdAlive) return;
+        n += 1; if (n === 1) first = t;
+        if (n >= 5 && (n === 16 || t - first >= 400)) { if ((t - first) / (n - 1) > 26) stage.classList.add("wd-lite"); return; }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    };
+    [WD.B + 200, WD.C + 100, WD.S + 600, WD.S + 2400, WD.D + 150, WD.E + 200].forEach((ms) => window.setTimeout(wdProbe, ms));
     let current = null;
     const cut = (bg) => {
       const prev = current;
@@ -2143,8 +2157,8 @@ void main(){
       svg.setAttribute("class", "wd-cracks");
       svg.setAttribute("width", vw); svg.setAttribute("height", vh);
       let lines = "";
-      for (let i = 0; i < (LITE ? 10 : 14); i += 1) {
-        const ang = (i / 14) * Math.PI * 2 + Math.random() * 0.2;
+      for (let i = 0; i < (LITE ? 8 : 10); i += 1) {
+        const ang = (i / 10) * Math.PI * 2 + Math.random() * 0.2;
         const len = vmin * (0.5 + Math.random() * 0.9);
         const mx = px + Math.cos(ang) * len * 0.5 + (Math.random() - 0.5) * 20;
         const my = py + Math.sin(ang) * len * 0.25 + (Math.random() - 0.5) * 12;
@@ -2154,10 +2168,10 @@ void main(){
       c.append(svg);
       
       // anime speed lines rushing in on the point: tapered, transform/opacity only
-      for (let i = 0; i < LITE_N(30); i += 1) {
+      for (let i = 0; i < LITE_N(18); i += 1) {
         const L = vmin * (0.5 + Math.random() * 0.7);
         const l = el("div", "wd-speed2", c);
-        Object.assign(l.style, { left: `${px}px`, top: `${py}px`, width: `${L}px`, height: `${2 + Math.random() * 4}px`, transform: `rotate(${(i / 30) * 360 + Math.random() * 10}deg)` });
+        Object.assign(l.style, { left: `${px}px`, top: `${py}px`, width: `${L}px`, height: `${2 + Math.random() * 4}px`, transform: `rotate(${(i / 18) * 360 + Math.random() * 14}deg)` });
         const inner = el("i", "", l);
         inner.animate([{ transform: `translateX(${L * 1.5}px)`, opacity: 0 }, { transform: `translateX(${L * 0.7}px)`, opacity: 0.95, offset: 0.35 }, { transform: `translateX(${L * 0.12}px)`, opacity: 0 }], { duration: 360 + Math.random() * 240, delay: Math.random() * 700, iterations: 2, easing: "cubic-bezier(.3,0,.9,.6)", fill: "both" });
       }
@@ -2325,7 +2339,7 @@ void main(){
         sub.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: "forwards" });
       });
       at(WD.END - 200, () => flash(layer, "#ffffff", 260));
-      at(WD.END, () => { try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) { /* ignore */ } stage.remove(); boardFrame.style.filter = ""; resolve(); });
+      at(WD.END, () => { try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) { /* ignore */ } wdAlive = false; stage.remove(); boardFrame.style.filter = ""; resolve(); });
     });
   }
 
