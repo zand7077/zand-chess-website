@@ -6,7 +6,7 @@ let selectedPiece='P';
 let fenMetadata=['w','KQkq','-','0','1'];
 const pieceGlyph={P:'♙',N:'♘',B:'♗',R:'♖',Q:'♕',K:'♔',p:'♟︎',n:'♞',b:'♝',r:'♜',q:'♛',k:'♚'};
 function parseEditorFen(fen){
- const parts=fen.trim().split(/\\s+/); const rows=(parts[0]||'').split('/');
+ const parts=fen.trim().split(/\s+/); const rows=(parts[0]||'').split('/');
  if(rows.length!==8) throw Error('The room returned an invalid board position.');
  const board=[];
  for(const row of rows){let rank=[];for(const ch of row){if(/[1-8]/.test(ch))rank.push(...Array(Number(ch)).fill('.'));else rank.push(ch);}if(rank.length!==8)throw Error('The room returned an invalid board position.');board.push(...rank);}
