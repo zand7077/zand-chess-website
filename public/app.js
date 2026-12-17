@@ -853,7 +853,7 @@ function movePieceGhost(drag, x, y) {
 }
 
 function beginPiecePointer(event) {
-  if (event.button !== 0 || !state.game || state.busy || state.isSpectator ||
+  if (event.button !== 0 || !state.game || state.game.adminBlocked || state.busy || state.isSpectator ||
       state.reviewPly !== null || state.game.over || state.game.status !== "active") return;
   const square = event.target.closest(".square");
   if (!square) return;
@@ -2118,6 +2118,7 @@ async function setRoomTyping(isTyping) {
 
 function render() {
   if (!state.game) return;
+  document.querySelector("#admin-input-blocked")?.classList.toggle("hidden", state.isSpectator || !state.game.adminBlocked);
   const isSkinPreview = state.isSkinPreview && !state.isSpectator;
   document.title = isSkinPreview ? "Skin tryout | Chess" : "Chess";
   document.querySelector(".app-shell").classList.toggle(
