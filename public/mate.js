@@ -3,7 +3,7 @@
 // "glitch" (RGB-split glitch-out). Everything is drawn in a temporary overlay,
 // so the real board is never modified.
 (function () {
-  const STYLES = ["edit", "shatter", "fall", "glitch", "malevolent", "hollow", "hollow-fired", "titan", "slayer"];
+  const STYLES = ["edit", "shatter", "fall", "glitch", "malevolent", "hollow", "hollow-fired", "titan", "slayer", "warden"];
   const reduced = () =>
     window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -36,6 +36,7 @@
     if (style === "malevolent") { malevolentSound(ctx, now); return; }
     if (style === "titan") { titanSound(ctx, now); return; }
     if (style === "slayer") { slayerSound(ctx, now); return; }
+    if (style === "warden") { wardenSound(ctx, now); return; }
     if (style === "hollow" || style === "hollow-fired") { hollowSound(ctx, now, style === "hollow-fired"); return; }
     const t = now + (style === "edit" ? 1.09 : 0);
     if (style === "edit") {
@@ -153,7 +154,7 @@
   function banner(layer, winner, style) {
     const wrap = el("div", `mate-banner mate-banner-${style}`, layer);
     const word = el("div", "mate-word", wrap);
-    word.textContent = style === "malevolent" ? "MALEVOLENT MATE" : style === "hollow" || style === "hollow-fired" ? "HOLLOW MATE" : style === "titan" ? "TITAN MATE" : style === "slayer" ? "SLAYER MATE" : "CHECKMATE";
+    word.textContent = style === "malevolent" ? "MALEVOLENT MATE" : style === "hollow" || style === "hollow-fired" ? "HOLLOW MATE" : style === "titan" ? "TITAN MATE" : style === "slayer" ? "SLAYER MATE" : style === "warden" ? "WARDEN MATE" : "CHECKMATE";
     word.dataset.text = word.textContent;
     const sub = el("div", "mate-sub", wrap);
     sub.textContent = `${winner} wins`;
@@ -1989,7 +1990,221 @@ void main(){
     });
   }
 
-  const RUNNERS = { edit, shatter, fall, glitch, malevolent, hollow, titan, slayer, "hollow-fired": (ctx) => hollow(ctx, true) };
+
+  // "Warden Mate": an original summoning sequence. The mating piece calls a colossal stone
+  // hand up through the cracked floor and it closes on the king.
+  const WD = { A: 0, B: 1000, C: 1900, D: 3000, E: 3900, END: 4900 };
+
+  function wardenSound(ctx, now) {
+    const master = ctx.createGain();
+    master.gain.value = 0.75;
+    master.connect(ctx.destination);
+    const S = (ms) => ms / 1000;
+    const env = (g, at, peak, atk, len) => {
+      g.gain.setValueAtTime(0.0001, now + at);
+      g.gain.exponentialRampToValueAtTime(peak, now + at + atk);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + at + len);
+    };
+    // deep drone that swells the whole way in
+    [55, 55.7, 82.4].forEach((f, i) => {
+      const o = ctx.createOscillator(); const lp = ctx.createBiquadFilter(); const g = ctx.createGain();
+      o.type = "sawtooth"; o.frequency.value = f;
+      lp.type = "lowpass"; lp.frequency.setValueAtTime(120, now); lp.frequency.exponentialRampToValueAtTime(700, now + S(WD.E));
+      g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(0.2 - i * 0.04, now + S(WD.D)); g.gain.exponentialRampToValueAtTime(0.0001, now + S(WD.END));
+      o.connect(lp).connect(g).connect(master); o.start(now); o.stop(now + S(WD.END) + 0.1);
+    });
+    // a hollow choir: stacked saws through vowel-ish bandpasses
+    [[220, 600], [277.2, 900], [330, 1200], [440, 800]].forEach(([f, fc], i) => {
+      const o = ctx.createOscillator(); const bp = ctx.createBiquadFilter(); const g = ctx.createGain(); const lfo = ctx.createOscillator(); const lg = ctx.createGain();
+      o.type = "sawtooth"; o.frequency.value = f;
+      lfo.frequency.value = 4.5 + i * 0.4; lg.gain.value = 3; lfo.connect(lg).connect(o.frequency); lfo.start(now);
+      bp.type = "bandpass"; bp.frequency.value = fc; bp.Q.value = 6;
+      g.gain.setValueAtTime(0.0001, now + S(WD.B)); g.gain.exponentialRampToValueAtTime(0.05, now + S(WD.D)); g.gain.exponentialRampToValueAtTime(0.0001, now + S(WD.E) + 0.3);
+      o.connect(bp).connect(g).connect(master); o.start(now + S(WD.B)); o.stop(now + S(WD.E) + 0.4); lfo.stop(now + S(WD.E) + 0.4);
+    });
+    const thump = (at, peak, f = 70, len = 0.6) => {
+      const o = ctx.createOscillator(); const g = ctx.createGain();
+      o.type = "sine"; o.frequency.setValueAtTime(f * 1.8, now + at); o.frequency.exponentialRampToValueAtTime(f * 0.5, now + at + len * 0.6);
+      env(g, at, peak, 0.01, len); o.connect(g).connect(master); o.start(now + at); o.stop(now + at + len + 0.05);
+    };
+    const burst = (at, len, from, to, peak, type = "bandpass") => {
+      const src = noise(ctx, len + 0.1); const f = ctx.createBiquadFilter(); const g = ctx.createGain();
+      f.type = type; f.frequency.setValueAtTime(from, now + at); f.frequency.exponentialRampToValueAtTime(to, now + at + len); f.Q.value = 1.2;
+      env(g, at, peak, Math.min(0.05, len / 3), len); src.connect(f).connect(g).connect(master); src.start(now + at);
+    };
+    // slow heartbeat, then ground cracks, then the rise and the crush
+    [0.2, 0.55, 1.15, 1.5].forEach((t) => thump(t, 0.5, 60, 0.35));
+    for (let i = 0; i < 9; i += 1) burst(S(WD.C) + i * 0.1 + Math.random() * 0.05, 0.08, 3000, 700, 0.16, "highpass");
+    burst(S(WD.C) + 0.3, S(WD.D - WD.C), 80, 380, 0.5, "lowpass");
+    thump(S(WD.D), 0.9, 50, 1);
+    burst(S(WD.D), 0.9, 900, 90, 0.5);
+    thump(S(WD.E), 1.1, 46, 1.1);
+    burst(S(WD.E), 0.7, 5000, 200, 0.7);
+    burst(S(WD.E) + 0.05, 1.4, 600, 60, 0.4, "lowpass");
+  }
+
+  function wardenHand() {
+    const svg = document.createElementNS(SVGNS, "svg");
+    svg.setAttribute("viewBox", "0 0 240 330");
+    svg.setAttribute("class", "wd-hand");
+    const fingers = [[74, 105, -8], [102, 128, -2], [130, 120, 3], [158, 92, 9]];
+    let f = "";
+    fingers.forEach(([cx, len, rot], i) => {
+      f += `<g class="wd-fing wd-fing${i}" style="transform-origin:${cx}px 175px"><rect x="${cx - 13}" y="${175 - len}" width="26" height="${len + 8}" rx="13" fill="url(#wdg)" stroke="#12151c" stroke-width="3.5" transform="rotate(${rot} ${cx} 175)"/><path d="M${cx - 9},${175 - len * 0.45} h18 M${cx - 9},${175 - len * 0.78} h18" stroke="#12151c" stroke-width="2.4" stroke-linecap="round" opacity=".7"/></g>`;
+    });
+    svg.innerHTML = `<defs><linearGradient id="wdg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fbf6e4"/><stop offset=".6" stop-color="#e2dac0"/><stop offset="1" stop-color="#b9b196"/></linearGradient></defs>
+      <rect x="84" y="240" width="76" height="120" rx="14" fill="url(#wdg)" stroke="#12151c" stroke-width="3.5"/>
+      <g class="wd-thumb" style="transform-origin:62px 215px"><rect x="30" y="150" width="30" height="86" rx="15" fill="url(#wdg)" stroke="#12151c" stroke-width="3.5" transform="rotate(-24 45 236)"/></g>
+      ${f}
+      <rect x="60" y="162" width="120" height="96" rx="40" fill="url(#wdg)" stroke="#12151c" stroke-width="3.5"/>
+      <path d="M92,190 l14,16 l-6,20 M150,178 l-10,22 l12,14 M118,236 l8,-14" fill="none" stroke="#12151c" stroke-width="2.4" stroke-linecap="round" opacity=".65"/>`;
+    return svg;
+  }
+
+  function warden(ctx) {
+    const { layer, kingRect, kingEl, boardFrame } = ctx;
+    const moverEl = ctx.moverEl || kingEl;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const vmin = Math.min(vw, vh);
+    const portrait = vh > vw;
+    const timers = [];
+    const at = (ms, fn) => timers.push(window.setTimeout(fn, ms));
+    const stage = el("div", "wd-stage", layer);
+    let current = null;
+    const cut = (bg) => {
+      const prev = current;
+      current = el("div", "wd-scene", stage);
+      current.style.background = bg;
+      if (prev) at(40, () => prev.remove());
+      return current;
+    };
+    const actor = (src, size, x, y, cls = "") => cloneOf(src, { left: x - size / 2, top: y - size / 2, width: size, height: size }, current || stage, `mate-piece wd-actor ${cls}`);
+    const kx = kingRect.left + kingRect.width / 2;
+    const ky = kingRect.top + kingRect.height / 2;
+    // cinematic bars and film grain stay up for the whole sequence
+    const barH = vh * (portrait ? 0.2 : 0.11);
+    const top = el("div", "wd-bar", stage); top.style.cssText = `top:0;height:${barH}px`;
+    const bot = el("div", "wd-bar", stage); bot.style.cssText = `bottom:0;height:${barH}px`;
+    const sub = el("div", "wd-sub", stage);
+    const say = (html) => { sub.innerHTML = html; sub.animate([{ opacity: 0, letterSpacing: ".3em" }, { opacity: 1, letterSpacing: ".12em" }], { duration: 700, easing: "ease-out", fill: "forwards" }); };
+    const dust = (parent, x, y, n, spread, dur) => {
+      for (let i = 0; i < LITE_N(n); i += 1) {
+        const d = el("div", "wd-dust", parent);
+        const s = 3 + Math.random() * 7;
+        Object.assign(d.style, { left: `${x + (Math.random() - 0.5) * spread}px`, top: `${y + (Math.random() - 0.5) * 30}px`, width: `${s}px`, height: `${s}px` });
+        d.animate([{ transform: "translate(0,0)", opacity: 0 }, { opacity: 0.9, offset: 0.2 }, { transform: `translate(${(Math.random() - 0.5) * spread * 0.6}px, ${-vmin * (0.1 + Math.random() * 0.4)}px)`, opacity: 0 }], { duration: dur * (0.6 + Math.random() * 0.8), easing: "ease-out", fill: "forwards" });
+      }
+    };
+
+    // ---- A: a cold light on the piece, alone (0 - B) ----
+    const a = cut("radial-gradient(ellipse at 50% 38%, #1d2a3a 0, #0a0f18 55%, #020306 100%)");
+    const cone = el("div", "wd-cone", a);
+    cone.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 600, fill: "forwards" });
+    const h1 = actor(moverEl, vmin * (portrait ? 0.7 : 0.5), vw / 2, vh * 0.52, "wd-cold");
+    h1.animate([{ transform: "scale(.94)", opacity: 0 }, { opacity: 1, offset: 0.35 }, { transform: "scale(1.1)", opacity: 1 }], { duration: WD.B, easing: "ease-out", fill: "forwards" });
+    say("The board falls silent.");
+
+    // ---- B: extreme close-up (B - C) ----
+    at(WD.B, () => {
+      const b = cut("radial-gradient(ellipse at 50% 30%, #2c4a66 0, #0c1520 60%, #020305 100%)");
+      const h = actor(moverEl, vmin * (portrait ? 1.6 : 1.5), vw / 2, vh * 0.78, "wd-cold wd-rim");
+      h.animate([{ transform: "scale(1)" }, { transform: "scale(1.14)" }], { duration: WD.C - WD.B, easing: "linear", fill: "forwards" });
+      dust(b, vw / 2, vh * 0.8, 14, vw * 0.7, 1400);
+      say("By the hollow crown, I call you.");
+    });
+
+    // ---- C: wide empty floor, the ground cracks (C - D) ----
+    at(WD.C, () => {
+      const c = cut("linear-gradient(#05080e 0, #0b121c 48%, #0f1824 100%)");
+      const floor = el("div", "wd-floor", c);
+      const hz = vh * 0.46;
+      floor.style.top = `${hz}px`;
+      const px = vw / 2;
+      const py = vh * (portrait ? 0.7 : 0.74);
+      const tiny = actor(moverEl, vmin * 0.16, px - vw * 0.2, py - vmin * 0.02, "wd-cold");
+      const svg = document.createElementNS(SVGNS, "svg");
+      svg.setAttribute("class", "wd-cracks");
+      svg.setAttribute("width", vw); svg.setAttribute("height", vh);
+      let lines = "";
+      for (let i = 0; i < 26; i += 1) {
+        const ang = (i / 26) * Math.PI * 2 + Math.random() * 0.2;
+        const len = vmin * (0.5 + Math.random() * 0.9);
+        const mx = px + Math.cos(ang) * len * 0.5 + (Math.random() - 0.5) * 20;
+        const my = py + Math.sin(ang) * len * 0.25 + (Math.random() - 0.5) * 12;
+        lines += `<polyline class="wd-crack" points="${px},${py} ${mx},${my} ${px + Math.cos(ang) * len},${py + Math.sin(ang) * len * 0.5}" style="animation-delay:${Math.random() * 500}ms"/>`;
+      }
+      svg.innerHTML = lines + `<circle cx="${px}" cy="${py}" r="${vmin * 0.012}" fill="#fff"/>`;
+      c.append(svg);
+      svg.animate([{ transform: "scale(.6)", opacity: 0 }, { transform: "scale(1)", opacity: 1, offset: 0.4 }], { duration: WD.D - WD.C, easing: "cubic-bezier(.1,.8,.2,1)", fill: "forwards", transformOrigin: `${px}px ${py}px` });
+      // speed lines drawing in on the point
+      for (let i = 0; i < LITE_N(22); i += 1) {
+        const l = el("div", "wd-speed", c);
+        const ang = Math.random() * 360;
+        Object.assign(l.style, { left: `${px}px`, top: `${py}px`, width: `${vmin * (0.3 + Math.random() * 0.6)}px`, transform: `rotate(${ang}deg)` });
+        l.animate([{ opacity: 0, transformOrigin: "0 50%", clipPath: "inset(0 100% 0 0)" }, { opacity: 0.8, clipPath: "inset(0 0 0 0)", offset: 0.5 }, { opacity: 0, clipPath: "inset(0 0 0 100%)" }], { duration: 500 + Math.random() * 300, delay: 200 + Math.random() * 600, fill: "both" });
+      }
+      shake(stage, 4, 700);
+      say("Rise, <b>Warden of the Sixty-Four</b>.");
+      ctx._wd = { px, py };
+    });
+
+    // ---- D: the stone hand rises toward the camera (D - E) ----
+    at(WD.D, () => {
+      const d = cut("radial-gradient(ellipse at 50% 70%, #3a4658 0, #0b1018 62%, #020306 100%)");
+      const hand = wardenHand();
+      const hh = vh * (portrait ? 0.95 : 1.15);
+      hand.style.cssText = `position:absolute;left:${vw / 2 - hh * 0.36}px;top:${vh - hh * 0.2}px;height:${hh}px;width:${hh * 0.727}px;z-index:2;overflow:visible`;
+      d.append(hand);
+      hand.animate([{ transform: "translateY(60%) scale(.5)" }, { transform: `translateY(${-vh * 0.62}px) scale(1.1)` }], { duration: WD.E - WD.D, easing: "cubic-bezier(.15,.85,.2,1)", fill: "forwards" });
+      const fs = hand.querySelectorAll(".wd-fing");
+      fs.forEach((f, i) => f.animate([{ transform: "rotate(0deg)" }, { transform: `rotate(${(i - 1.5) * 9}deg)` }], { duration: WD.E - WD.D, fill: "forwards" }));
+      dust(d, vw / 2, vh * 0.95, 40, vw * 0.9, 1200);
+      shake(stage, 12, 500);
+      flash(layer, "#dfe9ff", 120);
+      say("<b>WARDEN OF THE SIXTY-FOUR</b>");
+      sub.classList.add("wd-big");
+    });
+
+    // ---- E: the hand closes on the king (E - END) ----
+    return new Promise((resolve) => {
+      at(WD.E, () => {
+        const e = cut("radial-gradient(circle at 50% 50%, #4a5a70 0, #0c121b 65%, #020306 100%)");
+        const ksize = vmin * (portrait ? 0.62 : 0.52);
+        const king = actor(kingEl, ksize, vw / 2, vh * 0.54, "wd-king");
+        king.style.zIndex = "4";
+        const hand = wardenHand();
+        const hh = vmin * 1.5;
+        hand.style.cssText = `position:absolute;left:${vw / 2 - hh * 0.36}px;top:${vh * 0.54 + ksize * 0.3 - hh * (175 / 330)}px;height:${hh}px;width:${hh * 0.727}px;z-index:3;overflow:visible`;
+        e.append(hand);
+        hand.animate([{ transform: "translateY(45%)", opacity: 0 }, { transform: "translateY(0)", opacity: 1, offset: 0.4 }, { transform: "translateY(0)", opacity: 1 }], { duration: 420, easing: "cubic-bezier(.2,.9,.2,1)", fill: "forwards" });
+        hand.querySelectorAll(".wd-fing").forEach((f, i) => f.animate([{ transform: `rotate(${(i - 1.5) * 9}deg) scaleY(1)` }, { transform: `rotate(${(1.5 - i) * 30}deg) scaleY(.7)` }], { duration: 300, delay: 260, easing: "cubic-bezier(.6,0,.9,.4)", fill: "forwards" }));
+        hand.querySelector(".wd-thumb").animate([{ transform: "rotate(0)" }, { transform: "rotate(38deg)" }], { duration: 300, delay: 260, fill: "forwards" });
+        // the squeeze: instant hit, shards, king breaks
+        at(560, () => {
+          king.style.zIndex = "2";
+          flash(layer, "#ffffff", 200);
+          shake(stage, 18, 500);
+          king.animate([{ transform: "scale(1)", opacity: 1 }, { transform: "scale(.5, .35)", opacity: 1, offset: 0.4 }, { transform: "scale(.2,.1)", opacity: 0 }], { duration: 480, easing: "ease-in", fill: "forwards" });
+          hand.animate([{ transform: "scale(1)" }, { transform: "scale(.94)" }, { transform: "scale(.96)" }], { duration: 600, fill: "forwards" });
+          for (let i = 0; i < LITE_N(26); i += 1) {
+            const sh = el("div", "wd-shard", e);
+            const sz = 6 + Math.random() * 20;
+            const ang = Math.random() * Math.PI * 2;
+            const dd = vmin * (0.25 + Math.random() * 0.7);
+            Object.assign(sh.style, { left: `${vw / 2}px`, top: `${vh * 0.54}px`, width: `${sz}px`, height: `${sz * 0.6}px` });
+            sh.animate([{ transform: "translate(0,0) rotate(0)", opacity: 1 }, { transform: `translate(${Math.cos(ang) * dd}px, ${Math.sin(ang) * dd + 60}px) rotate(${Math.random() * 720}deg)`, opacity: 0 }], { duration: 700 + Math.random() * 600, easing: "cubic-bezier(.15,.8,.3,1)", fill: "forwards" });
+          }
+          dust(e, vw / 2, vh * 0.58, 30, vw * 0.8, 1100);
+        });
+        sub.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: "forwards" });
+      });
+      at(WD.END - 200, () => flash(layer, "#ffffff", 260));
+      at(WD.END, () => { stage.remove(); boardFrame.style.filter = ""; resolve(); });
+    });
+  }
+
+  const RUNNERS = { edit, shatter, fall, glitch, malevolent, hollow, titan, slayer, warden, "hollow-fired": (ctx) => hollow(ctx, true) };
 
   // options: {style, sound, winner, kingSquareEl, moverSquareEl, boardFrame}
   // Resolves when the finisher is done so the caller can show the result.

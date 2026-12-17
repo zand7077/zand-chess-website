@@ -2332,7 +2332,7 @@ function playCheckmateEffect() {
   // stand-in opponents have none, so they get a steady pick based on their name.
   const winnerName = winnerWhite ? state.game.whiteName : state.game.blackName;
   const equipped = winnerWhite ? state.game.whiteMateEffect : state.game.blackMateEffect;
-  const pool = ["edit", "shatter", "fall", "glitch", "malevolent", "hollow", "titan", "slayer"];
+  const pool = ["edit", "shatter", "fall", "glitch", "malevolent", "hollow", "titan", "slayer", "warden"];
   let hash = 0;
   for (const ch of String(winnerName || "")) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
   const style = equipped && equipped !== "off" ? equipped : pool[hash % pool.length];
