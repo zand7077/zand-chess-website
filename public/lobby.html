@@ -9,7 +9,7 @@
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <link rel="manifest" href="/manifest.webmanifest">
   <title>Chess | Play with friends</title>
-  <link rel="stylesheet" href="/lobby.css?v=fix-19">
+  <link rel="stylesheet" href="/lobby.css?v=fix-20">
   <link rel="stylesheet" href="/miniboard.css?v=1">
   <link rel="stylesheet" href="/mate.css?v=32">
   <link rel="stylesheet" href="/theme-lobby-dark.css?v=2">
@@ -18,7 +18,7 @@
   <script src="/mate.js?v=80" defer></script>
   <script src="/miniboard.js?v=3" defer></script>
   <script src="/bots.js?v=2b" defer></script>
-  <script src="/lobby.js?v=fix-21" defer></script>
+  <script src="/lobby.js?v=fix-22" defer></script>
   <script src="/theme.js?v=2"></script>
 </head>
 <body>
@@ -160,7 +160,7 @@
       <section id="leaderboard-panel" class="community-tab-panel" role="tabpanel" aria-labelledby="leaderboard-tab">
         <div class="section-title">
           <div><span class="eyebrow">THE TOP PLAYERS</span><h2>Leaderboard</h2></div>
-          <label class="muted leaderboard-pool">Top 10 by <select id="leaderboard-pool" aria-label="Leaderboard rating"><option value="rapid">Rapid</option><option value="blitz">Blitz</option><option value="bullet">Bullet</option></select></label>
+          <div class="leaderboard-pool" id="leaderboard-pool" data-value="rapid" role="group" aria-label="Leaderboard rating"><button type="button" class="pool-btn selected" data-pool="rapid">Rapid</button><button type="button" class="pool-btn" data-pool="blitz">Blitz</button><button type="button" class="pool-btn" data-pool="bullet">Bullet</button></div>
         </div>
         <div id="leaderboard-list" class="leaderboard-list" aria-live="polite">
           <p class="muted">Loading leaderboard…</p>

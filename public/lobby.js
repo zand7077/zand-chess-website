@@ -220,11 +220,16 @@ function leaderboardEntry(container, leader) {
   container.append(row);
 }
 
-document.querySelector("#leaderboard-pool")?.addEventListener("change", () => { void loadLeaderboard(); });
+document.querySelectorAll("#leaderboard-pool .pool-btn").forEach((btn) => btn.addEventListener("click", () => {
+  const box = document.querySelector("#leaderboard-pool");
+  box.dataset.value = btn.dataset.pool;
+  box.querySelectorAll(".pool-btn").forEach((b) => b.classList.toggle("selected", b === btn));
+  void loadLeaderboard();
+}));
 async function loadLeaderboard() {
   const container = document.querySelector("#leaderboard-list");
   try {
-    const pool = document.querySelector("#leaderboard-pool")?.value || "rapid";
+    const pool = document.querySelector("#leaderboard-pool")?.dataset.value || "rapid";
     const data = await api(`/api/leaderboard?pool=${encodeURIComponent(pool)}`);
     container.replaceChildren();
     if (!data.leaders.length) {
@@ -1602,10 +1607,11 @@ function buildMateDemo() {
   // a back-rank mate on a full 8x8 board, drawn with the Neo pieces like the real game
   const layout = Array(64).fill("");
   const put = (sq, code) => { layout[(8 - Number(sq[1])) * 8 + "abcdefgh".indexOf(sq[0])] = code; };
-  put("a8", "wr"); put("g8", "bk"); put("f7", "bp"); put("g7", "bp"); put("h7", "bp");
+  put("a1", "wr"); put("g8", "bk"); put("f7", "bp"); put("g7", "bp"); put("h7", "bp");
   put("g1", "wk"); put("e2", "wp"); put("f2", "wp"); put("d5", "bq"); put("b6", "bp"); put("c3", "wn");
   layout.forEach((code, index) => {
     const sq = document.createElement("div");
+    if (index === 0) sq.id = "mate-demo-mover";
     sq.className = `mate-demo-sq ${(Math.floor(index / 8) + index) % 2 ? "dark" : "light"}`;
     if (code) {
       const piece = document.createElement("span");
@@ -1613,7 +1619,6 @@ function buildMateDemo() {
       piece.dataset.piece = code;
       sq.append(piece);
       if (code === "bk") sq.id = "mate-demo-king";
-      if (code === "wr") sq.id = "mate-demo-mover";
     }
     frame.append(sq);
   });
@@ -1641,12 +1646,24 @@ async function previewMate(id) {
   matePreviewing = true;
   document.querySelectorAll(".mate-card button").forEach((b) => { b.disabled = true; });
   const prefs = { sound: true, ...readBoardPrefs() };
+  // play the mating move first: Ra1-a8#
+  const demo = document.querySelector("#mate-demo");
+  const fromSq = demo.children[56], toSq = document.querySelector("#mate-demo-mover");
+  const rook = fromSq.querySelector(".piece");
+  if (rook && toSq) {
+    const dx = toSq.getBoundingClientRect().left - fromSq.getBoundingClientRect().left;
+    const dy = toSq.getBoundingClientRect().top - fromSq.getBoundingClientRect().top;
+    rook.style.position = "relative"; rook.style.zIndex = "3";
+    await rook.animate([{ transform: "none" }, { transform: `translate(${dx}px, ${dy}px)` }], { duration: 450, easing: "ease-in", fill: "forwards" }).finished.catch(() => {});
+    toSq.append(rook); rook.getAnimations().forEach((a) => a.cancel()); rook.style.position = ""; rook.style.zIndex = "";
+  }
   try {
     await window.ChessMate.play({
       style: id, sound: prefs.sound !== false, customSound: prefs.mateSound === "custom", winner: "You",
       kingSquareEl: king, moverSquareEl: document.querySelector("#mate-demo-mover"), kingCol: 6, boardFrame: document.querySelector("#mate-demo"),
     });
   } catch (_error) { /* ignore */ }
+  if (rook && fromSq && !fromSq.contains(rook)) fromSq.append(rook);
   matePreviewing = false;
   document.querySelectorAll(".mate-card button").forEach((b) => { b.disabled = false; });
 }
