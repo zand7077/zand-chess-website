@@ -1272,12 +1272,7 @@ function estimatedElo(acc, rating = null, plies = 40) {
       }
     }
   }
-  let value = perf;
-  if (Number.isFinite(rating)) {
-    const weight = plies / (plies + 22);
-    value = rating + (perf - rating) * weight;
-    value = Math.max(rating - 450, Math.min(rating + 450, value));
-  }
+  const value = perf; // purely this game's performance: no cap, no pull toward the rating
   return Math.max(100, Math.round(value / 25) * 25);
 }
 
