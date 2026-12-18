@@ -1526,6 +1526,11 @@ def chess_page():
     return send_from_directory(ROOT / "public", "index.html")
 
 
+@bp.get("/local")
+def local_page():
+    return send_from_directory(ROOT / "public", "local.html")
+
+
 @bp.get("/health")
 def health():
     return jsonify(status="ok")
