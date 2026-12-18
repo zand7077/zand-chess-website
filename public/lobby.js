@@ -220,10 +220,12 @@ function leaderboardEntry(container, leader) {
   container.append(row);
 }
 
+document.querySelector("#leaderboard-pool")?.addEventListener("change", () => { void loadLeaderboard(); });
 async function loadLeaderboard() {
   const container = document.querySelector("#leaderboard-list");
   try {
-    const data = await api("/api/leaderboard");
+    const pool = document.querySelector("#leaderboard-pool")?.value || "rapid";
+    const data = await api(`/api/leaderboard?pool=${encodeURIComponent(pool)}`);
     container.replaceChildren();
     if (!data.leaders.length) {
       container.innerHTML = '<p class="muted">No accounts yet. Create an account to claim the first spot.</p>';

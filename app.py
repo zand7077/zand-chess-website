@@ -1962,15 +1962,20 @@ def post_global_chat():
 
 @bp.get("/api/leaderboard")
 def leaderboard():
+    # Players have a separate rating for each clock (bullet, blitz, rapid), so rank by the chosen one.
+    pool = request.args.get("pool", "rapid")
+    if pool not in ("bullet", "blitz", "rapid"):
+        pool = "rapid"
+    column = f"{pool}_rating"
     leaders = database().execute(
-        """
-        SELECT id, username, rating FROM users
+        f"""
+        SELECT id, username, {column} AS rating FROM users
         WHERE password_hash NOT LIKE '!fake%'
-        ORDER BY rating DESC, LOWER(username) ASC, id ASC
+        ORDER BY {column} DESC, LOWER(username) ASC, id ASC
         LIMIT 10
         """
     ).fetchall()
-    return jsonify(leaders=[user_json(user) for user in leaders])
+    return jsonify(pool=pool, leaders=[user_json(user) for user in leaders])
 
 
 @bp.get("/api/users/<int:user_id>/profile")

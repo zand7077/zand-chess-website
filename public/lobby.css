@@ -1393,3 +1393,5 @@ input, textarea, select,
 .mate-demo-sq .piece[data-piece="bn"], .mate-piece .piece[data-piece="bn"] { background-image: url("/skins/neo/bn.png"); }
 .mate-demo-sq .piece[data-piece="bp"], .mate-piece .piece[data-piece="bp"] { background-image: url("/skins/neo/bp.png"); }
 .mate-card-piece { justify-self: start; padding: 2px 8px; border-radius: 99px; color: #fff; background: #3f7d4a; font-size: 10px; font-weight: 800; letter-spacing: .04em; }
+
+.leaderboard-pool select { margin-left: 6px; padding: 4px 8px; border-radius: 8px; border: 1px solid #5a5650; background: inherit; color: inherit; font: inherit; }
