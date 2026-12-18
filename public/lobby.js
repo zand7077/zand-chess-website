@@ -1427,9 +1427,6 @@ function goToMatch(result) {
 function searchingLabel(result) {
   const parts = [`Searching · ±${result.rangeWidth}`];
   if (result.othersSearching) parts.push(`${result.othersSearching} in queue`);
-  else if (typeof result.botInMs === "number" && result.botInMs > 0) {
-    parts.push(`bot in ${Math.ceil(result.botInMs / 1000)}s`);
-  }
   return parts.join(" · ");
 }
 
@@ -1592,8 +1589,8 @@ const MATE_CATALOG = [
   { id: "hollow", name: "Hollow Mate (Honored One)", tag: "Jujutsu Kaisen", icon: "◉", desc: "Blue and red orbs merge into a purple sphere that erases the king." },
   { id: "hollow-fired", name: "Hollow Mate (Fired)", tag: "Jujutsu Kaisen", icon: "✺", desc: "Skips the chant and fires the purple straight away." },
   { id: "titan", name: "Titan Mate", tag: "Attack on Titan", icon: "⚡", desc: "Heartbeats, transformation lightning, steam and thunder spears." },
-  { id: "slayer", name: "Slayer Mate", tag: "Demon Slayer", icon: "♨", desc: "Taiko drums, water and flame ribbons spiralling together, twin slashes and Total Concentration." },
-  { id: "revenant", name: "Revenant Mate", tag: "Original", icon: "✋", desc: "A whispered incantation, a glowing summoning ring, two shades answer, then a colossal stone hand rises and crushes the king." },
+  { id: "slayer", name: "Slayer Mate", tag: "Demon Slayer", usesPiece: true, icon: "♨", desc: "Taiko drums, water and flame ribbons spiralling together, twin slashes and Total Concentration." },
+  { id: "revenant", name: "Revenant Mate", tag: "Original", usesPiece: true, icon: "✋", desc: "A whispered incantation, a glowing summoning ring, two shades answer, then a colossal stone hand rises and crushes the king." },
   { id: "off", name: "No animation", tag: "Off", icon: "∅", desc: "Skip the finisher and go straight to the result." },
 ];
 let mateDemoBuilt = false;
@@ -1601,18 +1598,21 @@ let matePreviewing = false;
 function buildMateDemo() {
   if (mateDemoBuilt) return;
   const frame = document.querySelector("#mate-demo");
-  const layout = ["", "", "", "", "", "", "", "", "wq", "", "bk", "", "", "wr", "", ""];
+  // a back-rank mate on a full 8x8 board, drawn with the Neo pieces like the real game
+  const layout = Array(64).fill("");
+  const put = (sq, code) => { layout[(8 - Number(sq[1])) * 8 + "abcdefgh".indexOf(sq[0])] = code; };
+  put("a8", "wr"); put("g8", "bk"); put("f7", "bp"); put("g7", "bp"); put("h7", "bp");
+  put("g1", "wk"); put("e2", "wp"); put("f2", "wp"); put("d5", "bq"); put("b6", "bp"); put("c3", "wn");
   layout.forEach((code, index) => {
     const sq = document.createElement("div");
-    sq.className = `mate-demo-sq ${(Math.floor(index / 4) + index) % 2 ? "dark" : "light"}`;
+    sq.className = `mate-demo-sq ${(Math.floor(index / 8) + index) % 2 ? "dark" : "light"}`;
     if (code) {
       const piece = document.createElement("span");
-      piece.className = `piece ${code[0] === "w" ? "white" : "black"}`;
+      piece.className = `piece ${code[0] === "w" ? "white" : "black"} skin-${code[0] === "w" ? "white" : "black"}-neo`;
       piece.dataset.piece = code;
-      piece.textContent = { wq: "♕", wr: "♖", bk: "♚" }[code];
       sq.append(piece);
       if (code === "bk") sq.id = "mate-demo-king";
-      if (code === "wq") sq.id = "mate-demo-mover";
+      if (code === "wr") sq.id = "mate-demo-mover";
     }
     frame.append(sq);
   });
@@ -1643,7 +1643,7 @@ async function previewMate(id) {
   try {
     await window.ChessMate.play({
       style: id, sound: prefs.sound !== false, customSound: prefs.mateSound === "custom", winner: "You",
-      kingSquareEl: king, moverSquareEl: document.querySelector("#mate-demo-mover"), kingCol: 2, boardFrame: document.querySelector("#mate-demo"),
+      kingSquareEl: king, moverSquareEl: document.querySelector("#mate-demo-mover"), kingCol: 6, boardFrame: document.querySelector("#mate-demo"),
     });
   } catch (_error) { /* ignore */ }
   matePreviewing = false;
@@ -1670,6 +1670,12 @@ function renderMates() {
     const desc = document.createElement("p");
     desc.textContent = mate.desc;
     copy.append(title, tag, desc);
+    if (mate.usesPiece) {
+      const chip = document.createElement("span");
+      chip.className = "mate-card-piece";
+      chip.textContent = "Uses the mating piece";
+      copy.insertBefore(chip, desc);
+    }
     const actions = document.createElement("div");
     actions.className = "mate-card-actions";
     if (mate.id !== "off") {

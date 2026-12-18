@@ -2842,6 +2842,8 @@ MATCH_WIDEN_STEP = 100
 MATCH_MAX_WIDTH = 900
 MATCH_STALE_MS = 8000
 MATCH_BOT_FALLBACK_MS = 20000
+# when nobody else is searching, a bot opponent is found after just a short, natural-looking wait
+MATCH_ALONE_FALLBACK_MS = 2500
 MATCH_RESULT_TTL_MS = 60000
 
 
@@ -3066,7 +3068,13 @@ def matchmaking_status():
         )
 
     elapsed = max(0, now_ms - int(ticket["requested_at_ms"]))
-    if elapsed >= MATCH_BOT_FALLBACK_MS:
+    alone = connection.execute(
+        "SELECT COUNT(*) AS n FROM matchmaking_tickets WHERE time_control = ? "
+        "AND room_code IS NULL AND last_seen_ms >= ? AND user_id != ?",
+        (ticket["time_control"], now_ms - MATCH_STALE_MS, user["id"]),
+    ).fetchone()
+    nobody_else = not alone or int(alone["n"]) == 0
+    if elapsed >= (MATCH_ALONE_FALLBACK_MS if nobody_else else MATCH_BOT_FALLBACK_MS):
         connection.execute(
             "DELETE FROM matchmaking_tickets WHERE user_id = ?", (user["id"],)
         )
@@ -3576,7 +3584,7 @@ def is_brilliant_fork(board: chess.Board, move: chess.Move) -> bool:
 
 
 def brilliant_candidates(board: chess.Board) -> list[dict[str, Any]]:
-    """Legal moves that look brilliant (sacrifice, fork or underpromotion). The browser
+    """Legal moves that look brilliant (a real piece sacrifice). The browser
     confirms them with Stockfish before the move is played so the effect starts at once."""
     found = []
     for move in board.legal_moves:
@@ -3585,9 +3593,8 @@ def brilliant_candidates(board: chess.Board) -> list[dict[str, Any]]:
             continue
         if piece.piece_type == chess.PAWN and not move.promotion:
             continue
-        underpromotion = is_brilliant_underpromotion(board, move)
         sacrifice = is_brilliant_sacrifice(board, move)
-        if not (underpromotion or sacrifice or is_brilliant_fork(board, move)):
+        if not sacrifice:
             continue
         after = board.copy()
         after.push(move)
@@ -3598,7 +3605,7 @@ def brilliant_candidates(board: chess.Board) -> list[dict[str, Any]]:
             "to": chess.square_name(move.to_square),
             "promotion": chess.piece_symbol(move.promotion) if move.promotion else None,
             "afterFen": after.fen(),
-            "maxLoss": 35 if sacrifice else 10 if underpromotion else 15,
+            "maxLoss": 35,
             "targets": brilliant_targets(board, move),
         })
         if len(found) >= 6:
@@ -4454,13 +4461,12 @@ def submit_move_analysis(code: str):
         grade = "Best"  # delivering checkmate is never "brilliant"
     elif expected_loss is not None:
         grade = classify_expected_loss(expected_loss)
-        winning_already = before_points >= 0.90
-        sacrifice_like = (
-            is_brilliant_sacrifice(board_before, played_move)
-            or is_brilliant_fork(board_before, played_move)
-            or is_brilliant_underpromotion(board_before, played_move)
-        )
-        if expected_loss <= 0.02 and sacrifice_like and after_points >= 0.45 and not winning_already:
+        # chess.com: brilliant = the best (or nearly best) move that involves a good piece sacrifice,
+        # not if the position is bad afterwards or was already completely winning. Forks and
+        # underpromotions are not sacrifices, so they are never brilliant on their own.
+        winning_already = before_points >= 0.85
+        sacrifice_like = is_brilliant_sacrifice(board_before, played_move)
+        if expected_loss <= 0.02 and sacrifice_like and after_points >= 0.50 and not winning_already:
             grade = "Brilliant"
         elif expected_loss <= 0.02 and second_value is not None and not winning_already:
             # A "great" move is the critical one: the only move that keeps the position.
@@ -4473,11 +4479,7 @@ def submit_move_analysis(code: str):
             and before_points >= 0.70
         ):
             grade = "Missed win"  # chess.com's "Miss": the opponent erred and it was not punished
-    elif centipawn_loss <= 35 and (
-        is_brilliant_sacrifice(board_before, played_move)
-        or (centipawn_loss <= 15 and is_brilliant_fork(board_before, played_move))
-        or (centipawn_loss <= 10 and is_brilliant_underpromotion(board_before, played_move))
-    ):
+    elif centipawn_loss <= 35 and is_brilliant_sacrifice(board_before, played_move):
         grade = "Brilliant"
     elif centipawn_loss >= 300:
         grade = "Blunder"

@@ -241,7 +241,7 @@
       window.setTimeout(() => {
         flash(layer, colors[i], 220);
         boardFrame.animate(
-          [{ transform: "scale(1.45)" }, { transform: `scale(${1.62 + i * 0.1})` }, { transform: "scale(1.45)" }],
+          [{ filter: "brightness(1)" }, { filter: `brightness(${1.5 + i * 0.12})` }, { filter: "brightness(1)" }],
           { duration: EDIT_BEAT_MS - 40, easing: "cubic-bezier(.2,.9,.3,1)" },
         );
         shake(boardFrame, 6 + i * 4, 200);
@@ -2209,8 +2209,15 @@ void main(){
         const ssize = vmin * (portrait ? 0.34 : 0.3);
         const sh = actor(moverEl, ssize, sx, sy, "wd-shade");
         const rise = 2000 + i * 400;
-        sh.animate([{ transform: "translateY(40%) scale(.5)", opacity: 0 }, { transform: "translateY(0) scale(1)", opacity: 1, offset: 0.35 }, { transform: "translateY(-3%) scale(1.04)", opacity: 0.9 }], { duration: 900, delay: rise, easing: "cubic-bezier(.2,.9,.2,1)", fill: "both" });
-        el("div", "wd-beam", r).style.cssText = `left:${sx - vmin * 0.05}px;top:${cy - vh * 0.5}px;width:${vmin * 0.1}px;height:${vh * 0.5}px`;
+        // materialise bottom-up out of a pillar of light that only lives for the summon
+        sh.animate([{ transform: "translateY(25%) scale(.8)", opacity: 0, clipPath: "inset(100% 0 0 0)" }, { transform: "translateY(10%) scale(.92)", opacity: 1, clipPath: "inset(45% 0 0 0)", offset: 0.4 }, { transform: "translateY(0) scale(1)", opacity: 1, clipPath: "inset(0 0 0 0)", offset: 0.75 }, { transform: "translateY(-3%) scale(1.04)", opacity: 0.9, clipPath: "inset(0 0 0 0)" }], { duration: 1300, delay: rise, easing: "cubic-bezier(.25,.8,.3,1)", fill: "both" });
+        const beam = el("div", "wd-beam", r);
+        beam.style.cssText = `left:${sx - vmin * 0.06}px;top:${cy - vh * 0.55}px;width:${vmin * 0.12}px;height:${vh * 0.55}px;transform-origin:50% 100%`;
+        beam.animate([{ opacity: 0, transform: "scaleY(0) scaleX(.4)" }, { opacity: 1, transform: "scaleY(1) scaleX(1)", offset: 0.22 }, { opacity: 0.85, transform: "scaleY(1) scaleX(1)", offset: 0.6 }, { opacity: 0, transform: "scaleY(1) scaleX(.5)" }], { duration: 1500, delay: rise - 150, easing: "ease-out", fill: "both" });
+        // a ground flare where it forms
+        const flare = el("div", "wd-flare", r);
+        flare.style.cssText = `left:${sx - ssize * 0.6}px;top:${sy + ssize * 0.25}px;width:${ssize * 1.2}px;height:${ssize * 0.3}px`;
+        flare.animate([{ opacity: 0, transform: "scale(.3)" }, { opacity: 1, transform: "scale(1)", offset: 0.3 }, { opacity: 0.35, transform: "scale(1.1)" }], { duration: 1500, delay: rise - 100, fill: "both" });
         // wisps streaming up off the shade
         for (let k = 0; k < LITE_N(7); k += 1) {
           const w = el("div", "wd-wisp", r);

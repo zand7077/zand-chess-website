@@ -394,3 +394,6 @@
 .wd-lite .wd-colossus .piece { filter: brightness(3.6) grayscale(1) !important; }
 .wd-lite .wd-shade .piece { filter: brightness(6) grayscale(1) !important; }
 .wd-lite .wd-eyes i { box-shadow: 0 0 0 3px #12151c !important; }
+.wd-flare { position: absolute; border-radius: 50%; background: radial-gradient(ellipse, #fff 0, #9ec4ffaa 40%, #0000 70%); pointer-events: none; }
+.mate-layer.lite .wd-shade .piece { filter: brightness(8) grayscale(1) !important; }
+.mate-layer.lite .wd-colossus .piece { filter: brightness(4) grayscale(1) !important; }
