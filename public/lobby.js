@@ -54,11 +54,23 @@ function button(text, action, primary = false) {
   return element;
 }
 
-function item(container, label, actionLabel, action, primary = false) {
+function item(container, label, actionLabel, action, primary = false, person = null) {
   const row = document.createElement("div");
   row.className = "list-item";
   const name = document.createElement("span");
   name.textContent = label;
+  if (person) {
+    name.className = "friend-name";
+    const face = document.createElement("span");
+    face.className = "friend-face";
+    if (person.avatarUrl) face.style.backgroundImage = `url("${person.avatarUrl}")`;
+    else face.textContent = (person.username[0] || "?").toUpperCase();
+    const dot = document.createElement("i");
+    dot.className = `presence-dot${person.online ? " on" : ""}`;
+    dot.title = person.online ? "Online" : "Offline";
+    face.append(dot);
+    name.prepend(face);
+  }
   row.append(name, button(actionLabel, action, primary));
   container.append(row);
 }
@@ -1142,7 +1154,7 @@ async function loadDashboard() {
           await copyInvite(invite.roomCode);
           await loadDashboard();
         } catch (error) { tell(error.message); }
-      }, true);
+      }, true, friend);
     }
 
     const requests = document.querySelector("#request-list");

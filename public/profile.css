@@ -120,3 +120,6 @@ a { color: inherit; }
   .pf-tabs button { padding: 10px 14px; }
   .pf-stat-cols { grid-template-columns: repeat(2, 1fr); }
 }
+.pf-photo-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.pf-photo-row .pf-btn { cursor: pointer; }
+.pf-avatar { background-size: cover; }

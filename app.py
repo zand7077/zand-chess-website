@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
 import smtplib
@@ -26,7 +27,7 @@ from typing import Any
 
 import chess
 from openings import book_opening
-from flask import Blueprint, Flask, current_app, g, jsonify, redirect, request, send_from_directory, session
+from flask import Blueprint, Flask, current_app, g, jsonify, redirect, request, send_file, send_from_directory, session
 from werkzeug.security import check_password_hash, generate_password_hash
 
 
@@ -2323,6 +2324,79 @@ def touch_last_seen(user_id: int) -> None:
         pass
 
 
+ONLINE_WINDOW_SECONDS = 300
+AVATAR_DIR = ROOT / "uploads" / "avatars"
+
+
+def is_online(last_seen_at) -> bool:
+    return bool(last_seen_at) and int(time.time()) - int(last_seen_at) < ONLINE_WINDOW_SECONDS
+
+
+def avatar_url(user_id: int) -> str | None:
+    path = AVATAR_DIR / f"{int(user_id)}.jpg"
+    try:
+        return f"/avatar/{int(user_id)}.jpg?v={int(path.stat().st_mtime)}"
+    except OSError:
+        return None
+
+
+@bp.get("/avatar/<int:user_id>.jpg")
+def avatar_file(user_id: int):
+    path = AVATAR_DIR / f"{user_id}.jpg"
+    if not path.is_file():
+        return error("No picture.", 404)
+    response = send_file(path, mimetype="image/jpeg", max_age=86400)
+    return response
+
+
+@bp.post("/api/profile/picture")
+def upload_profile_picture():
+    user = require_user()
+    if user is None:
+        return error("Sign in to change your picture.", 401)
+    data_url = json_body().get("image")
+    if not isinstance(data_url, str) or "," not in data_url or len(data_url) > 400_000:
+        return error("Choose a smaller picture.")
+    try:
+        raw = base64.b64decode(data_url.split(",", 1)[1], validate=True)
+    except Exception:
+        return error("That picture could not be read.")
+    if len(raw) > 250_000:
+        return error("Choose a smaller picture.")
+    try:
+        from PIL import Image  # re-encode so nothing but pixels is ever stored
+        import io
+        image = Image.open(io.BytesIO(raw))
+        image.load()
+        image = image.convert("RGB")
+        side = min(image.size)
+        left, top = (image.width - side) // 2, (image.height - side) // 2
+        image = image.crop((left, top, left + side, top + side)).resize((256, 256))
+        buffer = io.BytesIO()
+        image.save(buffer, "JPEG", quality=86)
+        raw = buffer.getvalue()
+    except ImportError:
+        if raw[:3] != b"\xff\xd8\xff":
+            return error("Use a JPEG or PNG picture.")
+    except Exception:
+        return error("That picture could not be read.")
+    AVATAR_DIR.mkdir(parents=True, exist_ok=True)
+    (AVATAR_DIR / f"{user['id']}.jpg").write_bytes(raw)
+    return jsonify(ok=True, avatarUrl=avatar_url(user["id"]))
+
+
+@bp.delete("/api/profile/picture")
+def delete_profile_picture():
+    user = require_user()
+    if user is None:
+        return error("Sign in to change your picture.", 401)
+    try:
+        (AVATAR_DIR / f"{user['id']}.jpg").unlink()
+    except OSError:
+        pass
+    return jsonify(ok=True)
+
+
 COUNTRIES = {
     "US": "United States", "GB": "United Kingdom", "CA": "Canada", "AU": "Australia", "NZ": "New Zealand",
     "IE": "Ireland", "DE": "Germany", "FR": "France", "ES": "Spain", "IT": "Italy", "PT": "Portugal",
@@ -2455,6 +2529,8 @@ def member_profile(username: str):
         "country": profile["country"],
         "countryName": COUNTRIES.get(profile["country"] or ""),
         "avatarStyle": profile["avatar_style"] or 0,
+        "avatarUrl": avatar_url(uid),
+        "online": is_online(profile["last_seen_at"]),
         "isSelf": viewer is not None and viewer["id"] == uid,
         "signedIn": viewer is not None,
         "relation": relation,
@@ -2472,7 +2548,8 @@ def member_profile(username: str):
         },
         "friends": [
             {"username": f["username"], "rating": f["rating"], "country": f["country"],
-             "avatarStyle": f["avatar_style"] or 0}
+             "avatarStyle": f["avatar_style"] or 0, "avatarUrl": avatar_url(f["id"]),
+             "online": is_online(f["last_seen_at"])}
             for f in friends
         ],
         "games": games[:100],
@@ -2883,7 +2960,7 @@ def dashboard():
 
     friends = connection.execute(
         """
-        SELECT u.id, u.username, u.rating FROM friendships f
+        SELECT u.id, u.username, u.rating, u.last_seen_at FROM friendships f
         JOIN users u ON u.id = CASE WHEN f.user_one = ? THEN f.user_two ELSE f.user_one END
         WHERE f.user_one = ? OR f.user_two = ?
         ORDER BY u.username COLLATE NOCASE
@@ -2956,7 +3033,10 @@ def dashboard():
         game_items.append(game_item)
 
     return jsonify(
-        friends=[user_json(friend) for friend in friends],
+        friends=sorted(
+            [{**user_json(friend), "online": is_online(friend["last_seen_at"]), "avatarUrl": avatar_url(friend["id"])}
+             for friend in friends],
+            key=lambda f: (not f["online"], f["username"].lower())),
         requests=[dict(row) for row in requests],
         sentRequests=[dict(row) for row in sent_requests],
         invitations=[dict(row) for row in invitations],
@@ -4979,11 +5059,16 @@ def respond_to_new_game(code: str):
         UPDATE games SET moves_json = '[]', grades_json = '[]',
             rating_changes_json = NULL, result = NULL, rematch_requested_by = NULL,
             game_round = game_round + 1, status = 'active',
+            white_user_id = ?, black_user_id = ?, white_guest_id = ?, black_guest_id = ?,
+            creator_side = ?,
             white_time_ms = ?, black_time_ms = ?,
             clock_started_at = NULL
         WHERE id = ?
         """,
-        (starting_ms, starting_ms, room["id"]),
+        # a rematch swaps colours, like every chess site
+        (room["black_user_id"], room["white_user_id"], room["black_guest_id"], room["white_guest_id"],
+         "b" if room["creator_side"] == "w" else "w",
+         starting_ms, starting_ms, room["id"]),
     )
     connection.execute(
         f"UPDATE games SET {seen_column} = ? WHERE id = ?",
