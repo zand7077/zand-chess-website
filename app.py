@@ -459,6 +459,251 @@ def load_env_file() -> None:
         os.environ.setdefault(key.strip(), value)
 
 
+
+# ------------------------------ Admin console ------------------------------
+
+@bp.get("/admin/")
+def admin_page():
+    return send_from_directory(ROOT / "public", "admin.html")
+
+
+def require_admin():
+    if session.get("admin_authenticated") is not True:
+        return jsonify(error="Administrator sign-in required."), 401
+    return None
+
+
+@bp.post("/api/admin/login")
+def admin_login():
+    configured = os.environ.get("CHESS_ADMIN_PASSWORD", "")
+    supplied = json_body().get("password")
+    if not configured or not isinstance(supplied, str) or not hmac.compare_digest(supplied, configured):
+        return jsonify(error="Incorrect administrator password."), 401
+    session["admin_authenticated"] = True
+    session.permanent = True
+    return jsonify(ok=True)
+
+
+@bp.post("/api/admin/logout")
+def admin_logout():
+    session.pop("admin_authenticated", None)
+    return jsonify(ok=True)
+
+
+@bp.get("/api/admin/overview")
+def admin_overview():
+    failure = require_admin()
+    if failure: return failure
+    games = database().execute("""
+        SELECT g.room_code, g.status, g.time_control, g.result, g.created_at,
+               g.white_time_ms, g.black_time_ms, g.clock_started_at,
+               w.username AS white_name, b.username AS black_name,
+               g.moves_json
+        FROM games g
+        LEFT JOIN users w ON w.id = g.white_user_id
+        LEFT JOIN users b ON b.id = g.black_user_id
+        ORDER BY g.id DESC LIMIT 200
+    """).fetchall()
+    return jsonify(
+        games=[{
+            "roomId": r["room_code"], "status": r["status"], "timeControl": r["time_control"],
+            "result": r["result"], "createdAt": str(r["created_at"]),
+            "white": r["white_name"] or "Guest", "black": r["black_name"] or "Guest",
+            "whiteTimeMs": r["white_time_ms"], "blackTimeMs": r["black_time_ms"],
+            "paused": r["clock_started_at"] is not None and r["clock_started_at"] <= 0,
+            "blocked": [x[7:] for x in json.loads(r["moves_json"]) if isinstance(x, str) and x.startswith("@BLOCK:")]
+        } for r in games]
+    )
+
+
+@bp.get("/api/admin/accounts")
+def admin_accounts():
+    failure = require_admin()
+    if failure: return failure
+    rows = database().execute("SELECT * FROM users ORDER BY id DESC LIMIT 500").fetchall()
+    safe = []
+    for row in rows:
+        item = {k: row[k] for k in row.keys() if k not in ("password_hash",)}
+        safe.append(item)
+    return jsonify(accounts=safe)
+
+
+@bp.post("/api/admin/accounts/<int:user_id>")
+def admin_update_account(user_id: int):
+    failure = require_admin()
+    if failure: return failure
+    body = json_body()
+    allowed = {
+        "username": ("username", 20), "email": ("email", 254),
+        "country": ("country", 80), "bio": ("bio", 500),
+        "rating": ("rating", 100000),
+        "bullet_rating": ("bullet_rating", 100000), "blitz_rating": ("blitz_rating", 100000),
+        "rapid_rating": ("rapid_rating", 100000), "coins": ("coins", 1000000000),
+    }
+    updates, values = [], []
+    for key, (column, maximum) in allowed.items():
+        if key not in body: continue
+        value = body[key]
+        if key == "username":
+            if not isinstance(value, str) or not USERNAME.fullmatch(value):
+                return jsonify(error="Username must be 3–20 letters, numbers or underscores."), 400
+        elif key in ("email", "country", "bio"):
+            if not isinstance(value, str) or len(value) > maximum:
+                return jsonify(error=f"Invalid value for {key}."), 400
+        elif not isinstance(value, int) or isinstance(value, bool) or value < 0 or value > maximum:
+            return jsonify(error=f"Invalid value for {key}."), 400
+        updates.append(f"{column} = ?")
+        values.append(value)
+    if not updates: return jsonify(error="No editable fields supplied."), 400
+    values.append(user_id)
+    try:
+        cursor = database().execute(f"UPDATE users SET {', '.join(updates)} WHERE id = ?", tuple(values))
+        database().commit()
+        if cursor.rowcount == 0: return jsonify(error="Account not found."), 404
+    except DatabaseIntegrityError:
+        database().rollback()
+        return jsonify(error="That username is already in use."), 409
+    return jsonify(ok=True)
+
+
+@bp.post("/api/admin/accounts/<int:user_id>/password")
+def admin_reset_password(user_id: int):
+    failure = require_admin()
+    if failure: return failure
+    password = json_body().get("password")
+    if not isinstance(password, str) or len(password) < 8 or len(password) > 200:
+        return jsonify(error="New password must be between 8 and 200 characters."), 400
+    cursor = database().execute(
+        "UPDATE users SET password_hash = ? WHERE id = ?",
+        (generate_password_hash(password), user_id),
+    )
+    database().commit()
+    if cursor.rowcount == 0: return jsonify(error="Account not found."), 404
+    return jsonify(ok=True)
+
+
+@bp.get("/api/admin/rooms/<code>")
+def admin_room_detail(code: str):
+    failure = require_admin()
+    if failure: return failure
+    room = load_room(code.upper())
+    if room is None: return jsonify(error="Room not found."), 404
+    board, _ = room_board(room)
+    white_ms, black_ms = remaining_clocks(room)
+    stored = json.loads(room["moves_json"])
+    return jsonify(
+        roomId=room["room_code"], status=room["status"], fen=board.fen(),
+        whiteTimeMs=white_ms, blackTimeMs=black_ms,
+        paused=room["clock_started_at"] is not None and room["clock_started_at"] <= 0,
+        blocked=[x[7:] for x in stored if isinstance(x, str) and x.startswith("@BLOCK:")],
+        white=room["white_name"] or "Guest", black=room["black_name"] or "Guest",
+    )
+
+
+@bp.post("/api/admin/rooms/<code>")
+def admin_update_room(code: str):
+    failure = require_admin()
+    if failure: return failure
+    connection = database()
+    room = load_room(code.upper())
+    if room is None: return jsonify(error="Room not found."), 404
+    body = json_body()
+    stored = json.loads(room["moves_json"])
+    fen = body.get("fen")
+    forced_move = body.get("forceMove")
+    if forced_move is not None:
+        if not isinstance(forced_move, str) or not re.fullmatch(r"[a-h][1-8][a-h][1-8][qrbn]?", forced_move):
+            return jsonify(error="Enter a move in UCI format, such as e2e4 or e7e8q."), 400
+        board, _history = room_board(room)
+        try:
+            move = chess.Move.from_uci(forced_move)
+            board.push(move)  # Deliberately bypass normal legality checks for administrator intervention.
+        except (ValueError, AssertionError):
+            return jsonify(error="That move could not be applied."), 400
+        stored = [x for x in stored if isinstance(x, str) and x.startswith("@BLOCK:")]
+        stored.insert(0, "@FEN:" + board.fen())
+        connection.execute(
+            "UPDATE games SET moves_json = ?, grades_json = '[]', result = NULL, status = 'active' WHERE room_code = ?",
+            (json.dumps(stored), room["room_code"]),
+        )
+    if fen is not None:
+        if not isinstance(fen, str) or len(fen) > 200:
+            return jsonify(error="Invalid FEN."), 400
+        try:
+            chess.Board(fen)
+        except ValueError:
+            return jsonify(error="FEN could not be parsed."), 400
+        stored = [x for x in stored if isinstance(x, str) and x.startswith("@BLOCK:")]
+        stored.insert(0, "@FEN:" + fen)
+        connection.execute(
+            "UPDATE games SET moves_json = ?, grades_json = '[]', result = NULL, status = 'active' WHERE room_code = ?",
+            (json.dumps(stored), room["room_code"]),
+        )
+    for side, key in (("w", "whiteTimeMs"), ("b", "blackTimeMs")):
+        if key in body:
+            value = body[key]
+            if not isinstance(value, int) or isinstance(value, bool) or value < 0 or value > 86400000:
+                return jsonify(error=f"{key} must be between 0 and 86400000."), 400
+            column = "white_time_ms" if side == "w" else "black_time_ms"
+            connection.execute(f"UPDATE games SET {column} = ? WHERE room_code = ?", (value, room["room_code"]))
+    if ("whiteTimeMs" in body or "blackTimeMs" in body) and room["status"] == "active" and not (
+        room["clock_started_at"] is not None and room["clock_started_at"] <= 0
+    ):
+        connection.execute(
+            "UPDATE games SET clock_started_at = ? WHERE room_code = ?",
+            (int(time.time() * 1000), room["room_code"]),
+        )
+    if "paused" in body:
+        if not isinstance(body["paused"], bool): return jsonify(error="paused must be true or false."), 400
+        current = load_room(room["room_code"])
+        if body["paused"]:
+            wms, bms = remaining_clocks(current)
+            connection.execute(
+                "UPDATE games SET white_time_ms = ?, black_time_ms = ?, clock_started_at = -1 WHERE room_code = ? AND status = 'active'",
+                (wms, bms, room["room_code"]),
+            )
+        else:
+            connection.execute(
+                "UPDATE games SET clock_started_at = ? WHERE room_code = ? AND status = 'active' AND clock_started_at <= 0",
+                (int(time.time() * 1000), room["room_code"]),
+            )
+    if "blocked" in body:
+        side = body["blocked"]
+        if side not in ("w", "b", None): return jsonify(error="blocked must be w, b or null."), 400
+        stored = [x for x in stored if not (isinstance(x, str) and x.startswith("@BLOCK:"))]
+        if side: stored.append("@BLOCK:" + side)
+        connection.execute("UPDATE games SET moves_json = ? WHERE room_code = ?", (json.dumps(stored), room["room_code"]))
+    connection.commit()
+    return admin_room_detail(code)
+
+
+
+@bp.post("/api/admin/timers")
+def admin_global_timers():
+    failure = require_admin()
+    if failure: return failure
+    paused = json_body().get("paused")
+    if not isinstance(paused, bool): return jsonify(error="paused must be true or false."), 400
+    connection = database()
+    active = connection.execute("SELECT * FROM games WHERE status = 'active'").fetchall()
+    now_ms = int(time.time() * 1000)
+    for room in active:
+        started = room["clock_started_at"]
+        if paused and (started is None or started > 0):
+            white_ms, black_ms = remaining_clocks(room, now_ms)
+            connection.execute(
+                "UPDATE games SET white_time_ms = ?, black_time_ms = ?, clock_started_at = -1 WHERE id = ?",
+                (white_ms, black_ms, room["id"]),
+            )
+        elif not paused and started is not None and started <= 0:
+            connection.execute(
+                "UPDATE games SET clock_started_at = ? WHERE id = ?",
+                (now_ms, room["id"]),
+            )
+    connection.commit()
+    return jsonify(ok=True, affected=len(active), paused=paused)
+
+
 def create_app(
     database_path: str | Path | None = None,
     secret_key: str | None = None,
@@ -2258,7 +2503,7 @@ def update_profile():
     return jsonify(ok=True)
 
 
-MATE_EFFECTS = {"edit", "shatter", "fall", "glitch", "malevolent", "hollow", "hollow-fired", "titan", "slayer", "revenant", "off"}
+MATE_EFFECTS = {"edit", "shatter", "fall", "glitch", "malevolent", "hollow", "hollow-fired", "titan", "slayer", "off"}
 
 
 @bp.post("/api/mate-effect")
@@ -3297,7 +3542,7 @@ def load_room(code: str, for_update: bool = False) -> sqlite3.Row | None:
 def remaining_clocks(room: sqlite3.Row, now_ms: int | None = None) -> tuple[int, int]:
     white_ms = int(room["white_time_ms"])
     black_ms = int(room["black_time_ms"])
-    if room["status"] != "active" or room["clock_started_at"] is None:
+    if room["status"] != "active" or room["clock_started_at"] is None or room["clock_started_at"] <= 0:
         return white_ms, black_ms
     board, _history = room_board(room)
     elapsed = max(0, (now_ms or int(time.time() * 1000)) - room["clock_started_at"])
@@ -3320,6 +3565,8 @@ def synchronize_room_clock(room: sqlite3.Row, now_ms: int) -> sqlite3.Row:
     if room["bot_elo"] is not None:
         present["black"] = True
     started_at = room["clock_started_at"]
+    if started_at is not None and started_at <= 0:
+        return room
     if all(present.values()) and started_at is not None:
         white_ms, black_ms = remaining_clocks(room, now_ms)
         board, _history = room_board(room)
@@ -3485,9 +3732,24 @@ def _replay_moves(moves: tuple[str, ...]) -> tuple[chess.Board, list[dict[str, A
 
 
 def room_board(room: sqlite3.Row) -> tuple[chess.Board, list[dict[str, Any]]]:
-    moves = tuple(json.loads(room["moves_json"]))
+    stored_moves = tuple(json.loads(room["moves_json"]))
+    admin_fen = next((item[5:] for item in stored_moves if isinstance(item, str) and item.startswith("@FEN:")), None)
+    moves = tuple(item for item in stored_moves if isinstance(item, str) and not item.startswith(("@FEN:", "@BLOCK:")))
     grades = json.loads(room["grades_json"])
-    board, base_history = _replay_moves(moves)
+    if admin_fen:
+        board = chess.Board(admin_fen)
+        base_history = []
+        for uci in moves:
+            try:
+                move = chess.Move.from_uci(uci)
+                san = board.san(move) if move in board.legal_moves else uci
+                before = board.copy()
+                board.push(move)
+                base_history.append(_history_entry(before, move, {}))
+            except (ValueError, AssertionError):
+                continue
+    else:
+        board, base_history = _replay_moves(moves)
     history = []
     for index, entry in enumerate(base_history):
         grade = grades[index] if index < len(grades) else {}
@@ -3897,6 +4159,9 @@ def room_snapshot(
         "ratedBot": room["bot_elo"] is not None and room["black_user_id"] is not None,
         "isSkinPreview": bool(room["is_skin_preview"]),
         "playerSide": side,
+        "adminBlocked": any(
+            item == f"@BLOCK:{side}" for item in json.loads(room["moves_json"])
+        ),
         "canCloseWaitingRoom": side == room["creator_side"],
         "opponentPresent": opponent_present,
         "whiteName": room["white_name"] or "Guest",
@@ -4011,6 +4276,8 @@ def post_room_chat(code: str):
     author_name = room["white_name"] if side == "w" else room["black_name"]
     if not author_name:
         author_name = "White" if side == "w" else "Black"
+    if f"@BLOCK:{side}" in json.loads(room["moves_json"]):
+        return error("Input is blocked by an administrator.", 403)
     connection = database()
     connection.execute(
         """
@@ -4039,6 +4306,8 @@ def update_room_chat_typing(code: str):
     is_typing = json_body().get("isTyping")
     if not isinstance(is_typing, bool):
         return error("Choose whether you are typing.")
+    if f"@BLOCK:{side}" in json.loads(room["moves_json"]):
+        return error("Input is blocked by an administrator.", 403)
     connection = database()
     if is_typing:
         connection.execute(
@@ -4273,6 +4542,9 @@ def apply_room_move(code: str, bot_move: bool = False):
     if room["status"] != "active":
         connection.rollback()
         return error("Both players must join before a move can be made.", 409)
+    if f"@BLOCK:{side}" in json.loads(room["moves_json"]):
+        connection.rollback()
+        return error("Input is blocked by an administrator.", 403)
     now_ms = int(time.time() * 1000)
     room = synchronize_room_clock(room, now_ms)
     if room["status"] != "active":
@@ -4316,8 +4588,15 @@ def apply_room_move(code: str, bot_move: bool = False):
         connection.commit()
         return jsonify(room_snapshot(load_room(code.upper()), side, (board, _history)))
     moves = json.loads(room["moves_json"])
+    admin_fen = next((item[5:] for item in moves if isinstance(item, str) and item.startswith("@FEN:")), None)
+    admin_markers = [item for item in moves if isinstance(item, str) and item.startswith("@BLOCK:")]
+    real_moves = [item for item in moves if isinstance(item, str) and not item.startswith(("@FEN:", "@BLOCK:"))]
     grades = json.loads(room["grades_json"])
-    moves.append(uci)
+    real_moves.append(uci)
+    if admin_fen:
+        moves = [f"@FEN:{admin_fen}"] + admin_markers + real_moves
+    else:
+        moves = admin_markers + real_moves
     grades.append({})
     history = _history
     history.append(_history_entry(board, move, {}))
