@@ -901,6 +901,21 @@ function clearPremoves(announce = false) {
   renderBoard();
 }
 
+// Fair play: count how often the player leaves the tab while it is their turn in a human game.
+let focusLosses = 0, focusReportedAt = 0, hiddenOnTurn = false;
+document.addEventListener("visibilitychange", () => {
+  const g = state.game;
+  if (!g || state.isSpectator || g.over || g.status !== "active" || g.botElo !== null && g.botElo !== undefined && !g.ratedBot) return;
+  if (document.hidden) { hiddenOnTurn = g.turn === g.playerSide; return; }
+  if (!hiddenOnTurn) return;
+  hiddenOnTurn = false;
+  focusLosses += 1;
+  if (focusLosses >= 3 && Date.now() - focusReportedAt > 15000) {
+    focusReportedAt = Date.now();
+    void api(roomApiPath("/focus"), { method: "POST", body: JSON.stringify({ count: focusLosses }) }).catch(() => {});
+  }
+});
+
 function renderSpectatorBanner() {
   const banner = document.querySelector("#spectator-banner");
   const viewers = state.game.viewers || 1;

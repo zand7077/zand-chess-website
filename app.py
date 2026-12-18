@@ -2453,6 +2453,149 @@ def delete_profile_picture():
     return jsonify(ok=True)
 
 
+# ---------------------------------------------------------------------------------------------
+# Extra tables (created on first use so every database backend gets them) and fair-play signals
+# ---------------------------------------------------------------------------------------------
+_FEATURE_TABLES_READY = False
+
+
+def ensure_feature_tables() -> None:
+    global _FEATURE_TABLES_READY
+    if _FEATURE_TABLES_READY:
+        return
+    connection = database()
+    statements = [
+        """CREATE TABLE IF NOT EXISTS cheat_signals (
+            game_id BIGINT NOT NULL, user_id BIGINT NOT NULL, kind VARCHAR(32) NOT NULL,
+            score DOUBLE PRECISION, detail TEXT, created_at BIGINT NOT NULL,
+            PRIMARY KEY (game_id, user_id, kind))""",
+        """CREATE TABLE IF NOT EXISTS tournaments (
+            id VARCHAR(64) PRIMARY KEY, kind VARCHAR(16) NOT NULL, time_control VARCHAR(32) NOT NULL,
+            variant VARCHAR(24) NOT NULL, starts_at BIGINT NOT NULL, ends_at BIGINT NOT NULL)""",
+        """CREATE TABLE IF NOT EXISTS tournament_players (
+            tournament_id VARCHAR(64) NOT NULL, user_id BIGINT NOT NULL, score DOUBLE PRECISION NOT NULL DEFAULT 0,
+            games INTEGER NOT NULL DEFAULT 0, streak INTEGER NOT NULL DEFAULT 0, joined_at BIGINT NOT NULL,
+            PRIMARY KEY (tournament_id, user_id))""",
+        """CREATE TABLE IF NOT EXISTS tournament_games (
+            room_code VARCHAR(16) PRIMARY KEY, tournament_id VARCHAR(64) NOT NULL,
+            white_id BIGINT NOT NULL, black_id BIGINT NOT NULL, applied INTEGER NOT NULL DEFAULT 0)""",
+        """CREATE TABLE IF NOT EXISTS tournament_waiting (
+            tournament_id VARCHAR(64) NOT NULL, user_id BIGINT NOT NULL, since BIGINT NOT NULL,
+            room_code VARCHAR(16), PRIMARY KEY (tournament_id, user_id))""",
+    ]
+    for statement in statements:
+        connection.execute(statement)
+    connection.commit()
+    _FEATURE_TABLES_READY = True
+
+
+@bp.post("/api/rooms/<code>/focus")
+def report_focus_loss(code: str):
+    """The game page tells us how often a player left the tab during their own turns."""
+    room, side, failure = authorized_room(code)
+    if failure:
+        return failure
+    user = current_user()
+    count = json_body().get("count")
+    if user is None or not isinstance(count, int) or isinstance(count, bool) or not 0 < count < 500:
+        return jsonify(ok=True)
+    ensure_feature_tables()
+    connection = database()
+    connection.execute("DELETE FROM cheat_signals WHERE game_id = ? AND user_id = ? AND kind = 'focus'", (room["id"], user["id"]))
+    connection.execute(
+        "INSERT INTO cheat_signals(game_id, user_id, kind, score, detail, created_at) VALUES (?, ?, 'focus', ?, ?, ?)",
+        (room["id"], user["id"], float(count), f"{count} tab switches on own turns", int(time.time())),
+    )
+    connection.commit()
+    return jsonify(ok=True)
+
+
+def side_move_quality(grades: list[dict[str, Any]], side_index: int) -> tuple[int, float, float]:
+    """(moves graded, share of near-best moves, mean win-chance given up) for one side."""
+    losses = []
+    for index, grade in enumerate(grades):
+        if index % 2 != side_index or not isinstance(grade, dict):
+            continue
+        loss = grade.get("expectedLoss")
+        if isinstance(loss, (int, float)):
+            losses.append(float(loss))
+        elif isinstance(grade.get("centipawnLoss"), (int, float)):
+            losses.append(min(1.0, float(grade["centipawnLoss"]) / 400.0))
+    if not losses:
+        return 0, 0.0, 1.0
+    best = sum(1 for loss in losses if loss <= 0.005) / len(losses)
+    return len(losses), best, sum(losses) / len(losses)
+
+
+def fair_play_report(limit: int = 400) -> list[dict[str, Any]]:
+    """Signals, not verdicts: games where a human's play looks engine-like, tab-switching, or too good for the rating."""
+    ensure_feature_tables()
+    connection = database()
+    games = connection.execute(
+        """
+        SELECT g.id, g.room_code, g.time_control, g.result, g.grades_json, g.white_user_id, g.black_user_id,
+            w.username AS wn, b.username AS bn,
+            w.bullet_rating AS wb, w.blitz_rating AS wz, w.rapid_rating AS wr, w.created_at AS wc,
+            b.bullet_rating AS bb, b.blitz_rating AS bz, b.rapid_rating AS br, b.created_at AS bc,
+            w.password_hash AS wh, b.password_hash AS bh
+        FROM games g JOIN users w ON w.id = g.white_user_id JOIN users b ON b.id = g.black_user_id
+        WHERE g.status = 'completed' AND g.bot_elo IS NULL AND g.is_skin_preview = 0
+        ORDER BY g.id DESC LIMIT ?
+        """,
+        (limit,),
+    ).fetchall()
+    focus = {}
+    for row in connection.execute("SELECT game_id, user_id, score FROM cheat_signals WHERE kind = 'focus'").fetchall():
+        focus[(row["game_id"], row["user_id"])] = row["score"]
+    accounts: dict[int, dict[str, Any]] = {}
+    for game in games:
+        if str(game["wh"]).startswith("!fake") or str(game["bh"]).startswith("!fake"):
+            continue
+        try:
+            grades = json.loads(game["grades_json"] or "[]")
+        except ValueError:
+            continue
+        pool = rating_pool(game["time_control"])
+        key = {"bullet": ("wb", "bb"), "blitz": ("wz", "bz"), "rapid": ("wr", "br")}[pool]
+        ratings = (game[key[0]] or 800, game[key[1]] or 800)
+        for side_index, (uid, name, created) in enumerate(((game["white_user_id"], game["wn"], game["wc"]),
+                                                            (game["black_user_id"], game["bn"], game["bc"]))):
+            entry = accounts.setdefault(uid, {"userId": uid, "username": name, "games": 0, "flags": 0, "score": 0.0, "signals": []})
+            entry["games"] += 1
+            moves, best_share, mean_loss = side_move_quality(grades, side_index)
+            rating = ratings[side_index]
+            opponent = ratings[1 - side_index]
+            reasons = []
+            if moves >= 20:
+                needed = 0.78 + min(0.12, max(0, rating - 1200) / 6000)
+                if best_share >= needed and mean_loss <= 0.012:
+                    reasons.append((2.0, f"engine-like: {round(best_share * 100)}% best moves over {moves} moves"))
+                won = (game["result"] or "").startswith("White" if side_index == 0 else "Black") and "wins" in (game["result"] or "")
+                if won and opponent - rating >= 200 and best_share >= 0.7:
+                    reasons.append((1.5, f"beat a {opponent - rating}-point higher player with {round(best_share * 100)}% best moves"))
+            tabs = focus.get((game["id"], uid), 0)
+            if tabs >= 5:
+                reasons.append((min(2.0, tabs / 5), f"left the tab {int(tabs)} times on their own turns"))
+            if reasons:
+                entry["flags"] += 1
+                entry["score"] += sum(weight for weight, _text in reasons)
+                entry["signals"].append({"room": game["room_code"], "reasons": [text for _w, text in reasons]})
+    report = [entry for entry in accounts.values() if entry["flags"]]
+    for entry in report:
+        entry["score"] = round(entry["score"] * (1 + entry["flags"] / max(1, entry["games"])), 1)
+        entry["signals"] = entry["signals"][:8]
+    report.sort(key=lambda item: item["score"], reverse=True)
+    return report[:50]
+
+
+@bp.get("/api/admin/fair-play")
+def admin_fair_play():
+    failure = require_admin()
+    if failure:
+        return failure
+    return jsonify(report=fair_play_report())
+
+
 COUNTRIES = {
     "US": "United States", "GB": "United Kingdom", "CA": "Canada", "AU": "Australia", "NZ": "New Zealand",
     "IE": "Ireland", "DE": "Germany", "FR": "France", "ES": "Spain", "IT": "Italy", "PT": "Portugal",
