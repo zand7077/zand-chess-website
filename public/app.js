@@ -916,6 +916,8 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 
+function isVariantGame() { return Boolean(state.game?.variant && state.game.variant !== "standard"); }
+
 function renderSpectatorBanner() {
   const banner = document.querySelector("#spectator-banner");
   const viewers = state.game.viewers || 1;
@@ -1449,10 +1451,12 @@ function renderHistory() {
     chip.append(icon, label);
     if (animate) state.gradeAnimationPlayedPly = moves.length;
   } else {
-    chip.textContent = last ? "ANALYZING" : "—";
+    chip.textContent = last ? (isVariantGame() ? "VARIANT" : "ANALYZING") : "—";
   }
   chip.className = `grade-chip ${last?.grade ? last.grade.toLowerCase().replaceAll(" ", "-") : last ? "analyzing" : "idle"}`;
-  const explanation = last
+  const explanation = last && isVariantGame()
+    ? "Move grading is only available in standard chess."
+    : last
     ? (last.centipawnLoss === undefined
       ? "Stockfish is analyzing this move."
       : `${last.centipawnLoss} centipawn loss · Stockfish 19 Lite`)
@@ -1937,7 +1941,10 @@ function renderTurn() {
     state.isSkinPreview
       ? "SKIN TRYOUT"
       : `${state.isSpectator ? "SPECTATING" : "ROOM"} ${state.game.roomCode}`;
-  document.querySelector("#time-control-label").textContent = state.game.timeControl;
+  const variantBit = state.game.variant && state.game.variant !== "standard" ? ` · ${state.game.variantLabel}` : "";
+  const checks = state.game.checksLeft ? ` · checks left W${state.game.checksLeft.w} B${state.game.checksLeft.b}` : "";
+  document.querySelector("#time-control-label").textContent = `${state.game.timeControl}${variantBit}${checks}`;
+  boardElement.classList.toggle("variant-hill", state.game.variant === "kingofthehill");
   renderClocks();
   document.querySelector("#turn-name").textContent =
     state.game.over ? "MATCH COMPLETE" : `${white ? "WHITE" : "BLACK"} TO MOVE`;
@@ -2555,7 +2562,7 @@ async function sendMove(from, to, promotion, isPremove = false) {
   const beforeFen = state.game.fen;
   const previousBoard = state.game.board;
   const previousLastMove = state.game.lastMove;
-  const guess = optimisticBoard(previousBoard, from, to, promotion);
+  const guess = (state.game.variant || "standard") === "chess960" ? null : optimisticBoard(previousBoard, from, to, promotion);
   if (guess) {
     state.game.board = guess;
     state.game.lastMove = { ...(previousLastMove || {}), from, to };
@@ -2590,7 +2597,7 @@ async function sendMove(from, to, promotion, isPremove = false) {
       body: JSON.stringify({ from, to, ...(promotion ? { promotion } : {}) }),
     });
     await updateGame(next, true);
-    void analyzeLastMove(beforeFen, next, next.history.length).catch((error) => {
+    if ((next.variant || "standard") === "standard") void analyzeLastMove(beforeFen, next, next.history.length).catch((error) => {
       if (error.status !== 409) showToast(error.message);
     });
     if (next.check && !next.over) showToast("Check! Protect your king.");
@@ -2920,6 +2927,7 @@ document.querySelector("#go-rematch").addEventListener("click", () => {
 // "Play again" = a fresh opponent in the same time control (a new bot of the same level in bot games)
 document.querySelector("#go-playagain").addEventListener("click", () => {
   if (!state.game) return;
+  if (state.game.tournamentId) { window.location.href = "/tournaments?auto=1"; return; }
   if (state.game.botElo !== null && state.game.botElo !== undefined && !state.game.ratedBot) { void newGame(); return; }
   window.location.href = `/?quickmatch=${encodeURIComponent(state.game.timeControlKey)}`;
 });

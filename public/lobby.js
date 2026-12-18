@@ -1542,7 +1542,7 @@ document.querySelector("#create-room").addEventListener("click", async () => {
   try {
     const room = await api("/api/rooms", {
       method: "POST",
-      body: JSON.stringify({ timeControl: document.querySelector("#time-control").value }),
+      body: JSON.stringify({ timeControl: document.querySelector("#time-control").value, variant: document.querySelector("#variant").value }),
     });
     await copyInvite(room.roomCode);
     window.location.href = room.url;

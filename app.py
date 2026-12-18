@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Any
 
 import chess
+import chess.variant
 from openings import book_opening
 from flask import Blueprint, Flask, current_app, g, jsonify, redirect, request, send_file, send_from_directory, session
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -2191,7 +2192,7 @@ def live_matches():
             ),
             "blackRating": match["bot_elo"] if is_bot else (match[column[1]] if match["black_name"] else None),
             "timeControl": TIME_CONTROLS.get(match["time_control"], TIME_CONTROLS["rapid_10_0"])["label"],
-            "movesPlayed": len(json.loads(match["moves_json"])),
+            "movesPlayed": len([m for m in json.loads(match["moves_json"]) if not is_marker(m)]),
             "viewers": spectator_count(match["room_code"]),
         })
     if kind == "players":
@@ -2596,6 +2597,320 @@ def admin_fair_play():
     return jsonify(report=fair_play_report())
 
 
+# ---------------------------------------------------------------------------------------------
+# Tournaments: an arena runs for a whole day (daily) or week (weekly). Players join, press
+# "Find game" and are paired with whoever else is waiting; wins score 2, draws 1, and a streak of
+# wins doubles the points. Results are read from the ordinary games the pairing creates.
+# ---------------------------------------------------------------------------------------------
+DAILY_ROTATION = [  # Monday .. Sunday: (time control, variant)
+    ("blitz_3_0", "standard"), ("blitz_3_2", "standard"), ("bullet_2_1", "standard"),
+    ("blitz_5_0", "standard"), ("bullet_1_0", "standard"), ("rapid_10_0", "standard"), ("blitz_3_0", "standard"),
+]
+TOURNAMENT_WAIT_TTL = 15  # seconds without a poll before a waiting player is dropped from the pool
+
+
+def tournament_windows(now: datetime | None = None) -> list[dict[str, Any]]:
+    now = now or datetime.now(timezone.utc)
+    day_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    week_start = day_start - timedelta(days=day_start.weekday())
+    time_control, variant = DAILY_ROTATION[day_start.weekday()]
+    iso = week_start.isocalendar()
+    names = {"standard": ""}
+    return [
+        {"id": f"daily-{day_start:%Y-%m-%d}", "kind": "daily", "timeControl": time_control, "variant": variant,
+         "name": f"Daily {TIME_CONTROLS[time_control]['label'].split(' · ')[0]} Arena{names.get(variant, '')}",
+         "startsAt": int(day_start.timestamp()), "endsAt": int((day_start + timedelta(days=1)).timestamp())},
+        {"id": f"weekly-{iso[0]}-W{iso[1]:02d}", "kind": "weekly", "timeControl": "rapid_10_0", "variant": "standard",
+         "name": "Weekly Rapid Championship",
+         "startsAt": int(week_start.timestamp()), "endsAt": int((week_start + timedelta(days=7)).timestamp())},
+    ]
+
+
+def ensure_tournaments() -> list[dict[str, Any]]:
+    ensure_feature_tables()
+    connection = database()
+    windows = tournament_windows()
+    for window in windows:
+        if connection.execute("SELECT 1 FROM tournaments WHERE id = ?", (window["id"],)).fetchone() is None:
+            try:
+                connection.execute(
+                    "INSERT INTO tournaments(id, kind, time_control, variant, starts_at, ends_at) VALUES (?, ?, ?, ?, ?, ?)",
+                    (window["id"], window["kind"], window["timeControl"], window["variant"], window["startsAt"], window["endsAt"]),
+                )
+                connection.commit()
+            except Exception:  # another request created it first
+                connection.rollback()
+    return windows
+
+
+def apply_tournament_results(tournament_id: str) -> None:
+    """Score every finished tournament game that has not been counted yet."""
+    connection = database()
+    rows = connection.execute(
+        """
+        SELECT t.room_code, t.white_id, t.black_id, g.result
+        FROM tournament_games t JOIN games g ON g.room_code = t.room_code
+        WHERE t.tournament_id = ? AND t.applied = 0 AND g.status = 'completed' AND g.result IS NOT NULL
+        ORDER BY g.id
+        """,
+        (tournament_id,),
+    ).fetchall()
+    for row in rows:
+        result = row["result"] or ""
+        if result.startswith("White wins"):
+            outcomes = {row["white_id"]: "win", row["black_id"]: "loss"}
+        elif result.startswith("Black wins"):
+            outcomes = {row["white_id"]: "loss", row["black_id"]: "win"}
+        elif result.startswith("Draw"):
+            outcomes = {row["white_id"]: "draw", row["black_id"]: "draw"}
+        else:  # closed rooms and the like do not count
+            connection.execute("UPDATE tournament_games SET applied = 1 WHERE room_code = ?", (row["room_code"],))
+            continue
+        for uid, outcome in outcomes.items():
+            player = connection.execute(
+                "SELECT score, games, streak FROM tournament_players WHERE tournament_id = ? AND user_id = ?",
+                (tournament_id, uid),
+            ).fetchone()
+            if player is None:
+                continue
+            streak = player["streak"]
+            points = 0
+            if outcome == "win":
+                points = 4 if streak >= 2 else 2
+                streak += 1
+            elif outcome == "draw":
+                points = 2 if streak >= 2 else 1
+                streak = 0
+            else:
+                streak = 0
+            connection.execute(
+                "UPDATE tournament_players SET score = score + ?, games = games + 1, streak = ? "
+                "WHERE tournament_id = ? AND user_id = ?",
+                (points, streak, tournament_id, uid),
+            )
+        connection.execute("UPDATE tournament_games SET applied = 1 WHERE room_code = ?", (row["room_code"],))
+    if rows:
+        connection.commit()
+
+
+def tournament_standings(tournament_id: str, limit: int = 20) -> list[dict[str, Any]]:
+    rows = database().execute(
+        """
+        SELECT p.user_id, p.score, p.games, u.username, u.last_seen_at
+        FROM tournament_players p JOIN users u ON u.id = p.user_id
+        WHERE p.tournament_id = ? ORDER BY p.score DESC, p.games ASC, p.joined_at ASC LIMIT ?
+        """,
+        (tournament_id, limit),
+    ).fetchall()
+    return [
+        {"rank": index + 1, "userId": row["user_id"], "username": row["username"], "score": row["score"],
+         "games": row["games"], "online": is_online(row["last_seen_at"]), "avatarUrl": avatar_url(row["user_id"])}
+        for index, row in enumerate(rows)
+    ]
+
+
+def tournament_json(window: dict[str, Any], user_id: int | None, now: int) -> dict[str, Any]:
+    connection = database()
+    apply_tournament_results(window["id"])
+    count = connection.execute("SELECT COUNT(*) AS n FROM tournament_players WHERE tournament_id = ?", (window["id"],)).fetchone()["n"]
+    mine = None
+    if user_id is not None:
+        row = connection.execute(
+            "SELECT score, games FROM tournament_players WHERE tournament_id = ? AND user_id = ?", (window["id"], user_id)
+        ).fetchone()
+        if row is not None:
+            better = connection.execute(
+                "SELECT COUNT(*) AS n FROM tournament_players WHERE tournament_id = ? AND score > ?", (window["id"], row["score"])
+            ).fetchone()["n"]
+            mine = {"score": row["score"], "games": row["games"], "rank": better + 1}
+    return {
+        **window,
+        "timeLabel": TIME_CONTROLS[window["timeControl"]]["label"],
+        "players": count,
+        "mine": mine,
+        "standings": tournament_standings(window["id"]),
+        "live": window["startsAt"] <= now < window["endsAt"],
+        "now": now,
+    }
+
+
+@bp.get("/tournaments")
+def tournaments_page():
+    return send_from_directory(ROOT / "public", "tournaments.html")
+
+
+@bp.get("/api/tournaments")
+def list_tournaments():
+    windows = ensure_tournaments()
+    user = current_user()
+    now = int(time.time())
+    connection = database()
+    finished = connection.execute(
+        "SELECT id, kind, time_control, ends_at FROM tournaments WHERE ends_at <= ? ORDER BY ends_at DESC LIMIT 6", (now,)
+    ).fetchall()
+    past = []
+    for row in finished:
+        apply_tournament_results(row["id"])
+        top = tournament_standings(row["id"], 3)
+        past.append({"id": row["id"], "kind": row["kind"], "timeLabel": TIME_CONTROLS.get(row["time_control"], {}).get("label", ""),
+                     "endedAt": row["ends_at"], "podium": top})
+    return jsonify(
+        tournaments=[tournament_json(window, user["id"] if user else None, now) for window in windows],
+        past=past, signedIn=user is not None,
+    )
+
+
+@bp.post("/api/tournaments/<tournament_id>/join")
+def join_tournament(tournament_id: str):
+    user = require_user()
+    if user is None:
+        return error("Sign in to join a tournament.", 401)
+    window = next((w for w in ensure_tournaments() if w["id"] == tournament_id), None)
+    if window is None:
+        return error("That tournament is not running.", 404)
+    connection = database()
+    if connection.execute(
+        "SELECT 1 FROM tournament_players WHERE tournament_id = ? AND user_id = ?", (tournament_id, user["id"])
+    ).fetchone() is None:
+        connection.execute(
+            "INSERT INTO tournament_players(tournament_id, user_id, joined_at) VALUES (?, ?, ?)",
+            (tournament_id, user["id"], int(time.time())),
+        )
+        connection.commit()
+    return jsonify(ok=True)
+
+
+def active_tournament_room(user_id: int, tournament_id: str) -> str | None:
+    row = database().execute(
+        """
+        SELECT t.room_code FROM tournament_games t JOIN games g ON g.room_code = t.room_code
+        WHERE t.tournament_id = ? AND (t.white_id = ? OR t.black_id = ?) AND g.status = 'active'
+        ORDER BY g.id DESC LIMIT 1
+        """,
+        (tournament_id, user_id, user_id),
+    ).fetchone()
+    return row["room_code"] if row else None
+
+
+def try_pair_tournament(tournament_id: str, user_id: int, time_control: str) -> str | None:
+    """Pair the caller with the best waiting opponent, if there is one."""
+    connection = database()
+    now = int(time.time())
+    connection.execute("DELETE FROM tournament_waiting WHERE tournament_id = ? AND since < ? AND room_code IS NULL",
+                       (tournament_id, now - TOURNAMENT_WAIT_TTL))
+    connection.commit()
+    others = connection.execute(
+        """
+        SELECT w.user_id, COALESCE(p.score, 0) AS score FROM tournament_waiting w
+        LEFT JOIN tournament_players p ON p.tournament_id = w.tournament_id AND p.user_id = w.user_id
+        WHERE w.tournament_id = ? AND w.user_id != ? AND w.room_code IS NULL ORDER BY w.since
+        """,
+        (tournament_id, user_id),
+    ).fetchall()
+    if not others:
+        return None
+    mine = connection.execute(
+        "SELECT score FROM tournament_players WHERE tournament_id = ? AND user_id = ?", (tournament_id, user_id)
+    ).fetchone()
+    my_score = mine["score"] if mine else 0
+    opponent = min(others, key=lambda row: abs(row["score"] - my_score))
+    settings = TIME_CONTROLS[time_control]
+    code = new_room_code()
+    my_side = "w" if secrets.randbelow(2) == 0 else "b"
+    white_id, black_id = (user_id, opponent["user_id"]) if my_side == "w" else (opponent["user_id"], user_id)
+    connection.execute("BEGIN IMMEDIATE")
+    claimed = connection.execute(
+        "UPDATE tournament_waiting SET room_code = ? WHERE tournament_id = ? AND user_id = ? AND room_code IS NULL",
+        (code, tournament_id, opponent["user_id"]),
+    )
+    if getattr(claimed, "rowcount", 1) == 0:  # someone else paired them first
+        connection.rollback()
+        return None
+    connection.execute(
+        """
+        INSERT INTO games(room_code, white_user_id, black_user_id, creator_side, moves_json, grades_json, status,
+            time_control, white_time_ms, black_time_ms, increment_seconds)
+        VALUES (?, ?, ?, ?, '[]', '[]', 'active', ?, ?, ?, ?)
+        """,
+        (code, white_id, black_id, my_side, time_control,
+         int(settings["seconds"]) * 1000, int(settings["seconds"]) * 1000, int(settings["increment"])),
+    )
+    connection.execute(
+        "INSERT INTO tournament_games(room_code, tournament_id, white_id, black_id) VALUES (?, ?, ?, ?)",
+        (code, tournament_id, white_id, black_id),
+    )
+    connection.execute("DELETE FROM tournament_waiting WHERE tournament_id = ? AND user_id = ?", (tournament_id, user_id))
+    connection.commit()
+    return code
+
+
+@bp.post("/api/tournaments/<tournament_id>/find")
+def find_tournament_game(tournament_id: str):
+    user = require_user()
+    if user is None:
+        return error("Sign in to play in a tournament.", 401)
+    window = next((w for w in ensure_tournaments() if w["id"] == tournament_id), None)
+    if window is None:
+        return error("That tournament is not running.", 404)
+    connection = database()
+    if connection.execute(
+        "SELECT 1 FROM tournament_players WHERE tournament_id = ? AND user_id = ?", (tournament_id, user["id"])
+    ).fetchone() is None:
+        connection.execute(
+            "INSERT INTO tournament_players(tournament_id, user_id, joined_at) VALUES (?, ?, ?)",
+            (tournament_id, user["id"], int(time.time())),
+        )
+    existing = active_tournament_room(user["id"], tournament_id)
+    if existing:
+        connection.commit()
+        return jsonify(status="matched", roomCode=existing)
+    connection.execute("DELETE FROM tournament_waiting WHERE tournament_id = ? AND user_id = ?", (tournament_id, user["id"]))
+    connection.execute(
+        "INSERT INTO tournament_waiting(tournament_id, user_id, since) VALUES (?, ?, ?)",
+        (tournament_id, user["id"], int(time.time())),
+    )
+    connection.commit()
+    code = try_pair_tournament(tournament_id, user["id"], window["timeControl"])
+    return jsonify(status="matched", roomCode=code) if code else jsonify(status="waiting")
+
+
+@bp.get("/api/tournaments/<tournament_id>/status")
+def tournament_find_status(tournament_id: str):
+    user = require_user()
+    if user is None:
+        return error("Sign in to play in a tournament.", 401)
+    window = next((w for w in ensure_tournaments() if w["id"] == tournament_id), None)
+    if window is None:
+        return error("That tournament is not running.", 404)
+    connection = database()
+    row = connection.execute(
+        "SELECT room_code FROM tournament_waiting WHERE tournament_id = ? AND user_id = ?", (tournament_id, user["id"])
+    ).fetchone()
+    if row is None:
+        return jsonify(status="idle")
+    if row["room_code"]:
+        connection.execute("DELETE FROM tournament_waiting WHERE tournament_id = ? AND user_id = ?", (tournament_id, user["id"]))
+        connection.commit()
+        return jsonify(status="matched", roomCode=row["room_code"])
+    connection.execute("UPDATE tournament_waiting SET since = ? WHERE tournament_id = ? AND user_id = ?",
+                       (int(time.time()), tournament_id, user["id"]))
+    connection.commit()
+    code = try_pair_tournament(tournament_id, user["id"], window["timeControl"])
+    return jsonify(status="matched", roomCode=code) if code else jsonify(status="waiting")
+
+
+@bp.post("/api/tournaments/<tournament_id>/cancel")
+def cancel_tournament_find(tournament_id: str):
+    user = require_user()
+    if user is None:
+        return error("Sign in first.", 401)
+    connection = database()
+    connection.execute("DELETE FROM tournament_waiting WHERE tournament_id = ? AND user_id = ? AND room_code IS NULL",
+                       (tournament_id, user["id"]))
+    connection.commit()
+    return jsonify(ok=True)
+
+
 COUNTRIES = {
     "US": "United States", "GB": "United Kingdom", "CA": "Canada", "AU": "Australia", "NZ": "New Zealand",
     "IE": "Ireland", "DE": "Germany", "FR": "France", "ES": "Spain", "IT": "Italy", "PT": "Portugal",
@@ -2617,7 +2932,7 @@ def pool_for_time_control(time_control: str) -> str:
 
 def count_moves(moves_json: str | None) -> int:
     try:
-        return len(json.loads(moves_json or "[]"))
+        return len([item for item in json.loads(moves_json or "[]") if not is_marker(item)])
     except ValueError:
         return 0
 
@@ -3694,6 +4009,9 @@ def create_room():
     if selected_time_control is None:
         return error("Choose a supported time control.")
     time_control, settings = selected_time_control
+    variant = json_body().get("variant", "standard")
+    if variant not in VARIANT_LABELS:
+        return error("Choose a supported variant.")
     user = current_user()
     visitor_id = guest_id() if user is None else None
     creator_side = "w" if secrets.randbelow(2) == 0 else "b"
@@ -3710,11 +4028,11 @@ def create_room():
             moves_json, grades_json, status, time_control,
             white_time_ms, black_time_ms, increment_seconds
         )
-        VALUES (?, ?, ?, ?, ?, ?, '[]', '[]', ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, '[]', ?, ?, ?, ?, ?)
         """,
         (
             code, white_user_id, black_user_id, white_guest_id, black_guest_id,
-            creator_side, "waiting",
+            creator_side, json.dumps(variant_start_markers(variant)), "waiting",
             time_control, int(settings["seconds"]) * 1000,
             int(settings["seconds"]) * 1000, int(settings["increment"]),
         ),
@@ -3916,7 +4234,7 @@ def synchronize_room_clock(room: sqlite3.Row, now_ms: int) -> sqlite3.Row:
             )
         return load_room(room["room_code"])
 
-    moves = json.loads(room["moves_json"])
+    moves = [item for item in json.loads(room["moves_json"]) if not is_marker(item)]
     if all(present.values()) and started_at is None and moves:
         database().execute(
             "UPDATE games SET clock_started_at = ? WHERE id = ?",
@@ -3974,11 +4292,12 @@ def _history_entry(
         captured_piece = board.piece_at(captured_square)
         captured_at = chess.square_name(captured_square)
     san = board.san(move)
+    shown_to = displayed_to_square(board, move)
     board.push(move)
-    piece = board.piece_at(move.to_square)
+    piece = board.piece_at(chess.parse_square(shown_to))
     return {
         "from": chess.square_name(move.from_square),
-        "to": chess.square_name(move.to_square),
+        "to": shown_to,
         "san": san,
         "color": color,
         "piece": piece.symbol().lower() if piece else "",
@@ -4026,21 +4345,81 @@ def _replay_moves(moves: tuple[str, ...]) -> tuple[chess.Board, list[dict[str, A
     return board, history
 
 
+VARIANT_LABELS = {
+    "standard": "Standard", "kingofthehill": "King of the Hill", "threecheck": "Three-check", "chess960": "Chess960",
+}
+
+
+def stored_variant(stored_moves) -> str:
+    for item in stored_moves:
+        if isinstance(item, str) and item.startswith("@VARIANT:") and item[9:] in VARIANT_LABELS:
+            return item[9:]
+    return "standard"
+
+
+def is_marker(item) -> bool:
+    return isinstance(item, str) and item.startswith("@")
+
+
+def variant_start_markers(variant: str) -> list[str]:
+    markers = [f"@VARIANT:{variant}"] if variant != "standard" else []
+    if variant == "chess960":
+        start = chess.Board.from_chess960_pos(secrets.randbelow(960))
+        markers.append(f"@FEN:{start.fen()}")
+    return markers
+
+
+def new_variant_board(variant: str, fen: str | None = None) -> chess.Board:
+    if variant == "kingofthehill":
+        return chess.variant.KingOfTheHillBoard(fen) if fen else chess.variant.KingOfTheHillBoard()
+    if variant == "threecheck":
+        return chess.variant.ThreeCheckBoard(fen) if fen else chess.variant.ThreeCheckBoard()
+    if variant == "chess960":
+        return chess.Board(fen, chess960=True) if fen else chess.Board.from_chess960_pos(518)
+    return chess.Board(fen) if fen else chess.Board()
+
+
+def resolve_move(board: chess.Board, start: str, end: str, promotion: str | None) -> chess.Move | None:
+    """The move the player means; in Chess960 castling is clicked as king to g/c file."""
+    try:
+        move = chess.Move.from_uci(f"{start}{end}{promotion or ''}")
+    except ValueError:
+        return None
+    if move in board.legal_moves:
+        return move
+    if board.chess960:
+        for candidate in board.legal_moves:
+            if board.is_castling(candidate) and chess.square_name(candidate.from_square) == start:
+                file_letter = "g" if board.is_kingside_castling(candidate) else "c"
+                if end == f"{file_letter}{start[1]}":
+                    return candidate
+    return None
+
+
+def displayed_to_square(board: chess.Board, move: chess.Move) -> str:
+    if board.chess960 and board.is_castling(move):
+        rank = chess.square_rank(move.from_square)
+        return chess.square_name(chess.square(6 if board.is_kingside_castling(move) else 2, rank))
+    return chess.square_name(move.to_square)
+
+
 def room_board(room: sqlite3.Row) -> tuple[chess.Board, list[dict[str, Any]]]:
     stored_moves = tuple(json.loads(room["moves_json"]))
     admin_fen = next((item[5:] for item in stored_moves if isinstance(item, str) and item.startswith("@FEN:")), None)
-    moves = tuple(item for item in stored_moves if isinstance(item, str) and not item.startswith(("@FEN:", "@BLOCK:")))
+    variant = stored_variant(stored_moves)
+    moves = tuple(item for item in stored_moves if isinstance(item, str) and not is_marker(item))
     grades = json.loads(room["grades_json"])
-    if admin_fen:
-        board = chess.Board(admin_fen)
+    if admin_fen or variant != "standard":
+        board = new_variant_board(variant, admin_fen)
         base_history = []
         for uci in moves:
             try:
                 move = chess.Move.from_uci(uci)
-                san = board.san(move) if move in board.legal_moves else uci
+                if move not in board.legal_moves:
+                    move = next((m for m in board.legal_moves if m.uci() == uci), move)
                 before = board.copy()
-                board.push(move)
                 base_history.append(_history_entry(before, move, {}))
+                board.push(move)
             except (ValueError, AssertionError):
                 continue
     else:
@@ -4086,6 +4465,9 @@ def result_for(board: chess.Board) -> str | None:
             return "Draw by threefold repetition"
         return "Draw by the 50-move rule"
     winner = "White" if outcome.winner == chess.WHITE else "Black"
+    if outcome.termination == chess.Termination.VARIANT_WIN:
+        reason = "reaching the hill" if isinstance(board, chess.variant.KingOfTheHillBoard) else "giving three checks"
+        return f"{winner} wins by {reason}"
     return f"{winner} wins by checkmate"
 
 
@@ -4375,6 +4757,15 @@ def award_game_coins(
             )
 
 
+def tournament_id_for_room(room_code: str) -> str | None:
+    try:
+        ensure_feature_tables()
+        row = database().execute("SELECT tournament_id FROM tournament_games WHERE room_code = ?", (room_code,)).fetchone()
+        return row["tournament_id"] if row else None
+    except Exception:
+        return None
+
+
 def room_snapshot(
     room: sqlite3.Row,
     side: str,
@@ -4451,6 +4842,13 @@ def room_snapshot(
         "gameRound": room["game_round"],
         "roomCode": room["room_code"],
         "botElo": room["bot_elo"],
+        "tournamentId": tournament_id_for_room(room["room_code"]),
+        "variant": stored_variant(json.loads(room["moves_json"])),
+        "variantLabel": VARIANT_LABELS[stored_variant(json.loads(room["moves_json"]))],
+        "checksLeft": (
+            {"w": board.remaining_checks[chess.WHITE], "b": board.remaining_checks[chess.BLACK]}
+            if isinstance(board, chess.variant.ThreeCheckBoard) else None
+        ),
         "ratedBot": room["bot_elo"] is not None and room["black_user_id"] is not None,
         "isSkinPreview": bool(room["is_skin_preview"]),
         "playerSide": side,
@@ -4488,7 +4886,7 @@ def room_snapshot(
         "legalMoves": [] if over or room["status"] != "active" else [
             {
                 "from": chess.square_name(move.from_square),
-                "to": chess.square_name(move.to_square),
+                "to": displayed_to_square(board, move),
                 "promotion": chess.piece_symbol(move.promotion) if move.promotion else None,
             }
             for move in board.legal_moves
@@ -4861,15 +5259,11 @@ def apply_room_move(code: str, bot_move: bool = False):
     if ("w" if board.turn else "b") != move_side:
         connection.rollback()
         return error("It is the other player's turn.", 403)
-    uci = f"{start}{end}{promotion or ''}"
-    try:
-        move = chess.Move.from_uci(uci)
-    except ValueError:
+    move = resolve_move(board, start, end, promotion)
+    if move is None:
         connection.rollback()
         return error("That move is not legal.")
-    if move not in board.legal_moves:
-        connection.rollback()
-        return error("That move is not legal.")
+    uci = move.uci()
     white_ms, black_ms = remaining_clocks(room, now_ms)
     remaining_ms = white_ms if board.turn == chess.WHITE else black_ms
     if remaining_ms <= 0:
@@ -4886,8 +5280,8 @@ def apply_room_move(code: str, bot_move: bool = False):
         return jsonify(room_snapshot(load_room(code.upper()), side, (board, _history)))
     moves = json.loads(room["moves_json"])
     admin_fen = next((item[5:] for item in moves if isinstance(item, str) and item.startswith("@FEN:")), None)
-    admin_markers = [item for item in moves if isinstance(item, str) and item.startswith("@BLOCK:")]
-    real_moves = [item for item in moves if isinstance(item, str) and not item.startswith(("@FEN:", "@BLOCK:"))]
+    admin_markers = [item for item in moves if isinstance(item, str) and item.startswith(("@BLOCK:", "@VARIANT:"))]
+    real_moves = [item for item in moves if isinstance(item, str) and not is_marker(item)]
     grades = json.loads(room["grades_json"])
     real_moves.append(uci)
     if admin_fen:
@@ -5008,6 +5402,9 @@ def submit_move_analysis(code: str):
     if "grade" in grades[ply - 1]:
         connection.commit()
         return jsonify(room_snapshot(fresh, fresh_side))
+    if stored_variant(moves) != "standard" or any(is_marker(item) for item in moves):
+        connection.rollback()
+        return error("Analysis is not available for variants.", 409)
     board_before = chess.Board()
     for uci in moves[:ply - 1]:
         board_before.push_uci(uci)
@@ -5115,6 +5512,8 @@ def review_move_alternatives(code: str, ply: int):
     ):
         return error("The requested review moves are invalid.")
 
+    if any(is_marker(item) for item in moves):
+        return error("Analysis is not available for variants.", 409)
     board = chess.Board()
     for uci in moves[:ply - 1]:
         board.push_uci(uci)
@@ -5273,7 +5672,7 @@ def respond_to_new_game(code: str):
     seen_column = "white_last_seen_at" if side == "w" else "black_last_seen_at"
     connection.execute(
         """
-        UPDATE games SET moves_json = '[]', grades_json = '[]',
+        UPDATE games SET moves_json = ?, grades_json = '[]',
             rating_changes_json = NULL, result = NULL, rematch_requested_by = NULL,
             game_round = game_round + 1, status = 'active',
             white_user_id = ?, black_user_id = ?, white_guest_id = ?, black_guest_id = ?,
@@ -5283,7 +5682,8 @@ def respond_to_new_game(code: str):
         WHERE id = ?
         """,
         # a rematch swaps colours, like every chess site
-        (room["black_user_id"], room["white_user_id"], room["black_guest_id"], room["white_guest_id"],
+        (json.dumps(variant_start_markers(stored_variant(json.loads(room["moves_json"])))),
+         room["black_user_id"], room["white_user_id"], room["black_guest_id"], room["white_guest_id"],
          "b" if room["creator_side"] == "w" else "w",
          starting_ms, starting_ms, room["id"]),
     )

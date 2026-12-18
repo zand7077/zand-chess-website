@@ -1602,7 +1602,7 @@ body.dark-mode .toast { color: #f1f0ed; }
 
 .go-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 6px 20px 20px; }
 
-.go-secondary { display: grid; min-height: 44px; place-items: center; border: 1px solid #d2cec4; border-radius: 10px; color: #292a2c; background: #fffefa; font: 800 14px inherit; text-decoration: none; cursor: pointer; }
+.go-secondary { display: grid; min-height: 44px; place-items: center; border: 1px solid #d2cec4; border-radius: 10px; color: #292a2c; background: #fffefa; font-weight: 800; font-size: 14px; font-family: inherit; text-decoration: none; cursor: pointer; }
 
 .go-secondary:hover { background: #f1ede5; }
 
@@ -1736,7 +1736,7 @@ html, body { overflow-x: hidden; }
 /* premoves: red-tinted like a queued move, with a cancel button for touch screens */
 .square.premove-from { box-shadow: inset 0 0 0 100px rgba(200, 60, 60, .38); }
 .square.premove-to { box-shadow: inset 0 0 0 100px rgba(200, 60, 60, .48); background-image: none; }
-.premove-cancel { position: absolute; z-index: 20; left: 50%; bottom: -34px; transform: translateX(-50%); padding: 5px 14px; border: 0; border-radius: 999px; background: #a63a3a; color: #fff; font: 700 12px inherit; box-shadow: 0 3px 10px #0004; cursor: pointer; }
+.premove-cancel { position: absolute; z-index: 20; left: 50%; bottom: -34px; transform: translateX(-50%); padding: 5px 14px; border: 0; border-radius: 999px; background: #a63a3a; color: #fff; font-weight: 700; font-size: 12px; font-family: inherit; box-shadow: 0 3px 10px #0004; cursor: pointer; }
 /* check: the king's square pulses once */
 .square.check .piece { animation: kingAlarm .55s ease-out 1; }
 @keyframes kingAlarm { 0% { transform: scale(1); } 25% { transform: scale(1.14) rotate(-4deg); } 50% { transform: scale(1.1) rotate(4deg); } 100% { transform: scale(1); } }
@@ -1747,4 +1747,8 @@ html, body { overflow-x: hidden; }
 .go-actions #go-home { grid-column: 1 / -1; }
 .spectator-banner { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .spectator-banner.hidden { display: none; }
-.spec-flip { border: 1px solid #fff6; background: transparent; color: inherit; border-radius: 999px; padding: 3px 12px; font: 700 12px inherit; cursor: pointer; }
+.spec-flip { border: 1px solid #fff6; background: transparent; color: inherit; border-radius: 999px; padding: 3px 12px; font-weight: 700; font-size: 12px; font-family: inherit; cursor: pointer; }
+
+/* King of the Hill: the four centre squares are the goal */
+.variant-hill .square[data-square="d4"], .variant-hill .square[data-square="e4"],
+.variant-hill .square[data-square="d5"], .variant-hill .square[data-square="e5"] { box-shadow: inset 0 0 0 3px rgba(217, 177, 59, .85); }
