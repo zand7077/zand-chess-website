@@ -901,6 +901,26 @@ function clearPremoves(announce = false) {
   renderBoard();
 }
 
+function renderSpectatorBanner() {
+  const banner = document.querySelector("#spectator-banner");
+  const viewers = state.game.viewers || 1;
+  const label = state.game.isBotGame ? "SPECTATING BOT GAME" : "SPECTATING LIVE MATCH";
+  const text = `${label} · 👁 ${viewers} watching · VIEW ONLY`;
+  let span = banner.querySelector(".spec-text");
+  if (!span) {
+    banner.replaceChildren();
+    span = document.createElement("span");
+    span.className = "spec-text";
+    const flip = document.createElement("button");
+    flip.type = "button";
+    flip.className = "spec-flip";
+    flip.textContent = "⇅ Flip";
+    flip.addEventListener("click", () => { state.flipped = !state.flipped; renderBoard(); });
+    banner.append(span, flip);
+  }
+  span.textContent = text;
+}
+
 function startPieceDrag(drag, x, y) {
   if (drag.started) return;
   drag.started = true;
@@ -2230,6 +2250,7 @@ function render() {
     state.reviewPly !== null && state.game.over && !state.isSpectator,
   );
   document.querySelector("#spectator-banner").classList.toggle("hidden", !state.isSpectator);
+  if (state.isSpectator) renderSpectatorBanner();
   document.querySelector("#chat-panel").classList.toggle("hidden", state.isSpectator);
   const quickChatButton = document.querySelector("#open-quick-chat");
   quickChatButton.classList.toggle("hidden", state.isSpectator);

@@ -2113,35 +2113,73 @@ def equip_shop_skin():
     return jsonify(shop_snapshot(user["id"]))
 
 
+# who is watching which room right now (in memory: it only has to be roughly right)
+_SPECTATORS: dict[str, dict[str, float]] = {}
+SPECTATOR_WINDOW_SECONDS = 25
+
+
+def note_spectator(code: str) -> int:
+    now = time.time()
+    who = str(current_user()["id"]) if current_user() else f"g{guest_id()}"
+    watchers = _SPECTATORS.setdefault(code, {})
+    watchers[who] = now
+    for key in [k for k, seen in watchers.items() if now - seen > SPECTATOR_WINDOW_SECONDS]:
+        del watchers[key]
+    return len(watchers)
+
+
+def spectator_count(code: str) -> int:
+    now = time.time()
+    return sum(1 for seen in _SPECTATORS.get(code, {}).values() if now - seen <= SPECTATOR_WINDOW_SECONDS)
+
+
 @bp.get("/api/live-matches")
 def live_matches():
+    # kind=players: people (and the disguised matchmaking opponents), kind=bots: practice games
+    # against bots and coaches, which have their own list so they do not bury real games.
+    kind = "bots" if request.args.get("kind") == "bots" else "players"
+    bot_filter = (
+        "g.bot_elo IS NOT NULL AND g.black_user_id IS NULL"
+        if kind == "bots"
+        else "(g.bot_elo IS NULL OR g.black_user_id IS NOT NULL)"
+    )
     matches = database().execute(
-        """
-        SELECT g.room_code, g.bot_elo, white.username AS white_name,
-            black.username AS black_name, g.time_control, g.moves_json
+        f"""
+        SELECT g.room_code, g.bot_elo, white.username AS white_name, black.username AS black_name,
+            white.bullet_rating AS wb, white.blitz_rating AS wz, white.rapid_rating AS wr,
+            black.bullet_rating AS bb, black.blitz_rating AS bz, black.rapid_rating AS br,
+            g.time_control, g.moves_json
         FROM games g
         LEFT JOIN users white ON white.id = g.white_user_id
         LEFT JOIN users black ON black.id = g.black_user_id
-        WHERE g.status = 'active' AND g.is_skin_preview = 0
+        WHERE g.status = 'active' AND g.is_skin_preview = 0 AND {bot_filter}
         ORDER BY g.created_at DESC
         LIMIT 50
         """
     ).fetchall()
-    return jsonify(matches=[
-        {
+    items = []
+    for match in matches:
+        pool = rating_pool(match["time_control"])
+        column = {"bullet": ("wb", "bb"), "blitz": ("wz", "bz"), "rapid": ("wr", "br")}[pool]
+        is_bot = kind == "bots"
+        items.append({
             "roomCode": match["room_code"],
+            "kind": kind,
             "whiteName": match["white_name"] or "Guest",
+            "whiteRating": match[column[0]] if match["white_name"] else None,
             "blackName": (
                 bot_display_name(match["bot_elo"])
                 if match["bot_elo"] is not None and not match["black_name"] else match["black_name"] or "Guest"
             ),
-            "timeControl": TIME_CONTROLS.get(
-                match["time_control"], TIME_CONTROLS["rapid_10_0"]
-            )["label"],
+            "blackRating": match["bot_elo"] if is_bot else (match[column[1]] if match["black_name"] else None),
+            "timeControl": TIME_CONTROLS.get(match["time_control"], TIME_CONTROLS["rapid_10_0"])["label"],
             "movesPlayed": len(json.loads(match["moves_json"])),
-        }
-        for match in matches
-    ])
+            "viewers": spectator_count(match["room_code"]),
+        })
+    if kind == "players":
+        # featured game first: highest combined rating
+        items.sort(key=lambda m: ((m["whiteRating"] or 0) + (m["blackRating"] or 0)), reverse=True)
+    return jsonify(matches=items)
 
 
 @bp.get("/api/global-chat")
@@ -2967,6 +3005,21 @@ def dashboard():
         """,
         (user["id"], user["id"], user["id"]),
     ).fetchall()
+    friend_ids = [friend["id"] for friend in friends]
+    live_rooms: dict[int, str] = {}
+    if friend_ids:
+        marks = ",".join("?" for _ in friend_ids)
+        for row in connection.execute(
+            f"""
+            SELECT room_code, white_user_id, black_user_id FROM games
+            WHERE status = 'active' AND is_skin_preview = 0 AND bot_elo IS NULL
+                AND (white_user_id IN ({marks}) OR black_user_id IN ({marks}))
+            """,
+            (*friend_ids, *friend_ids),
+        ).fetchall():
+            for uid in (row["white_user_id"], row["black_user_id"]):
+                if uid in friend_ids:
+                    live_rooms[uid] = row["room_code"]
     requests = connection.execute(
         """
         SELECT r.id, u.id AS user_id, u.username FROM friend_requests r
@@ -3034,7 +3087,8 @@ def dashboard():
 
     return jsonify(
         friends=sorted(
-            [{**user_json(friend), "online": is_online(friend["last_seen_at"]), "avatarUrl": avatar_url(friend["id"])}
+            [{**user_json(friend), "online": is_online(friend["last_seen_at"]), "avatarUrl": avatar_url(friend["id"]),
+              "liveRoom": live_rooms.get(friend["id"])}
              for friend in friends],
             key=lambda f: (not f["online"], f["username"].lower())),
         requests=[dict(row) for row in requests],
@@ -4513,6 +4567,8 @@ def spectate_room(code: str):
         return error("That match is not live.", 409)
     snapshot = room_snapshot(room, "w")
     snapshot["spectating"] = True
+    snapshot["viewers"] = note_spectator(code.upper())
+    snapshot["isBotGame"] = room["bot_elo"] is not None and room["black_user_id"] is None
     return jsonify(snapshot)
 
 

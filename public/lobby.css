@@ -1403,3 +1403,4 @@ input, textarea, select,
 .friend-face { position: relative; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #6b7a8c center / cover; color: #fff; font-weight: 800; flex: none; }
 .presence-dot { position: absolute; right: -2px; bottom: -2px; width: 11px; height: 11px; border-radius: 50%; border: 2px solid #2b2926; background: #7c7a76; }
 .presence-dot.on { background: #4ac26b; box-shadow: 0 0 6px #4ac26b99; }
+.live-match-item.featured { border-color: #c9a227; box-shadow: 0 0 0 1px #c9a22766; }

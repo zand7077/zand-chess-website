@@ -1745,3 +1745,6 @@ html, body { overflow-x: hidden; }
 .go-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .go-actions .go-secondary.primary { background: #6f9f4c; border-color: #6f9f4c; color: #fff; }
 .go-actions #go-home { grid-column: 1 / -1; }
+.spectator-banner { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.spectator-banner.hidden { display: none; }
+.spec-flip { border: 1px solid #fff6; background: transparent; color: inherit; border-radius: 999px; padding: 3px 12px; font: 700 12px inherit; cursor: pointer; }

@@ -260,32 +260,35 @@ async function loadLeaderboard() {
   }
 }
 
+let liveKind = "players";
 async function loadLiveMatches() {
   const container = document.querySelector("#live-matches-list");
+  document.querySelectorAll("#live-kind button").forEach((b) => b.classList.toggle("selected", b.dataset.kind === liveKind));
   try {
-    const { matches } = await api("/api/live-matches");
+    const { matches } = await api(`/api/live-matches?kind=${liveKind}`);
     container.replaceChildren();
     if (!matches.length) {
-      container.innerHTML = '<p class="muted">No live matches right now. Check back soon.</p>';
+      container.innerHTML = `<p class="muted">${liveKind === "bots" ? "Nobody is playing a bot or coach right now." : "No live matches right now. Check back soon."}</p>`;
       return;
     }
-    for (const match of matches) {
+    matches.forEach((match, index) => {
       const row = document.createElement("div");
-      row.className = "live-match-item";
+      row.className = `live-match-item${index === 0 && liveKind === "players" ? " featured" : ""}`;
       const detail = document.createElement("div");
       detail.className = "live-match-detail";
       const players = document.createElement("strong");
-      players.textContent = `${match.whiteName} vs ${match.blackName}`;
+      const rated = (name, rating) => (rating ? `${name} (${rating})` : name);
+      players.textContent = `${rated(match.whiteName, match.whiteRating)} vs ${rated(match.blackName, match.blackRating)}`;
       const meta = document.createElement("span");
       const moves = match.movesPlayed === 1 ? "1 move" : `${match.movesPlayed} moves`;
-      meta.textContent = `${match.timeControl} · ${moves}`;
+      meta.textContent = `${index === 0 && liveKind === "players" ? "★ Top game · " : ""}${match.timeControl} · ${moves}${match.viewers ? ` · 👁 ${match.viewers}` : ""}`;
       detail.append(players, meta);
       row.append(detail, button("Spectate", () => {
         window.location.href =
           `/play?room=${encodeURIComponent(match.roomCode)}&spectate=1`;
       }, true));
       container.append(row);
-    }
+    });
   } catch (error) {
     container.replaceChildren();
     const status = document.createElement("p");
@@ -294,6 +297,10 @@ async function loadLiveMatches() {
     container.append(status);
   }
 }
+document.querySelectorAll("#live-kind button").forEach((b) => b.addEventListener("click", () => {
+  liveKind = b.dataset.kind;
+  void loadLiveMatches();
+}));
 
 function formatProfileDate(value) {
   const date = new Date(value);
@@ -1155,6 +1162,19 @@ async function loadDashboard() {
           await loadDashboard();
         } catch (error) { tell(error.message); }
       }, true, friend);
+      const row = friends.lastElementChild;
+      const profile = document.createElement("a");
+      profile.className = "button";
+      profile.href = `/member/${encodeURIComponent(friend.username)}`;
+      profile.textContent = "Profile";
+      row.insertBefore(profile, row.lastElementChild);
+      if (friend.liveRoom) {
+        const watch = document.createElement("a");
+        watch.className = "button";
+        watch.href = `/play?room=${encodeURIComponent(friend.liveRoom)}&spectate=1`;
+        watch.textContent = "Watch";
+        row.insertBefore(watch, row.lastElementChild);
+      }
     }
 
     const requests = document.querySelector("#request-list");
@@ -1277,6 +1297,15 @@ async function copyInvite(roomCode) {
   }
 }
 
+document.querySelector("#share-invite").addEventListener("click", async () => {
+  if (!inviteUrl) return;
+  if (navigator.share) {
+    try { await navigator.share({ title: "Play me at chess", text: "I challenge you to a game of chess:", url: inviteUrl }); } catch { /* cancelled */ }
+    return;
+  }
+  const text = encodeURIComponent(`I challenge you to a game of chess: ${inviteUrl}`);
+  window.open(`https://wa.me/?text=${text}`, "_blank", "noopener");
+});
 document.querySelector("#copy-invite").addEventListener("click", async () => {
   if (!inviteUrl) return;
   try {
