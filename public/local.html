@@ -12,7 +12,7 @@
   <script src="/vendor/chess.js?v=0.12.1" defer></script>
   <script src="/sfx.js?v=1" defer></script>
   <script src="/mate.js?v=80" defer></script>
-  <script src="/local.js?v=1" defer></script>
+  <script src="/local.js?v=2" defer></script>
 </head>
 <body>
   <main class="lp">
@@ -21,6 +21,20 @@
     <section id="lp-setup" class="lp-card">
       <h1>Two players, one device</h1>
       <p class="lp-muted">Put the phone or tablet between you. No account, no internet needed.</p>
+      <label>Opponent
+        <select id="lp-mode">
+          <option value="person">Another person (same device)</option>
+          <option value="cpu">Computer (works offline)</option>
+        </select>
+      </label>
+      <div id="lp-cpu-opts" class="lp-card" hidden>
+        <label>Computer strength
+          <select id="lp-elo"><option value="0">Beginner</option><option value="3">Casual</option><option value="7">Club</option><option value="11" selected>Strong club</option><option value="15">Expert</option><option value="20">Maximum</option></select>
+        </label>
+        <label>You play
+          <select id="lp-side"><option value="w">White</option><option value="b">Black</option><option value="r">Random</option></select>
+        </label>
+      </div>
       <label>Time control
         <select id="lp-time">
           <option value="0">No clock</option>

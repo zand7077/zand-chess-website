@@ -1526,6 +1526,19 @@ def chess_page():
     return send_from_directory(ROOT / "public", "index.html")
 
 
+@bp.get("/sw.js")
+def service_worker():
+    response = send_from_directory(ROOT / "public", "sw.js", mimetype="text/javascript")
+    response.headers["Cache-Control"] = "no-cache"
+    response.headers["Service-Worker-Allowed"] = "/"
+    return response
+
+
+@bp.get("/download")
+def download_page():
+    return send_from_directory(ROOT / "public", "download.html")
+
+
 @bp.get("/local")
 def local_page():
     return send_from_directory(ROOT / "public", "local.html")

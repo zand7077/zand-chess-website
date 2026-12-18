@@ -5,6 +5,7 @@
   const GLYPH = { p: "♟", n: "♞", b: "♝", r: "♜", q: "♛", k: "♚" };
   const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
   let chess, flipped = false, selected = null, legal = [], opts = {}, clocks = { w: 0, b: 0 }, inc = 0;
+  let cpu = null, human = "w", engine = null, engineBusy = false;
   let timer = null, lastTick = 0, over = false, lastMove = null, started = false, busy = false;
 
   const squareEls = new Map();
@@ -63,6 +64,7 @@
 
   function onSquare(name) {
     if (over || busy || !started) return;
+    if (cpu && chess.turn() !== human) return;
     const piece = chess.get(name);
     if (selected) {
       const moves = legal.filter((m) => m.to === name);
@@ -101,7 +103,51 @@
     if (opts.flip) flipped = chess.turn() === "b";
     if (opts.flip) buildBoard(); else paint();
     slide(to, fromRect);
-    if (chess.game_over()) { await finish(result, mover); }
+    if (chess.game_over()) { await finish(result, mover); return; }
+    if (cpu && chess.turn() !== human) void cpuMove();
+  }
+
+  function engineWorker() {
+    if (engine) return engine;
+    engine = new Worker("/engine/stockfish-19-lite-single.js");
+    engine.postMessage("uci");
+    return engine;
+  }
+  function cpuMove() {
+    if (engineBusy || over) return Promise.resolve();
+    engineBusy = true; busy = true;
+    const w = engineWorker();
+    const skill = cpu.skill, fen = chess.fen();
+    const time = Math.round(60 + skill * 45);
+    return new Promise((resolve) => {
+      const done = (uci) => {
+        w.removeEventListener("message", onMsg);
+        resolve(uci);
+      };
+      const onMsg = (event) => {
+        const m = String(event.data).match(/^bestmove\s+([a-h][1-8][a-h][1-8][qrbn]?)/);
+        if (m) done(m[1]);
+      };
+      w.addEventListener("message", onMsg);
+      w.postMessage(`setoption name Skill Level value ${skill}`);
+      w.postMessage(`position fen ${fen}`);
+      w.postMessage(`go movetime ${time}`);
+    }).then(async (uci) => {
+      engineBusy = false; busy = false;
+      if (over || !started || chess.fen() !== fen) return;
+      const from = uci.slice(0, 2), to = uci.slice(2, 4), promotion = uci[4];
+      await new Promise((r) => setTimeout(r, 250));
+      const mover = chess.turn();
+      const fromRect = bySquare(from).getBoundingClientRect();
+      const result = chess.move({ from, to, promotion });
+      if (!result) return;
+      lastMove = { from, to };
+      if (inc && clocks.running) clocks[mover] += inc * 1000;
+      lastTick = performance.now();
+      sfx(window.ChessSfx ? window.ChessSfx.forSan(result.san) : "move");
+      paint(); slide(to, fromRect);
+      if (chess.game_over()) await finish(result, mover);
+    });
   }
 
   function slide(to, fromRect) {
@@ -195,7 +241,9 @@
   }
   $("#lp-undo").addEventListener("click", () => {
     if (over) return;
+    if (cpu && engineBusy) return;
     if (!chess.undo()) return;
+    if (cpu && chess.turn() !== human) chess.undo();
     const h = chess.history({ verbose: true }); lastMove = h.length ? h[h.length - 1] : null;
     selected = null; legal = [];
     if (opts.flip) { flipped = chess.turn() === "b"; buildBoard(); } else paint();
@@ -223,20 +271,31 @@
     const [base, add] = $("#lp-time").value.split("+").map(Number);
     inc = add || 0;
     clocks = { total: base || 0, w: (base || 0) * 1000, b: (base || 0) * 1000, running: false };
-    chess = new window.Chess(); over = false; selected = null; legal = []; lastMove = null; flipped = false; started = true;
+    cpu = $("#lp-mode").value === "cpu" ? { skill: Number($("#lp-elo").value) } : null;
+    const sidePick = $("#lp-side").value;
+    human = sidePick === "r" ? (Math.random() < 0.5 ? "w" : "b") : sidePick;
+    chess = new window.Chess(); over = false; engineBusy = false; busy = false; selected = null; legal = []; lastMove = null; flipped = false; started = true;
     $("#lp-setup").hidden = true; $("#lp-game").hidden = false;
     $("#lp-game").classList.toggle("lp-face", opts.face);
     $("#lp-game").classList.toggle("lp-rot", opts.face);
     $("#lp-game").className = `${opts.face ? "lp-face lp-rot" : ""}`;
+    if (cpu) { opts.flip = false; opts.face = false; flipped = human === "b"; $("#lp-game").className = ""; }
+    $("#lp-name-w")?.replaceChildren(); 
+    document.querySelector("#lp-strip-w .lp-name").textContent = cpu ? (human === "w" ? "You" : "Computer") : "White";
+    document.querySelector("#lp-strip-b .lp-name").textContent = cpu ? (human === "b" ? "You" : "Computer") : "Black";
     buildBoard(); startClock();
+    if (cpu && chess.turn() !== human) { clocks.running = true; void cpuMove(); }
   }
+  $("#lp-mode").addEventListener("change", () => { const c = $("#lp-mode").value === "cpu"; $("#lp-cpu-opts").hidden = !c; $("#lp-flip").closest("label").hidden = c; $("#lp-face").closest("label").hidden = c; });
   $("#lp-start").addEventListener("click", start);
   try {
     const saved = JSON.parse(localStorage.getItem("lpOpts") || "{}");
     if (saved.time) $("#lp-time").value = saved.time;
+    if (saved.time === undefined) { /* first visit */ }
     if (saved.flip !== undefined) $("#lp-flip").checked = saved.flip;
     if (saved.face !== undefined) $("#lp-face").checked = saved.face;
     if (saved.sound !== undefined) $("#lp-sound").checked = saved.sound;
   } catch (_e) { /* ignore */ }
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
   window.addEventListener("load", () => { if (!navigator.onLine) $("#lp-off").hidden = false; });
 })();

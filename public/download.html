@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en" data-native-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#262421">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <title>Get the app | Chess</title>
+  <style>
+    :root { --bg: #262421; --card: #302e2b; --line: #46433e; --text: #f1efe9; --muted: #a9a59c; --green: #6f9f4c; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 500 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    main { max-width: 640px; margin: 0 auto; padding: 18px 16px 48px; display: grid; gap: 16px; }
+    a.back { color: var(--muted); text-decoration: none; font-weight: 700; }
+    .hero { text-align: center; padding: 10px 0 4px; }
+    .hero img { width: 84px; height: 84px; border-radius: 20px; }
+    h1 { margin: 12px 0 4px; font-size: 28px; } h2 { margin: 0 0 6px; font-size: 19px; }
+    .muted { color: var(--muted); margin: 0; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px; }
+    .card.mine { border-color: var(--green); box-shadow: 0 0 0 1px var(--green) inset; }
+    .tag { display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: .08em; color: var(--green); margin-bottom: 4px; }
+    .btn { display: block; width: 100%; margin-top: 12px; padding: 13px; border-radius: 12px; border: 0; background: var(--green); color: #fff; font: 800 15px inherit; text-align: center; text-decoration: none; cursor: pointer; }
+    .btn.alt { background: #3a3835; border: 1px solid var(--line); }
+    ol { margin: 10px 0 0; padding-left: 22px; color: var(--muted); } ol b { color: var(--text); }
+    ul.offline { margin: 0; padding-left: 20px; color: var(--muted); } ul.offline b { color: var(--text); }
+    .hidden { display: none !important; }
+    .note { font-size: 13px; color: var(--muted); margin-top: 8px; }
+  </style>
+  <script src="/theme.js?v=3"></script>
+</head>
+<body>
+<main>
+  <a class="back" href="/">← Back to Chess</a>
+  <div class="hero"><img src="/icons/icon-192.png" alt=""><h1>Get Chess on your device</h1><p class="muted">Same account and games everywhere. Both versions work offline.</p></div>
+
+  <section class="card" id="card-android">
+    <span class="tag">ANDROID</span>
+    <h2>Android app (APK)</h2>
+    <p class="muted">A full app that opens like any other. In-app updates are built in.</p>
+    <a class="btn" href="/download/android" download="ChessLarp.apk" id="apk-btn">Download the APK</a>
+    <p class="note">Your phone may ask you to allow installs from your browser. That is normal for apps that are not from the Play Store.</p>
+  </section>
+
+  <section class="card" id="card-ios">
+    <span class="tag">IPHONE &amp; IPAD</span>
+    <h2>Install the web app (PWA)</h2>
+    <p class="muted">Apple does not allow APK files, so on iPhone and iPad you add Chess to your home screen. It then opens full screen like an app.</p>
+    <ol>
+      <li>Open this site in <b>Safari</b>.</li>
+      <li>Tap the <b>Share</b> button (the square with an arrow).</li>
+      <li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li>
+    </ol>
+    <button class="btn hidden" id="pwa-btn" type="button">Install web app</button>
+  </section>
+
+  <section class="card" id="card-desktop">
+    <span class="tag">COMPUTER &amp; ANY PHONE</span>
+    <h2>Install from your browser</h2>
+    <p class="muted">Chrome, Edge and Android browsers can install Chess as an app straight from the site.</p>
+    <button class="btn hidden" id="pwa-btn2" type="button">Install web app</button>
+    <p class="note" id="pwa-hint">If the button is missing, open your browser menu and choose “Install app” or “Add to Home screen”.</p>
+  </section>
+
+  <section class="card">
+    <h2>What works offline</h2>
+    <ul class="offline">
+      <li><b>Play in person</b>: two players on one device, with clocks.</li>
+      <li><b>Play the computer</b>: a built-in engine, no internet needed.</li>
+      <li><b>Everything else</b> (online games, friends, tournaments) needs a connection, and the app tells you when you are offline.</li>
+    </ul>
+    <a class="btn alt" href="/local">Try offline play</a>
+  </section>
+</main>
+<script>
+  var ua = navigator.userAgent;
+  var ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  var android = /Android/i.test(ua) || (navigator.userAgentData && navigator.userAgentData.platform === "Android");
+  var mine = ios ? "card-ios" : android ? "card-android" : "card-desktop";
+  document.getElementById(mine).classList.add("mine");
+  var main = document.querySelector("main"), mineEl = document.getElementById(mine);
+  main.insertBefore(mineEl, document.querySelector(".hero").nextSibling);
+  if (!android) document.getElementById("card-android").querySelector(".note").textContent = "Android only. On a computer you can still send this page to your phone.";
+  var deferred = null;
+  window.addEventListener("beforeinstallprompt", function (e) {
+    e.preventDefault(); deferred = e;
+    ["pwa-btn", "pwa-btn2"].forEach(function (id) { document.getElementById(id).classList.remove("hidden"); });
+    document.getElementById("pwa-hint").classList.add("hidden");
+  });
+  ["pwa-btn", "pwa-btn2"].forEach(function (id) {
+    document.getElementById(id).addEventListener("click", function () { if (deferred) { deferred.prompt(); deferred = null; } });
+  });
+</script>
+</body>
+</html>

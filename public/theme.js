@@ -24,3 +24,6 @@
     document.body.classList.toggle("dark-mode", root.getAttribute("data-theme") === "dark");
   });
 })();
+
+// offline support (PWA + Android app share this)
+if ("serviceWorker" in navigator) addEventListener("load", function () { navigator.serviceWorker.register("/sw.js").catch(function () {}); });
