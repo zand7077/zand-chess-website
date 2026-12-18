@@ -1350,7 +1350,7 @@ input, textarea, select,
 
 /* ===== Checkmates page ===== */
 .mate-demo-wrap { display: grid; place-items: center; margin-bottom: 16px; }
-.mate-demo-frame { display: grid; grid-template-columns: repeat(4, 1fr); width: min(260px, 70vw); aspect-ratio: 1; border: 4px solid #3a3835; border-radius: 6px; overflow: hidden; box-shadow: 0 10px 24px #0003; }
+.mate-demo-frame { display: grid; grid-template-columns: repeat(8, 1fr); width: min(360px, 88vw); aspect-ratio: 1; border: 4px solid #3a3835; border-radius: 6px; overflow: hidden; box-shadow: 0 10px 24px #0003; }
 .mate-demo-sq { container-type: inline-size; display: grid; place-items: center; }
 .mate-demo-sq.light { background: #ebecd0; }
 .mate-demo-sq.dark { background: #739552; }
@@ -1376,3 +1376,21 @@ input, textarea, select,
 .mate-card-actions .button:disabled { opacity: .6; }
 .mates-sound small { display: block; color: #77766f; font-size: 11px; }
 @media (max-width: 760px) { .mates-grid { grid-template-columns: 1fr; } }
+
+.mate-demo-sq .piece[data-piece], .mate-piece .piece[data-piece] { color: transparent; -webkit-text-stroke: 0; font-size: 0; height: 100%; aspect-ratio: 1; background-position: center; background-repeat: no-repeat; background-size: contain; }
+.mate-demo-sq .piece[data-piece] { width: 100%; }
+.mate-demo-sq .piece[data-piece="wk"], .mate-piece .piece[data-piece="wk"] { background-image: url("/skins/neo/wk.png"); }
+.mate-demo-sq .piece[data-piece="wq"], .mate-piece .piece[data-piece="wq"] { background-image: url("/skins/neo/wq.png"); }
+.mate-demo-sq .piece[data-piece="wr"], .mate-piece .piece[data-piece="wr"] { background-image: url("/skins/neo/wr.png"); }
+.mate-demo-sq .piece[data-piece="wb"], .mate-piece .piece[data-piece="wb"] { background-image: url("/skins/neo/wb.png"); }
+.mate-demo-sq .piece[data-piece="wn"], .mate-piece .piece[data-piece="wn"] { background-image: url("/skins/neo/wn.png"); }
+.mate-demo-sq .piece[data-piece="wp"], .mate-piece .piece[data-piece="wp"] { background-image: url("/skins/neo/wp.png"); }
+.mate-demo-sq .piece[data-piece="bk"], .mate-piece .piece[data-piece="bk"] { background-image: url("/skins/neo/bk.png"); }
+.mate-demo-sq .piece[data-piece="bq"], .mate-piece .piece[data-piece="bq"] { background-image: url("/skins/neo/bq.png"); }
+.mate-demo-sq .piece[data-piece="br"], .mate-piece .piece[data-piece="br"] { background-image: url("/skins/neo/br.png"); }
+.mate-demo-sq .piece[data-piece="bb"], .mate-piece .piece[data-piece="bb"] { background-image: url("/skins/neo/bb.png"); }
+.mate-demo-sq .piece[data-piece="bn"], .mate-piece .piece[data-piece="bn"] { background-image: url("/skins/neo/bn.png"); }
+.mate-demo-sq .piece[data-piece="bp"], .mate-piece .piece[data-piece="bp"] { background-image: url("/skins/neo/bp.png"); }
+.mate-card-piece { justify-self: start; padding: 2px 8px; border-radius: 99px; color: #fff; background: #3f7d4a; font-size: 10px; font-weight: 800; letter-spacing: .04em; }
+
+.leaderboard-pool select { margin-left: 6px; padding: 4px 8px; border-radius: 8px; border: 1px solid #5a5650; background: inherit; color: inherit; font: inherit; }

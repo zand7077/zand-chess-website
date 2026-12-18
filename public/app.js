@@ -239,14 +239,14 @@ async function verifyBrilliantCandidates(game) {
     const before = (await stockfishTop2(fen)).best;
     if (before.mate !== null && before.mate > 0) return;
     const beforePoints = expectedPoints(before.value, rating);
-    if (beforePoints >= 0.90) return; // already completely winning
+    if (beforePoints >= 0.85) return; // already completely winning
     const confirmed = {};
     for (const candidate of candidates) {
       if (state.game?.fen !== fen) return;
       const after = await stockfishScore(candidate.afterFen);
       if (after.mate !== null && after.mate > 0) continue;
       const afterPoints = expectedPoints(-after.value, rating);
-      if (beforePoints - afterPoints <= 0.02 && afterPoints >= 0.45) {
+      if (beforePoints - afterPoints <= 0.02 && afterPoints >= 0.50) {
         confirmed[`${candidate.from}${candidate.to}${candidate.promotion || ""}`] = candidate.targets || [];
       }
     }
@@ -330,9 +330,9 @@ function botProfileForRating(rating) {
   if (rating >= 1350) return { limit: true, uciElo: Math.min(3190, Math.round(rating)), movetime: 150, slip: 0 };
   return {
     limit: false,
-    skill: 0,
-    movetime: Math.round(lerpTable(rating, { 200: 15, 400: 25, 1000: 45, 1200: 110, 1350: 150 })),
-    slip: lerpTable(rating, { 200: 0.75, 400: 0.42, 1000: 0.24, 1200: 0.12, 1350: 0.06 }),
+    skill: Math.round(lerpTable(rating, { 200: 0, 400: 1, 800: 5, 1000: 8, 1200: 11, 1350: 14 })),
+    movetime: Math.round(lerpTable(rating, { 200: 20, 400: 40, 800: 140, 1000: 180, 1200: 240, 1350: 280 })),
+    slip: lerpTable(rating, { 200: 0.7, 400: 0.4, 800: 0.14, 1000: 0.09, 1200: 0.05, 1350: 0.03 }),
   };
 }
 
@@ -840,6 +840,8 @@ function startPieceDrag(drag, x, y) {
   ghost.className = `drag-piece ${color} ${pieceSkinClass(pieceCode[0])}`;
   ghost.dataset.piece = pieceCode;
   ghost.textContent = symbols[pieceCode];
+  const originRect = squares.get(drag.from)?.getBoundingClientRect();
+  if (originRect) ghost.style.setProperty("--ds", `${originRect.width}px`);
   document.body.append(ghost);
   drag.ghost = ghost;
   movePieceGhost(drag, x, y);
@@ -920,8 +922,16 @@ function endPiecePointer(event) {
   if (!moved) return;
   state.suppressClick = true;
   window.setTimeout(() => { state.suppressClick = false; }, 0);
-  state.selected = drag.from;
   state.dropped = true;
+  // dropping back where it came from, or onto another of our own pieces, just puts it down
+  const destCoords = squareCoords(destination);
+  const destPiece = state.game.board[destCoords.row][destCoords.col];
+  if (destination === drag.from || (destPiece && destPiece[0] === state.game.playerSide && !castleDestinationForRook(drag.from, destination))) {
+    state.selected = null;
+    renderBoard();
+    return;
+  }
+  state.selected = drag.from;
   void onSquareClick(destination);
 }
 
@@ -1244,17 +1254,31 @@ function newlyHighlightedGrade(previousMoves, nextMoves) {
   return null;
 }
 
-// Rough "game rating" estimate from accuracy, like chess.com's Game Rating.
-function estimatedElo(acc) {
+// Game rating, in the spirit of chess.com's: how the moves compare with what a player of that
+// rating plays. Accuracy is mapped to a performance rating (typical accuracy at each level),
+// then pulled toward the player's real rating, more strongly in short games, and capped so
+// one game never swings wildly.
+function estimatedElo(acc, rating = null, plies = 40) {
   if (!Number.isFinite(acc)) return null;
-  const pts = [[0, 100], [40, 250], [50, 400], [60, 650], [70, 900], [80, 1300], [90, 1900], [95, 2300], [98, 2700], [100, 3000]];
-  for (let i = 1; i < pts.length; i += 1) {
-    if (acc <= pts[i][0]) {
-      const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
-      return Math.round(((y0 + ((acc - x0) / (x1 - x0)) * (y1 - y0)) / 50)) * 50;
+  const pts = [[30, 100], [45, 400], [55, 700], [62, 1000], [68, 1200], [74, 1500], [80, 1800], [86, 2100], [91, 2400], [95, 2700], [98, 3000], [100, 3200]];
+  let perf = 3200;
+  if (acc <= pts[0][0]) perf = pts[0][1];
+  else {
+    for (let i = 1; i < pts.length; i += 1) {
+      if (acc <= pts[i][0]) {
+        const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
+        perf = y0 + ((acc - x0) / (x1 - x0)) * (y1 - y0);
+        break;
+      }
     }
   }
-  return 3000;
+  let value = perf;
+  if (Number.isFinite(rating)) {
+    const weight = plies / (plies + 22);
+    value = rating + (perf - rating) * weight;
+    value = Math.max(rating - 450, Math.min(rating + 450, value));
+  }
+  return Math.max(100, Math.round(value / 25) * 25);
 }
 
 function accuracy(moves) {
@@ -1262,15 +1286,21 @@ function accuracy(moves) {
     (move) => Number.isFinite(move.expectedLoss) || Number.isFinite(move.centipawnLoss),
   );
   if (!analyzedMoves.length) return "—";
-  const sum = analyzedMoves.reduce((total, move) => {
+  // Per-move score from the win chance given up. This curve is deliberately a little harsher than
+  // the Lichess one so ordinary mistakes show up instead of vanishing into easy moves.
+  const scores = analyzedMoves.map((move) => {
     if (Number.isFinite(move.expectedLoss)) {
-      // Same curve chess.com/Lichess use: accuracy falls off with win-chance lost.
-      const value = 103.1668 * Math.exp(-0.04354 * move.expectedLoss * 100) - 3.1669;
-      return total + Math.max(0, Math.min(100, value));
+      const lossPercent = move.expectedLoss * 100 * 1.35;
+      const value = 103.1668 * Math.exp(-0.04354 * lossPercent) - 3.1669;
+      return Math.max(1, Math.min(100, value));
     }
-    return total + Math.exp(-Math.min(move.centipawnLoss || 0, 1000) / 300) * 100;
-  }, 0);
-  return Math.round(sum / analyzedMoves.length);
+    return Math.max(1, Math.exp(-Math.min(move.centipawnLoss || 0, 1000) / 220) * 100);
+  });
+  // Blend of the plain average and the harmonic mean: the harmonic mean is dragged down by bad
+  // moves, which is what stops long games full of obvious moves from reading as near-perfect.
+  const mean = scores.reduce((t, v) => t + v, 0) / scores.length;
+  const harmonic = scores.length / scores.reduce((t, v) => t + 1 / v, 0);
+  return Math.round((mean + harmonic) / 2);
 }
 
 function renderHistory() {
@@ -1425,7 +1455,7 @@ function renderReviewSummary() {
       summaryNode("span", "gr-player-name", mine ? `${name} · you` : name),
       summaryNode("strong", "gr-player-acc", accuracies[index] === "—" ? "—" : `${accuracies[index]}%`),
       summaryNode("small", "gr-player-label", "Accuracy"),
-      summaryNode("span", "gr-player-elo", accuracies[index] === "—" ? "" : `Game rating ≈ ${estimatedElo(accuracies[index])}`),
+      summaryNode("span", "gr-player-elo", accuracies[index] === "—" ? "" : `Game rating ≈ ${estimatedElo(accuracies[index], color === "w" ? state.game.whiteRating : state.game.blackRating, moves.filter((m) => m.color === color).length * 2)}`),
     );
     heads.append(card);
   }

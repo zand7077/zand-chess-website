@@ -240,7 +240,7 @@
       window.setTimeout(() => {
         flash(layer, colors[i], 220);
         boardFrame.animate(
-          [{ transform: "scale(1.45)" }, { transform: `scale(${1.62 + i * 0.1})` }, { transform: "scale(1.45)" }],
+          [{ filter: "brightness(1)" }, { filter: `brightness(${1.5 + i * 0.12})` }, { filter: "brightness(1)" }],
           { duration: EDIT_BEAT_MS - 40, easing: "cubic-bezier(.2,.9,.3,1)" },
         );
         shake(boardFrame, 6 + i * 4, 200);
