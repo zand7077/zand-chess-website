@@ -1666,6 +1666,14 @@ function renderGameReview() {
   const panel = document.querySelector("#game-review-panel");
   panel.classList.toggle("hidden", !available);
   document.querySelector("#open-game-review").classList.toggle("hidden", !available);
+  const note = document.querySelector("#go-review-note");
+  if (note) {
+    const why = !state.game.over || state.isSpectator || state.isSkinPreview ? ""
+      : !state.game.history.length ? "No moves were played, so there is nothing to review."
+      : isVariantGame() ? "Review shows the moves; accuracy grading is only for standard chess." : "";
+    note.textContent = why;
+    note.classList.toggle("hidden", !why);
+  }
   document.querySelector(".app-shell").classList.toggle(
     "review-mode",
     available && (state.reviewPly !== null || state.reviewOpen),
@@ -1935,6 +1943,8 @@ function renderTurn() {
   document.querySelector("#white-name").textContent = state.game.whiteName.toUpperCase();
   document.querySelector("#black-name").textContent = state.game.blackName.toUpperCase();
   renderBotIdentity();
+  window.Flag?.attach(document.querySelector("#white-name"), state.game.whiteCountry);
+  window.Flag?.attach(document.querySelector("#black-name"), state.game.blackCountry);
   document.querySelector("#white-rating").textContent = `${state.game.whiteRating} ELO`;
   document.querySelector("#black-rating").textContent = `${state.game.blackRating} ELO`;
   document.querySelector("#room-label").textContent =

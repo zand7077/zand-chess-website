@@ -1825,6 +1825,10 @@ def guest_id() -> str:
     return value
 
 
+def shown_country(code: str | None) -> str | None:
+    return code if code in COUNTRIES else None
+
+
 def user_json(user: sqlite3.Row | None) -> dict[str, Any] | None:
     if user is None:
         return None
@@ -1833,6 +1837,7 @@ def user_json(user: sqlite3.Row | None) -> dict[str, Any] | None:
         "username": user["username"],
         "rating": user["rating"],
         "pieceSkin": user["piece_skin"] if "piece_skin" in user.keys() else "neo",
+        "country": shown_country(user["country"]) if "country" in user.keys() else None,
     }
 
 
@@ -2165,6 +2170,7 @@ def live_matches():
     matches = database().execute(
         f"""
         SELECT g.room_code, g.bot_elo, white.username AS white_name, black.username AS black_name,
+            white.country AS wcountry, black.country AS bcountry,
             white.bullet_rating AS wb, white.blitz_rating AS wz, white.rapid_rating AS wr,
             black.bullet_rating AS bb, black.blitz_rating AS bz, black.rapid_rating AS br,
             g.time_control, g.moves_json
@@ -2185,6 +2191,8 @@ def live_matches():
             "roomCode": match["room_code"],
             "kind": kind,
             "whiteName": match["white_name"] or "Guest",
+            "whiteCountry": shown_country(match["wcountry"]),
+            "blackCountry": shown_country(match["bcountry"]),
             "whiteRating": match[column[0]] if match["white_name"] else None,
             "blackName": (
                 bot_display_name(match["bot_elo"])
@@ -2272,7 +2280,7 @@ def leaderboard():
     column = f"{pool}_rating"
     leaders = database().execute(
         f"""
-        SELECT id, username, {column} AS rating FROM users
+        SELECT id, username, country, {column} AS rating FROM users
         WHERE password_hash NOT LIKE '!fake%'
         ORDER BY {column} DESC, LOWER(username) ASC, id ASC
         LIMIT 10
@@ -2696,7 +2704,7 @@ def apply_tournament_results(tournament_id: str) -> None:
 def tournament_standings(tournament_id: str, limit: int = 20) -> list[dict[str, Any]]:
     rows = database().execute(
         """
-        SELECT p.user_id, p.score, p.games, u.username, u.last_seen_at
+        SELECT p.user_id, p.score, p.games, u.username, u.country, u.last_seen_at
         FROM tournament_players p JOIN users u ON u.id = p.user_id
         WHERE p.tournament_id = ? ORDER BY p.score DESC, p.games ASC, p.joined_at ASC LIMIT ?
         """,
@@ -2704,7 +2712,8 @@ def tournament_standings(tournament_id: str, limit: int = 20) -> list[dict[str, 
     ).fetchall()
     return [
         {"rank": index + 1, "userId": row["user_id"], "username": row["username"], "score": row["score"],
-         "games": row["games"], "online": is_online(row["last_seen_at"]), "avatarUrl": avatar_url(row["user_id"])}
+         "games": row["games"], "online": is_online(row["last_seen_at"]), "avatarUrl": avatar_url(row["user_id"]),
+         "country": shown_country(row["country"])}
         for index, row in enumerate(rows)
     ]
 
@@ -2912,16 +2921,255 @@ def cancel_tournament_find(tournament_id: str):
 
 
 COUNTRIES = {
-    "US": "United States", "GB": "United Kingdom", "CA": "Canada", "AU": "Australia", "NZ": "New Zealand",
-    "IE": "Ireland", "DE": "Germany", "FR": "France", "ES": "Spain", "IT": "Italy", "PT": "Portugal",
-    "NL": "Netherlands", "BE": "Belgium", "CH": "Switzerland", "AT": "Austria", "SE": "Sweden",
-    "NO": "Norway", "DK": "Denmark", "FI": "Finland", "PL": "Poland", "CZ": "Czechia", "UA": "Ukraine",
-    "RU": "Russia", "TR": "Türkiye", "GR": "Greece", "RO": "Romania", "HU": "Hungary", "IN": "India",
-    "PK": "Pakistan", "BD": "Bangladesh", "CN": "China", "JP": "Japan", "KR": "South Korea",
-    "SG": "Singapore", "MY": "Malaysia", "ID": "Indonesia", "PH": "Philippines", "VN": "Vietnam",
-    "TH": "Thailand", "SA": "Saudi Arabia", "AE": "United Arab Emirates", "EG": "Egypt", "MA": "Morocco",
-    "NG": "Nigeria", "ZA": "South Africa", "KE": "Kenya", "BR": "Brazil", "AR": "Argentina",
-    "MX": "Mexico", "CL": "Chile", "CO": "Colombia", "PE": "Peru", "IL": "Israel", "IR": "Iran",
+    "AF": "Afghanistan",
+    "AX": "Aland Islands",
+    "AL": "Albania",
+    "DZ": "Algeria",
+    "AS": "American Samoa",
+    "AD": "Andorra",
+    "AO": "Angola",
+    "AI": "Anguilla",
+    "AQ": "Antarctica",
+    "AG": "Antigua and Barbuda",
+    "AR": "Argentina",
+    "AM": "Armenia",
+    "AW": "Aruba",
+    "AU": "Australia",
+    "AT": "Austria",
+    "AZ": "Azerbaijan",
+    "BS": "Bahamas",
+    "BH": "Bahrain",
+    "BD": "Bangladesh",
+    "BB": "Barbados",
+    "BY": "Belarus",
+    "BE": "Belgium",
+    "BZ": "Belize",
+    "BJ": "Benin",
+    "BM": "Bermuda",
+    "BT": "Bhutan",
+    "BO": "Bolivia",
+    "BQ": "Bonaire, Sint Eustatius and Saba",
+    "BA": "Bosnia and Herzegovina",
+    "BW": "Botswana",
+    "BV": "Bouvet Island",
+    "BR": "Brazil",
+    "IO": "British Indian Ocean Territory",
+    "BN": "Brunei Darussalam",
+    "BG": "Bulgaria",
+    "BF": "Burkina Faso",
+    "BI": "Burundi",
+    "CV": "Cabo Verde",
+    "KH": "Cambodia",
+    "CM": "Cameroon",
+    "CA": "Canada",
+    "KY": "Cayman Islands",
+    "CF": "Central African Republic",
+    "TD": "Chad",
+    "CL": "Chile",
+    "CN": "China",
+    "CX": "Christmas Island",
+    "CC": "Cocos (Keeling) Islands",
+    "CO": "Colombia",
+    "KM": "Comoros",
+    "CK": "Cook Islands",
+    "CR": "Costa Rica",
+    "HR": "Croatia",
+    "CU": "Cuba",
+    "CW": "Cura\u00e7ao",
+    "CY": "Cyprus",
+    "CZ": "Czechia",
+    "CI": "C\u00f4te d'Ivoire",
+    "CD": "Democratic Republic of the Congo",
+    "DK": "Denmark",
+    "DJ": "Djibouti",
+    "DM": "Dominica",
+    "DO": "Dominican Republic",
+    "EC": "Ecuador",
+    "EG": "Egypt",
+    "SV": "El Salvador",
+    "GQ": "Equatorial Guinea",
+    "ER": "Eritrea",
+    "EE": "Estonia",
+    "SZ": "Eswatini",
+    "ET": "Ethiopia",
+    "FK": "Falkland Islands",
+    "FO": "Faroe Islands",
+    "FM": "Federated States of Micronesia",
+    "FJ": "Fiji",
+    "FI": "Finland",
+    "FR": "France",
+    "GF": "French Guiana",
+    "PF": "French Polynesia",
+    "TF": "French Southern Territories",
+    "GA": "Gabon",
+    "GM": "Gambia",
+    "GE": "Georgia",
+    "DE": "Germany",
+    "GH": "Ghana",
+    "GI": "Gibraltar",
+    "GR": "Greece",
+    "GL": "Greenland",
+    "GD": "Grenada",
+    "GP": "Guadeloupe",
+    "GU": "Guam",
+    "GT": "Guatemala",
+    "GG": "Guernsey",
+    "GN": "Guinea",
+    "GW": "Guinea-Bissau",
+    "GY": "Guyana",
+    "HT": "Haiti",
+    "HM": "Heard Island and McDonald Islands",
+    "VA": "Holy See",
+    "HN": "Honduras",
+    "HK": "Hong Kong",
+    "HU": "Hungary",
+    "IS": "Iceland",
+    "IN": "India",
+    "ID": "Indonesia",
+    "IR": "Iran",
+    "IQ": "Iraq",
+    "IE": "Ireland",
+    "IM": "Isle of Man",
+    "IL": "Israel",
+    "IT": "Italy",
+    "JM": "Jamaica",
+    "JP": "Japan",
+    "JE": "Jersey",
+    "JO": "Jordan",
+    "KZ": "Kazakhstan",
+    "KE": "Kenya",
+    "KI": "Kiribati",
+    "KW": "Kuwait",
+    "KG": "Kyrgyzstan",
+    "LA": "Laos",
+    "LV": "Latvia",
+    "LB": "Lebanon",
+    "LS": "Lesotho",
+    "LR": "Liberia",
+    "LY": "Libya",
+    "LI": "Liechtenstein",
+    "LT": "Lithuania",
+    "LU": "Luxembourg",
+    "MO": "Macau",
+    "MG": "Madagascar",
+    "MW": "Malawi",
+    "MY": "Malaysia",
+    "MV": "Maldives",
+    "ML": "Mali",
+    "MT": "Malta",
+    "MH": "Marshall Islands",
+    "MQ": "Martinique",
+    "MR": "Mauritania",
+    "MU": "Mauritius",
+    "YT": "Mayotte",
+    "MX": "Mexico",
+    "MD": "Moldova",
+    "MC": "Monaco",
+    "MN": "Mongolia",
+    "ME": "Montenegro",
+    "MS": "Montserrat",
+    "MA": "Morocco",
+    "MZ": "Mozambique",
+    "MM": "Myanmar",
+    "NA": "Namibia",
+    "NR": "Nauru",
+    "NP": "Nepal",
+    "NL": "Netherlands",
+    "NC": "New Caledonia",
+    "NZ": "New Zealand",
+    "NI": "Nicaragua",
+    "NE": "Niger",
+    "NG": "Nigeria",
+    "NU": "Niue",
+    "NF": "Norfolk Island",
+    "KP": "North Korea",
+    "MK": "North Macedonia",
+    "MP": "Northern Mariana Islands",
+    "NO": "Norway",
+    "OM": "Oman",
+    "PK": "Pakistan",
+    "PW": "Palau",
+    "PA": "Panama",
+    "PG": "Papua New Guinea",
+    "PY": "Paraguay",
+    "PE": "Peru",
+    "PH": "Philippines",
+    "PN": "Pitcairn",
+    "PL": "Poland",
+    "PT": "Portugal",
+    "PR": "Puerto Rico",
+    "QA": "Qatar",
+    "CG": "Republic of the Congo",
+    "RO": "Romania",
+    "RU": "Russia",
+    "RW": "Rwanda",
+    "RE": "R\u00e9union",
+    "BL": "Saint Barth\u00e9lemy",
+    "SH": "Saint Helena, Ascension and Tristan da Cunha",
+    "KN": "Saint Kitts and Nevis",
+    "LC": "Saint Lucia",
+    "MF": "Saint Martin",
+    "PM": "Saint Pierre and Miquelon",
+    "VC": "Saint Vincent and the Grenadines",
+    "WS": "Samoa",
+    "SM": "San Marino",
+    "ST": "Sao Tome and Principe",
+    "SA": "Saudi Arabia",
+    "SN": "Senegal",
+    "RS": "Serbia",
+    "SC": "Seychelles",
+    "SL": "Sierra Leone",
+    "SG": "Singapore",
+    "SX": "Sint Maarten",
+    "SK": "Slovakia",
+    "SI": "Slovenia",
+    "SB": "Solomon Islands",
+    "SO": "Somalia",
+    "ZA": "South Africa",
+    "GS": "South Georgia and the South Sandwich Islands",
+    "KR": "South Korea",
+    "SS": "South Sudan",
+    "ES": "Spain",
+    "LK": "Sri Lanka",
+    "PS": "State of Palestine",
+    "SD": "Sudan",
+    "SR": "Suriname",
+    "SJ": "Svalbard and Jan Mayen",
+    "SE": "Sweden",
+    "CH": "Switzerland",
+    "SY": "Syria",
+    "TW": "Taiwan",
+    "TJ": "Tajikistan",
+    "TZ": "Tanzania",
+    "TH": "Thailand",
+    "TL": "Timor-Leste",
+    "TG": "Togo",
+    "TK": "Tokelau",
+    "TO": "Tonga",
+    "TT": "Trinidad and Tobago",
+    "TN": "Tunisia",
+    "TM": "Turkmenistan",
+    "TC": "Turks and Caicos Islands",
+    "TV": "Tuvalu",
+    "TR": "T\u00fcrkiye",
+    "UG": "Uganda",
+    "UA": "Ukraine",
+    "AE": "United Arab Emirates",
+    "GB": "United Kingdom",
+    "US": "United States",
+    "UM": "United States Minor Outlying Islands",
+    "UY": "Uruguay",
+    "UZ": "Uzbekistan",
+    "VU": "Vanuatu",
+    "VE": "Venezuela",
+    "VN": "Vietnam",
+    "VG": "Virgin Islands (British)",
+    "VI": "Virgin Islands (U.S.)",
+    "WF": "Wallis and Futuna",
+    "EH": "Western Sahara",
+    "YE": "Yemen",
+    "ZM": "Zambia",
+    "ZW": "Zimbabwe",
 }
 RATING_POOLS = ("rapid", "blitz", "bullet")
 
@@ -3040,7 +3288,8 @@ def member_profile(username: str):
         "lastSeen": profile["last_seen_at"],
         "serverNow": int(time.time()),
         "bio": profile["bio"] or "",
-        "country": profile["country"],
+        "country": shown_country(profile["country"]),
+        "countryHidden": profile["country"] == "--",
         "countryName": COUNTRIES.get(profile["country"] or ""),
         "avatarStyle": profile["avatar_style"] or 0,
         "avatarUrl": avatar_url(uid),
@@ -3070,6 +3319,21 @@ def member_profile(username: str):
     })
 
 
+@bp.post("/api/profile/detect-country")
+def detect_country():
+    """The browser guesses the country from its time zone / language; we only fill an empty one."""
+    user = require_user()
+    if user is None:
+        return jsonify(ok=True)
+    code = json_body().get("country")
+    if isinstance(code, str) and code.upper() in COUNTRIES:
+        database().execute(
+            "UPDATE users SET country = ? WHERE id = ? AND (country IS NULL OR country = '')", (code.upper(), user["id"])
+        )
+        database().commit()
+    return jsonify(ok=True)
+
+
 @bp.post("/api/profile")
 def update_profile():
     user = require_user()
@@ -3077,11 +3341,11 @@ def update_profile():
         return error("Sign in to edit your profile.", 401)
     body = json_body()
     bio = body.get("bio", "")
-    country = body.get("country") or None
+    country = body.get("country") or "--"  # "--" = chose not to show one
     avatar_style = body.get("avatarStyle", 0)
     if not isinstance(bio, str) or len(bio) > 160:
         return error("Your bio can be up to 160 characters.")
-    if country is not None and country not in COUNTRIES:
+    if country != "--" and country not in COUNTRIES:
         return error("Choose a country from the list.")
     if not isinstance(avatar_style, int) or isinstance(avatar_style, bool) or not 0 <= avatar_style < 12:
         return error("Choose one of the avatars.")
@@ -3474,7 +3738,7 @@ def dashboard():
 
     friends = connection.execute(
         """
-        SELECT u.id, u.username, u.rating, u.last_seen_at FROM friendships f
+        SELECT u.id, u.username, u.rating, u.country, u.last_seen_at FROM friendships f
         JOIN users u ON u.id = CASE WHEN f.user_one = ? THEN f.user_two ELSE f.user_one END
         WHERE f.user_one = ? OR f.user_two = ?
         ORDER BY u.username COLLATE NOCASE
@@ -4120,6 +4384,7 @@ def load_room(code: str, for_update: bool = False) -> sqlite3.Row | None:
         return None
     statement = """
         SELECT g.*, white.username AS white_name, black.username AS black_name,
+            white.country AS white_country, black.country AS black_country,
             CASE
                 WHEN g.time_control LIKE 'bullet%' THEN CASE WHEN COALESCE(white.bullet_rating, 800) = 800 AND COALESCE(white.rating, 800) != 800 THEN COALESCE(white.rating, 800) ELSE COALESCE(white.bullet_rating, 800) END
                 WHEN g.time_control LIKE 'blitz%' THEN CASE WHEN COALESCE(white.blitz_rating, 800) = 800 AND COALESCE(white.rating, 800) != 800 THEN COALESCE(white.rating, 800) ELSE COALESCE(white.blitz_rating, 800) END
@@ -4858,6 +5123,8 @@ def room_snapshot(
         "canCloseWaitingRoom": side == room["creator_side"],
         "opponentPresent": opponent_present,
         "whiteName": room["white_name"] or "Guest",
+        "whiteCountry": shown_country(room["white_country"]),
+        "blackCountry": shown_country(room["black_country"]) if room["bot_elo"] is None or room["black_user_id"] is not None else None,
         "whiteBoardSkin": room["white_board_skin"],
         "blackBoardSkin": room["black_board_skin"],
         "whitePieceSkin": room["white_piece_skin"],

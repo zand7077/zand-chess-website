@@ -1589,6 +1589,8 @@ body.dark-mode .toast { color: #f1f0ed; }
 .go-review { display: flex; align-items: center; gap: 14px; width: calc(100% - 40px); margin: 14px 20px 8px; padding: 14px 16px; border: 0; border-radius: 10px; color: #fff; background: #81b64c; box-shadow: 0 4px 0 #5d8a32; text-align: left; cursor: pointer; }
 
 .go-review.hidden { display: none; }
+.go-review-note { margin: 6px 20px 0; font-size: 13px; color: #8b8987; text-align: center; }
+.go-review-note.hidden { display: none; }
 
 .go-review:active { transform: translateY(2px); box-shadow: 0 2px 0 #5d8a32; }
 
@@ -1751,4 +1753,4 @@ html, body { overflow-x: hidden; }
 
 /* King of the Hill: the four centre squares are the goal */
 .variant-hill .square[data-square="d4"], .variant-hill .square[data-square="e4"],
-.variant-hill .square[data-square="d5"], .variant-hill .square[data-square="e5"] { box-shadow: inset 0 0 0 3px rgba(217, 177, 59, .85); }
+.variant-hill .square[data-square="d5"], .variant-hill .square[data-square="e5"] { box-shadow: inset 0 0 0 2px rgba(120, 150, 200, .55); }

@@ -27,8 +27,7 @@
     return el;
   }
   function flag(code) {
-    if (!code || code.length !== 2) return "";
-    return String.fromCodePoint(...[...code.toUpperCase()].map((c) => 127397 + c.charCodeAt(0)));
+    return code && code.length === 2 && code !== "--" ? code : "";
   }
   function fmtDate(value) {
     const d = new Date(String(value).replace(" ", "T") + (String(value).includes("Z") || String(value).includes("+") ? "" : "Z"));
@@ -58,7 +57,7 @@
     const p = data;
     document.title = `${p.username} | Chess`;
     $("#pf-name").textContent = p.username;
-    $("#pf-flag").textContent = flag(p.country);
+    $("#pf-flag").replaceChildren(...[window.Flag?.img(flag(p.country))].filter(Boolean));
     $("#pf-flag").title = p.countryName || "";
     $("#pf-bio").textContent = p.bio;
     $("#pf-joined").textContent = fmtDate(p.joinedAt);
@@ -232,7 +231,7 @@
       const a = node("a", "pf-friend");
       a.href = `/member/${encodeURIComponent(f.username)}`;
       const info = node("span");
-      info.append(node("b", "", `${f.username} ${flag(f.country)}`.trim()), node("small", "", `${f.rating} rating`));
+      { const b = node("b", "", f.username); const fl = window.Flag?.img(flag(f.country)); if (fl) b.append(fl); info.append(b); } info.append(node("small", "", `${f.rating} rating`));
       const face = avatar(f.username, f.avatarStyle, "xs", f.avatarUrl);
       face.append(node("span", `pf-dot${f.online ? " on" : ""}`));
       a.append(face, info);
@@ -263,10 +262,10 @@
     if (select.options.length < 2) {
       const { countries } = await api("/api/countries");
       Object.entries(countries).sort((a, b) => a[1].localeCompare(b[1])).forEach(([code, name]) => {
-        const o = node("option", "", `${flag(code)} ${name}`); o.value = code; select.append(o);
+        const o = node("option", "", name); o.value = code; select.append(o);
       });
     }
-    select.value = data.country || "";
+    select.value = data.countryHidden || data.country === "--" ? "" : (data.country || "");
     const grid = $("#pf-avatar-grid");
     const draw = () => {
       grid.replaceChildren();
@@ -314,7 +313,7 @@
     e.preventDefault();
     try {
       await api("/api/profile", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ bio: $("#pf-bio-input").value, country: $("#pf-country-input").value || null, avatarStyle: editStyle }) });
+        body: JSON.stringify({ bio: $("#pf-bio-input").value, country: $("#pf-country-input").value || "", avatarStyle: editStyle }) });
       $("#pf-edit-modal").classList.add("hidden");
       await load();
     } catch (error) { $("#pf-edit-error").textContent = error.message; }

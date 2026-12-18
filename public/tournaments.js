@@ -41,7 +41,7 @@
     t.standings.forEach((row) => {
       const tr = document.createElement("tr"); if (me && row.username === me) tr.className = "me";
       const rank = document.createElement("td"); rank.textContent = row.rank;
-      const who = document.createElement("td"); who.append(face(row)); who.append(document.createTextNode(row.username));
+      const who = document.createElement("td"); who.append(face(row)); who.append(document.createTextNode(row.username)); { const f = row.country && window.Flag?.img(row.country); if (f) who.append(f); }
       const games = document.createElement("td"); games.textContent = `${row.games}g`;
       const pts = document.createElement("td"); pts.textContent = row.score;
       tr.append(rank, who, games, pts); table.append(tr);

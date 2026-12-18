@@ -27,3 +27,5 @@
 
 // offline support (PWA + Android app share this)
 if ("serviceWorker" in navigator) addEventListener("load", function () { navigator.serviceWorker.register("/sw.js").catch(function () {}); });
+// flags + offline banner on every page
+(function () { ["/flags.js?v=1", "/offline.js?v=1"].forEach(function (src) { var s = document.createElement("script"); s.src = src; s.defer = true; document.head.appendChild(s); }); })();

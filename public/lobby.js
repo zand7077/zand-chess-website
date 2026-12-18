@@ -70,6 +70,7 @@ function item(container, label, actionLabel, action, primary = false, person = n
     dot.title = person.online ? "Online" : "Offline";
     face.append(dot);
     name.prepend(face);
+    if (person.country) { const f = window.Flag?.img(person.country); if (f) name.append(f); }
   }
   row.append(name, button(actionLabel, action, primary));
   container.append(row);
@@ -156,6 +157,7 @@ function leaderboardEntry(container, leader) {
   identity.className = "leaderboard-identity";
   const name = document.createElement("strong");
   name.textContent = leader.username;
+  if (leader.country) { const f = window.Flag?.img(leader.country); if (f) name.append(f); }
   const hint = document.createElement("small");
   hint.textContent = "View player options";
   identity.append(name, hint);
@@ -278,7 +280,8 @@ async function loadLiveMatches() {
       detail.className = "live-match-detail";
       const players = document.createElement("strong");
       const rated = (name, rating) => (rating ? `${name} (${rating})` : name);
-      players.textContent = `${rated(match.whiteName, match.whiteRating)} vs ${rated(match.blackName, match.blackRating)}`;
+      const side = (n, r, c) => { const f = c ? window.Flag?.img(c) : null; const s = document.createElement("span"); s.append(rated(n, r)); if (f) s.append(f); return s; };
+      players.append(side(match.whiteName, match.whiteRating, match.whiteCountry), " vs ", side(match.blackName, match.blackRating, match.blackCountry));
       const meta = document.createElement("span");
       const moves = match.movesPlayed === 1 ? "1 move" : `${match.movesPlayed} moves`;
       meta.textContent = `${index === 0 && liveKind === "players" ? "★ Top game · " : ""}${match.timeControl} · ${moves}${match.viewers ? ` · 👁 ${match.viewers}` : ""}`;

@@ -287,6 +287,7 @@
     if (cpu && chess.turn() !== human) { clocks.running = true; void cpuMove(); }
   }
   $("#lp-mode").addEventListener("change", () => { const c = $("#lp-mode").value === "cpu"; $("#lp-cpu-opts").hidden = !c; $("#lp-flip").closest("label").hidden = c; $("#lp-face").closest("label").hidden = c; });
+  if (new URLSearchParams(location.search).get("mode") === "cpu") { $("#lp-mode").value = "cpu"; $("#lp-mode").dispatchEvent(new Event("change")); }
   $("#lp-start").addEventListener("click", start);
   try {
     const saved = JSON.parse(localStorage.getItem("lpOpts") || "{}");
