@@ -47,7 +47,8 @@ TIME_CONTROLS = {
     "rapid_10_0": {"label": "Rapid · 10+0", "seconds": 600, "increment": 0},
     "rapid_15_10": {"label": "Rapid · 15+10", "seconds": 900, "increment": 10},
 }
-BOT_ELOS = {200, 400, 1000, 1200, 1600, 1800}
+MATCH_BOT_ELOS = {200, 400, 1000, 1200, 1600, 1800}  # stand-ins when matchmaking finds nobody
+BOT_ELOS = MATCH_BOT_ELOS | {2400, 2800, 2830}
 BOT_PROFILES = {
     200: ("Ben", "Beginner bot"),
     400: ("Coach Rowan", "Coach bot"),
@@ -55,6 +56,9 @@ BOT_PROFILES = {
     1200: ("Coach Ava", "Coach bot"),
     1600: ("Karti", "Character bot"),
     1800: ("Coach Magnus", "Coach bot"),
+    2400: ("Levy Rozman", "Master-level bot"),
+    2800: ("Hikaru Nakamura", "Grandmaster-level bot"),
+    2830: ("Magnus Carlsen", "Grandmaster-level bot"),
 }
 PUZZLES = (
     {
@@ -248,6 +252,9 @@ BOT_GAME_COIN_REWARDS = {
     1200: {"win": 24, "draw": 12, "loss": 7},
     1600: {"win": 35, "draw": 18, "loss": 10},
     1800: {"win": 40, "draw": 20, "loss": 12},
+    2400: {"win": 60, "draw": 30, "loss": 15},
+    2800: {"win": 80, "draw": 40, "loss": 18},
+    2830: {"win": 80, "draw": 40, "loss": 18},
 }
 BOT_GAME_DAILY_CAP = 60
 PLAYER_GAME_DAILY_CAP = 250
@@ -289,6 +296,8 @@ def bot_display_name(elo: int) -> str:
     if elo in (400, 1200, 1800):
         name, _kind = BOT_PROFILES[elo]
         return f"{name} ({elo} Elo)"
+    if elo in (2400, 2800, 2830):
+        return f"{BOT_PROFILES[elo][0]} ({elo})"
     if elo == 1600:
         return "Karti"
     if elo == 200:
@@ -4221,7 +4230,7 @@ def matchmaking_status():
         code = new_room_code()
         pool = rating_pool(ticket["time_control"])
         fake_id, fake_name = pick_fake_opponent(connection, pool, int(ticket["rating"]))
-        strength = min(BOT_ELOS, key=lambda elo: abs(elo - ticket["rating"]))
+        strength = min(MATCH_BOT_ELOS, key=lambda elo: abs(elo - ticket["rating"]))
         connection.execute(
             """
             INSERT INTO games(
