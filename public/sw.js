@@ -4,7 +4,7 @@ const VERSION = "v7";
 const SHELL = `chess-shell-${VERSION}`;
 const RUNTIME = `chess-runtime-${VERSION}`;
 const PRECACHE = [
-  "/", "/offline.html", "/reaction-cam.js?v=2", "/reaction-cam.css?v=3", "/audio/queen-sac.mp3", "/puzzles.json", "/theme.js?v=5", "/theme-misc-light.css?v=1", "/flags.js?v=1", "/offline.js?v=1", "/tz-country.json", "/local", "/local.html", "/local.css?v=2", "/local.js?v=2",
+  "/", "/offline.html", "/reaction-cam.js?v=3", "/reaction-cam.css?v=3", "/audio/queen-sac.mp3", "/puzzles.json", "/theme.js?v=5", "/theme-misc-light.css?v=1", "/flags.js?v=1", "/offline.js?v=1", "/tz-country.json", "/local", "/local.html", "/local.css?v=2", "/local.js?v=2",
   "/mate.css?v=32", "/mate.js?v=80", "/sfx.js?v=1", "/vendor/chess.js?v=0.12.1",
   "/engine/stockfish-19-lite-single.js", "/engine/stockfish-19-lite-single.wasm",
   "/icons/icon.svg", "/icons/icon-192.png", "/manifest.webmanifest",

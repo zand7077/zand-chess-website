@@ -58,8 +58,8 @@ window.ReactionCam = { markup: () => `<svg class="rcs" viewBox="0 0 320 220" xml
   </g>
 </g></g>
 <g class="rc-desk">
-  <rect x="94" y="130" width="8" height="56" fill="#6b4a33"/><rect x="218" y="130" width="8" height="56" fill="#6b4a33"/>
-  <rect x="94" y="168" width="132" height="4" fill="#5a3d29"/>
+  <rect x="92" y="132" width="136" height="55" fill="#7a5539"/><rect x="92" y="132" width="136" height="5" fill="#5f4129"/>
+  <rect x="100" y="142" width="56" height="38" rx="3" fill="#86603f" stroke="#5f4129" stroke-width="2"/><rect x="164" y="142" width="56" height="38" rx="3" fill="#86603f" stroke="#5f4129" stroke-width="2"/><rect x="120" y="158" width="16" height="4" rx="2" fill="#d9c7a3"/><rect x="184" y="158" width="16" height="4" rx="2" fill="#d9c7a3"/>
   <rect x="88" y="124" width="144" height="10" rx="3" fill="#8a6244"/><rect x="88" y="124" width="144" height="3" rx="1.500" fill="#a37652"/>
   <g class="rc-monitor"><rect x="100" y="88" width="46" height="30" rx="3" fill="#1b1c20"/><rect x="119" y="118" width="8" height="6" fill="#3a3c44"/><circle cx="123" cy="103" r="3" fill="#2b2d33"/></g>
   <rect x="150" y="119" width="30" height="5" rx="2" fill="#2a2c32"/>
