@@ -2005,6 +2005,9 @@ const VOICE_PROFILES = {
   ava: { pitch: 1.1, rate: 1.0, gender: "f" },
   karti: { pitch: 0.8, rate: 1.05, gender: "m" },
   magnus: { pitch: 0.7, rate: 0.92, gender: "m" },
+  levy: { pitch: 1.05, rate: 1.15, gender: "m" },
+  hikaru: { pitch: 0.95, rate: 1.3, gender: "m" },
+  carlsen: { pitch: 0.9, rate: 0.95, gender: "m" },
 };
 function voiceEnabled() { return state.boardSettings.voice !== false && "speechSynthesis" in window; }
 function pickVoice(gender) {
