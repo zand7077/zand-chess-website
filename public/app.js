@@ -2108,12 +2108,17 @@ function playReactionCam(persona) {
     <div class="rc-person"><img src="${BotPersonas.avatarUrl(persona)}" alt=""><span class="rc-hand rc-hand-l"></span><span class="rc-hand rc-hand-r"></span></div>
     <span class="rc-live">REACTION</span>`;
   document.body.append(cam);
-  try { window.ChessSfx?.play("sacrifice"); } catch (_error) { /* optional */ }
-  stingerSound();
+  try { window.speechSynthesis?.cancel(); } catch (_error) { /* optional */ }
+  if (state.boardSettings.voice !== false) {
+    const clip = new Audio("/audio/queen-sac.mp3");
+    clip.volume = 0.9;
+    clip.play().catch(() => stingerSound());
+    cam.dataset.audio = "1";
+  }
   reactionCamTimer = setTimeout(() => {
     cam.classList.add("rc-out");
     setTimeout(() => cam.remove(), 400);
-  }, 5200);
+  }, 10800);
 }
 
 // Short "dun-dun" dramatic hit, made with the Web Audio API so no sound file is needed.
