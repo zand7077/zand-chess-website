@@ -2095,8 +2095,11 @@ function showNextBotLine(force = false) {
 
 /* Queen-sac reaction cam: a little facecam of the bot losing it, like a streamer reacting to a queen sacrifice. */
 let reactionCamTimer = null;
+let lastReactionCamAt = 0;
 function playReactionCam(persona) {
   if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+  if (Date.now() - lastReactionCamAt < 20000) return; // never repeat back-to-back
+  lastReactionCamAt = Date.now();
   document.querySelector("#reaction-cam")?.remove();
   clearTimeout(reactionCamTimer);
   const cam = document.createElement("div");

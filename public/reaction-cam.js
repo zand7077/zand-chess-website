@@ -40,6 +40,8 @@ window.ReactionCam = { markup: () => `<svg class="rcs" viewBox="0 0 320 220" xml
     <g class="rc-forearmR"><path d="M189 96 h14 l1 20 h-12z" fill="#8a1c24"/><circle cx="196" cy="121" r="7.5" fill="#efc9a8"/></g></g>
   <rect x="152" y="54" width="16" height="16" rx="6" fill="#e3b995"/>
   <g class="rc-head">
+    <g class="rc-backhead"><ellipse cx="160" cy="42" rx="21" ry="25" fill="#2b2220"/><ellipse cx="140" cy="46" rx="4" ry="6" fill="#e3b995"/><ellipse cx="180" cy="46" rx="4" ry="6" fill="#e3b995"/><path d="M146 66 q14 10 28 0 l0 -6 q-14 6 -28 0z" fill="#e3b995"/></g>
+    <g class="rc-face">
     <ellipse cx="140" cy="44" rx="4.2" ry="6.5" fill="#e3b995"/><ellipse cx="180" cy="44" rx="4.2" ry="6.5" fill="#e3b995"/>
     <ellipse cx="160" cy="43" rx="20" ry="24" fill="#efc9a8"/>
     <path d="M139.500 41 q-3.500 -24 20.500 -25 q24 1 20.500 25 q-1 -9 -5 -13 q-4 -5 -15.500 -5 q-11.500 0 -15.500 5 q-4 4 -5 13z" fill="#2b2220"/>
@@ -47,14 +49,15 @@ window.ReactionCam = { markup: () => `<svg class="rcs" viewBox="0 0 320 220" xml
     <path d="M146 15 q6 -11 17 -9 q-8 2 -12 9z M163 6 q11 -3 17 7 q-8 -4 -17 -3z" fill="#3a2d29"/>
     <path d="M139.500 40 q-1 -8 2 -14 l3 2 q-3 6 -2 12z M180.500 40 q1 -8 -2 -14 l-3 2 q3 6 2 12z" fill="#2b2220"/>
     <g class="rc-brows"><path d="M146 36 q6 -3 12 0 M163 36 q6 -3 12 0" stroke="#2b2220" stroke-width="2.6" fill="none" stroke-linecap="round"/></g>
-    <g class="rc-eyes"><g class="rc-eyeL"><ellipse cx="152" cy="43" rx="4.6" ry="3.2" fill="#fff"/><circle cx="152" cy="43" r="2" fill="#3a2418"/></g>
-      <g class="rc-eyeR"><ellipse cx="168" cy="43" rx="4.6" ry="3.2" fill="#fff"/><circle cx="168" cy="43" r="2" fill="#3a2418"/></g></g>
+    <g class="rc-eyes"><g class="rc-eyeL"><ellipse cx="152" cy="43" rx="4.6" ry="3.2" fill="#fff"/><circle class="rc-pupil" cx="152" cy="43" r="2" fill="#3a2418"/></g>
+      <g class="rc-eyeR"><ellipse cx="168" cy="43" rx="4.6" ry="3.2" fill="#fff"/><circle class="rc-pupil" cx="168" cy="43" r="2" fill="#3a2418"/></g></g>
     <g fill="#ffffff2a" stroke="#f2f0ea" stroke-width="1.8"><rect x="143" y="37" width="17" height="11" rx="3.5"/><rect x="160" y="37" width="17" height="11" rx="3.5"/><path d="M160 41 h0" /><path d="M143 40 l-4 -1 M177 40 l4 -1" fill="none"/></g>
     <path d="M160 44 q-2 6 -3 8 q3 2 6 0" stroke="#c9996f" stroke-width="1.6" fill="none" stroke-linecap="round"/>
-    <g class="rc-mouth-smile"><path d="M150 58 q10 7 20 0 q-10 3 -20 0z" fill="#fff"/><path d="M150 58 q10 4 20 0 q-2 8 -10 8 q-8 0 -10 -8z" fill="#8a3f3f"/><path d="M151.5 58.4 q8.500 3 17 0 q-1 3 -8.500 3 q-7.500 0 -8.500 -3z" fill="#fff"/></g>
+    <g class="rc-mouth-smile"><path d="M153 60.500 q7 1.500 14 0" stroke="#7a4338" stroke-width="2" fill="none" stroke-linecap="round"/></g>
     <g class="rc-mouth-open"><ellipse cx="160" cy="61" rx="8" ry="9" fill="#5a1d22"/><path d="M153 55 q7 5 14 0 q-7 -1 -14 0z" fill="#fff"/><ellipse cx="160" cy="66" rx="4.5" ry="2.8" fill="#c55a5a"/></g>
     <path d="M150 55 q10 -5 20 0 q-3 3 -7 2 q-3 -2 -6 0 q-4 1 -7 -2z" fill="#2b2220"/>
     <path d="M154 66 q6 9 12 0 q-1 8 -6 9 q-5 -1 -6 -9z" fill="#2b2220"/>
+    </g>
   </g>
 </g></g>
 <g class="rc-desk">
