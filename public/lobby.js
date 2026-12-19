@@ -2184,9 +2184,24 @@ function hideAppDownload() {
   const card = document.querySelector("#app-download");
   if (card) card.hidden = true;
 }
+const isStandalone = window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone === true;
+const onIos = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+if (isStandalone) document.querySelector("#download-menu")?.classList.add("hidden");
+if (onIos && !isStandalone) {
+  // iPhone/iPad: no APK, so the card points to the Add-to-Home-Screen (PWA) steps instead.
+  const card = document.querySelector("#app-download");
+  card.querySelector(".eyebrow").textContent = "IPHONE & IPAD APP";
+  card.querySelector("#app-download-title").textContent = "Add Chess to your Home Screen";
+  card.querySelector(".app-download-text p").textContent = "Opens full-screen and works offline. Takes ten seconds.";
+  const link = card.querySelector("#app-download-link");
+  link.removeAttribute("download");
+  link.href = "/download";
+  link.lastChild.textContent = "Show me how";
+  card.querySelector(".app-download-actions small").textContent = "";
+}
 function appCardAllowed() {
   try { if (localStorage.getItem("chessLarpAppInstalled") === "1") return false; } catch (_error) { /* ignore */ }
-  return onAndroidBrowser;
+  return onAndroidBrowser || (onIos && !isStandalone);
 }
 hideAppDownload();
 document.querySelector("#app-already")?.addEventListener("click", () => {
