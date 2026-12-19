@@ -2102,11 +2102,7 @@ function playReactionCam(persona) {
   const cam = document.createElement("div");
   cam.id = "reaction-cam";
   cam.setAttribute("aria-hidden", "true");
-  cam.innerHTML = `
-    <div class="rc-room"><i class="rc-lamp"></i><i class="rc-shelf"></i><i class="rc-king"></i></div>
-    <div class="rc-chair"></div>
-    <div class="rc-person"><img src="${BotPersonas.avatarUrl(persona)}" alt=""><span class="rc-hand rc-hand-l"></span><span class="rc-hand rc-hand-r"></span></div>
-    <span class="rc-live">REACTION</span>`;
+  cam.innerHTML = `${window.ReactionCam.markup()}<span class="rc-live">REACTION</span>`;
   document.body.append(cam);
   try { window.speechSynthesis?.cancel(); } catch (_error) { /* optional */ }
   if (state.boardSettings.voice !== false) {
