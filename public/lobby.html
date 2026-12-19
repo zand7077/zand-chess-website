@@ -9,7 +9,7 @@
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <link rel="manifest" href="/manifest.webmanifest">
   <title>Chess | Play with friends</title>
-  <link rel="stylesheet" href="/lobby.css?v=fix-20">
+  <link rel="stylesheet" href="/lobby.css?v=fix-22">
   <link rel="stylesheet" href="/miniboard.css?v=1">
   <link rel="stylesheet" href="/mate.css?v=32">
   <link rel="stylesheet" href="/theme-lobby-dark.css?v=2">
@@ -18,8 +18,8 @@
   <script src="/mate.js?v=80" defer></script>
   <script src="/miniboard.js?v=3" defer></script>
   <script src="/bots.js?v=2b" defer></script>
-  <script src="/lobby.js?v=fix-22" defer></script>
-  <script src="/theme.js?v=2"></script>
+  <script src="/lobby.js?v=fix-26" defer></script>
+  <script src="/theme.js?v=4"></script>
 </head>
 <body>
   <main class="lobby-shell">
@@ -44,6 +44,12 @@
             <button id="bots-toggle" type="button">
               <span class="feature-menu-icon">♟</span><span><b>Bots</b><small>Practice opponents</small></span>
             </button>
+            <a id="tournaments-menu" href="/tournaments">
+              <span class="feature-menu-icon">🏆</span><span><b>Tournaments</b><small>Daily and weekly arenas</small></span>
+            </a>
+            <a id="inperson-menu" href="/local">
+              <span class="feature-menu-icon">⚔</span><span><b>Play in person</b><small>Two players, one device</small></span>
+            </a>
             <div class="menu-group">Community & style</div>
             <button id="global-chat-toggle" type="button" aria-controls="global-chat-panel">
               <span class="feature-menu-icon">◉</span><span><b>Chat</b><small>Community room</small></span>
@@ -61,8 +67,8 @@
             <button id="settings-toggle" type="button">
               <span class="feature-menu-icon">⚙</span><span><b>Settings</b><small>Email, password & sound</small></span>
             </button>
-            <a id="download-menu" class="menu-download" href="/download/android" download="ChessLarp.apk">
-              <span class="feature-menu-icon">⬇</span><span><b>Download</b><small>Android app (APK)</small></span>
+            <a id="download-menu" class="menu-download" href="/download">
+              <span class="feature-menu-icon">⬇</span><span><b>Get the app</b><small>Android APK · iPhone web app · offline</small></span>
             </a>
             <button id="logout-button" class="menu-signout hidden" type="button">
               <span class="feature-menu-icon">⎋</span><span><b>Sign out</b><small>Log out of this device</small></span>
@@ -113,6 +119,14 @@
               <option value="rapid_10_0" selected>10+0 · 10 minutes</option>
               <option value="rapid_15_10">15+10 · 15 minutes + 10 seconds</option>
             </optgroup>
+          </select>
+        </label>
+        <label class="time-control-picker">Variant (invite games)
+          <select id="variant">
+            <option value="standard" selected>Standard</option>
+            <option value="chess960">Chess960</option>
+            <option value="kingofthehill">King of the Hill</option>
+            <option value="threecheck">Three-check</option>
           </select>
         </label>
         <label class="time-control-picker">Opponent range
@@ -169,7 +183,7 @@
       <section id="live-matches-panel" class="community-tab-panel hidden" role="tabpanel" aria-labelledby="live-matches-tab">
         <div class="section-title">
           <div><span class="eyebrow">WATCH THE ACTION</span><h2>Live matches</h2></div>
-          <span class="muted">Updates automatically</span>
+          <div id="live-kind" class="leaderboard-pool" role="group" aria-label="Match type"><button type="button" class="pool-btn selected" data-kind="players">Players</button><button type="button" class="pool-btn" data-kind="bots">Bots &amp; coaches</button></div>
         </div>
         <div id="live-matches-list" class="live-matches-list" aria-live="polite">
           <p class="muted">Loading live matches…</p>
@@ -195,6 +209,7 @@
       <div class="join-row">
         <textarea id="invite-url" rows="2" readonly aria-describedby="invite-help"></textarea>
         <button id="copy-invite" class="button" type="button">Copy link</button>
+        <button id="share-invite" class="button primary" type="button">Share…</button>
       </div>
       <p id="invite-help" class="hint">Share this link with your opponent. The link wraps to fit smaller screens.</p>
     </section>

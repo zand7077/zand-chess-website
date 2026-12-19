@@ -8,10 +8,10 @@
   <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
   <link rel="manifest" href="/manifest.webmanifest">
   <title>Player profile | Chess</title>
-  <link rel="stylesheet" href="/profile.css?v=1">
+  <link rel="stylesheet" href="/profile.css?v=2">
   <link rel="stylesheet" href="/theme-profile-light.css?v=1">
-  <script src="/profile.js?v=1" defer></script>
-  <script src="/theme.js?v=2"></script>
+  <script src="/profile.js?v=2" defer></script>
+  <script src="/theme.js?v=4"></script>
 </head>
 <body>
   <header class="pf-top">
@@ -107,7 +107,13 @@
   <div id="pf-edit-modal" class="pf-modal hidden" role="dialog" aria-modal="true" aria-labelledby="pf-edit-title">
     <form class="pf-dialog" id="pf-edit-form">
       <h2 id="pf-edit-title">Edit profile</h2>
-      <label>Avatar</label>
+      <label>Profile picture</label>
+      <div class="pf-photo-row">
+        <label class="pf-btn" for="pf-photo-input">Upload a photo</label>
+        <input id="pf-photo-input" type="file" accept="image/*" hidden>
+        <button class="pf-btn hidden" id="pf-photo-remove" type="button">Remove photo</button>
+      </div>
+      <label>Or pick a colour</label>
       <div id="pf-avatar-grid" class="pf-avatar-grid"></div>
       <label for="pf-bio-input">Bio <small id="pf-bio-count">0/160</small></label>
       <textarea id="pf-bio-input" maxlength="160" rows="3" placeholder="Tell people about yourself"></textarea>

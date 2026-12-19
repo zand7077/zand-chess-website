@@ -54,11 +54,24 @@ function button(text, action, primary = false) {
   return element;
 }
 
-function item(container, label, actionLabel, action, primary = false) {
+function item(container, label, actionLabel, action, primary = false, person = null) {
   const row = document.createElement("div");
   row.className = "list-item";
   const name = document.createElement("span");
   name.textContent = label;
+  if (person) {
+    name.className = "friend-name";
+    const face = document.createElement("span");
+    face.className = "friend-face";
+    if (person.avatarUrl) face.style.backgroundImage = `url("${person.avatarUrl}")`;
+    else face.textContent = (person.username[0] || "?").toUpperCase();
+    const dot = document.createElement("i");
+    dot.className = `presence-dot${person.online ? " on" : ""}`;
+    dot.title = person.online ? "Online" : "Offline";
+    face.append(dot);
+    name.prepend(face);
+    if (person.country) { const f = window.Flag?.img(person.country); if (f) name.append(f); }
+  }
   row.append(name, button(actionLabel, action, primary));
   container.append(row);
 }
@@ -144,6 +157,7 @@ function leaderboardEntry(container, leader) {
   identity.className = "leaderboard-identity";
   const name = document.createElement("strong");
   name.textContent = leader.username;
+  if (leader.country) { const f = window.Flag?.img(leader.country); if (f) name.append(f); }
   const hint = document.createElement("small");
   hint.textContent = "View player options";
   identity.append(name, hint);
@@ -248,32 +262,36 @@ async function loadLeaderboard() {
   }
 }
 
+let liveKind = "players";
 async function loadLiveMatches() {
   const container = document.querySelector("#live-matches-list");
+  document.querySelectorAll("#live-kind button").forEach((b) => b.classList.toggle("selected", b.dataset.kind === liveKind));
   try {
-    const { matches } = await api("/api/live-matches");
+    const { matches } = await api(`/api/live-matches?kind=${liveKind}`);
     container.replaceChildren();
     if (!matches.length) {
-      container.innerHTML = '<p class="muted">No live matches right now. Check back soon.</p>';
+      container.innerHTML = `<p class="muted">${liveKind === "bots" ? "Nobody is playing a bot or coach right now." : "No live matches right now. Check back soon."}</p>`;
       return;
     }
-    for (const match of matches) {
+    matches.forEach((match, index) => {
       const row = document.createElement("div");
-      row.className = "live-match-item";
+      row.className = `live-match-item${index === 0 && liveKind === "players" ? " featured" : ""}`;
       const detail = document.createElement("div");
       detail.className = "live-match-detail";
       const players = document.createElement("strong");
-      players.textContent = `${match.whiteName} vs ${match.blackName}`;
+      const rated = (name, rating) => (rating ? `${name} (${rating})` : name);
+      const side = (n, r, c) => { const f = c ? window.Flag?.img(c) : null; const s = document.createElement("span"); s.append(rated(n, r)); if (f) s.append(f); return s; };
+      players.append(side(match.whiteName, match.whiteRating, match.whiteCountry), " vs ", side(match.blackName, match.blackRating, match.blackCountry));
       const meta = document.createElement("span");
       const moves = match.movesPlayed === 1 ? "1 move" : `${match.movesPlayed} moves`;
-      meta.textContent = `${match.timeControl} · ${moves}`;
+      meta.textContent = `${index === 0 && liveKind === "players" ? "★ Top game · " : ""}${match.timeControl} · ${moves}${match.viewers ? ` · 👁 ${match.viewers}` : ""}`;
       detail.append(players, meta);
       row.append(detail, button("Spectate", () => {
         window.location.href =
           `/play?room=${encodeURIComponent(match.roomCode)}&spectate=1`;
       }, true));
       container.append(row);
-    }
+    });
   } catch (error) {
     container.replaceChildren();
     const status = document.createElement("p");
@@ -282,6 +300,10 @@ async function loadLiveMatches() {
     container.append(status);
   }
 }
+document.querySelectorAll("#live-kind button").forEach((b) => b.addEventListener("click", () => {
+  liveKind = b.dataset.kind;
+  void loadLiveMatches();
+}));
 
 function formatProfileDate(value) {
   const date = new Date(value);
@@ -1142,7 +1164,20 @@ async function loadDashboard() {
           await copyInvite(invite.roomCode);
           await loadDashboard();
         } catch (error) { tell(error.message); }
-      }, true);
+      }, true, friend);
+      const row = friends.lastElementChild;
+      const profile = document.createElement("a");
+      profile.className = "button";
+      profile.href = `/member/${encodeURIComponent(friend.username)}`;
+      profile.textContent = "Profile";
+      row.insertBefore(profile, row.lastElementChild);
+      if (friend.liveRoom) {
+        const watch = document.createElement("a");
+        watch.className = "button";
+        watch.href = `/play?room=${encodeURIComponent(friend.liveRoom)}&spectate=1`;
+        watch.textContent = "Watch";
+        row.insertBefore(watch, row.lastElementChild);
+      }
     }
 
     const requests = document.querySelector("#request-list");
@@ -1265,6 +1300,15 @@ async function copyInvite(roomCode) {
   }
 }
 
+document.querySelector("#share-invite").addEventListener("click", async () => {
+  if (!inviteUrl) return;
+  if (navigator.share) {
+    try { await navigator.share({ title: "Play me at chess", text: "I challenge you to a game of chess:", url: inviteUrl }); } catch { /* cancelled */ }
+    return;
+  }
+  const text = encodeURIComponent(`I challenge you to a game of chess: ${inviteUrl}`);
+  window.open(`https://wa.me/?text=${text}`, "_blank", "noopener");
+});
 document.querySelector("#copy-invite").addEventListener("click", async () => {
   if (!inviteUrl) return;
   try {
@@ -1501,7 +1545,7 @@ document.querySelector("#create-room").addEventListener("click", async () => {
   try {
     const room = await api("/api/rooms", {
       method: "POST",
-      body: JSON.stringify({ timeControl: document.querySelector("#time-control").value }),
+      body: JSON.stringify({ timeControl: document.querySelector("#time-control").value, variant: document.querySelector("#variant").value }),
     });
     await copyInvite(room.roomCode);
     window.location.href = room.url;
@@ -2140,9 +2184,24 @@ function hideAppDownload() {
   const card = document.querySelector("#app-download");
   if (card) card.hidden = true;
 }
+const isStandalone = window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone === true;
+const onIos = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+if (isStandalone) document.querySelector("#download-menu")?.classList.add("hidden");
+if (onIos && !isStandalone) {
+  // iPhone/iPad: no APK, so the card points to the Add-to-Home-Screen (PWA) steps instead.
+  const card = document.querySelector("#app-download");
+  card.querySelector(".eyebrow").textContent = "IPHONE & IPAD APP";
+  card.querySelector("#app-download-title").textContent = "Add Chess to your Home Screen";
+  card.querySelector(".app-download-text p").textContent = "Opens full-screen and works offline. Takes ten seconds.";
+  const link = card.querySelector("#app-download-link");
+  link.removeAttribute("download");
+  link.href = "/download";
+  link.lastChild.textContent = "Show me how";
+  card.querySelector(".app-download-actions small").textContent = "";
+}
 function appCardAllowed() {
   try { if (localStorage.getItem("chessLarpAppInstalled") === "1") return false; } catch (_error) { /* ignore */ }
-  return onAndroidBrowser;
+  return onAndroidBrowser || (onIos && !isStandalone);
 }
 hideAppDownload();
 document.querySelector("#app-already")?.addEventListener("click", () => {

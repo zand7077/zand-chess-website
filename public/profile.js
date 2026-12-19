@@ -20,15 +20,14 @@
     if (text !== undefined) n.textContent = text;
     return n;
   }
-  function avatar(name, style, size = "") {
+  function avatar(name, style, size = "", url = null) {
     const [a, b] = PALETTES[style % PALETTES.length];
-    const el = node("div", `pf-avatar ${size}`.trim(), (name[0] || "?").toUpperCase());
-    el.style.background = `linear-gradient(145deg, ${a}, ${b})`;
+    const el = node("div", `pf-avatar ${size}`.trim(), url ? "" : (name[0] || "?").toUpperCase());
+    el.style.background = url ? `center / cover url("${url}")` : `linear-gradient(145deg, ${a}, ${b})`;
     return el;
   }
   function flag(code) {
-    if (!code || code.length !== 2) return "";
-    return String.fromCodePoint(...[...code.toUpperCase()].map((c) => 127397 + c.charCodeAt(0)));
+    return code && code.length === 2 && code !== "--" ? code : "";
   }
   function fmtDate(value) {
     const d = new Date(String(value).replace(" ", "T") + (String(value).includes("Z") || String(value).includes("+") ? "" : "Z"));
@@ -45,7 +44,7 @@
     const mo = Math.round(d / 30);
     return mo < 12 ? `${mo} month${mo === 1 ? "" : "s"} ago` : `${Math.round(mo / 12)} year(s) ago`;
   }
-  const isOnline = () => data.lastSeen && data.serverNow - data.lastSeen < 300;
+  const isOnline = () => data.isSelf || data.online || (data.lastSeen && data.serverNow - data.lastSeen < 300);
 
   async function api(path, options) {
     const res = await fetch(path, options);
@@ -58,7 +57,7 @@
     const p = data;
     document.title = `${p.username} | Chess`;
     $("#pf-name").textContent = p.username;
-    $("#pf-flag").textContent = flag(p.country);
+    $("#pf-flag").replaceChildren(...[window.Flag?.img(flag(p.country))].filter(Boolean));
     $("#pf-flag").title = p.countryName || "";
     $("#pf-bio").textContent = p.bio;
     $("#pf-joined").textContent = fmtDate(p.joinedAt);
@@ -66,7 +65,7 @@
     $("#pf-friend-count").textContent = String(p.friends.length);
     $("#pf-country-item").classList.toggle("hidden", !p.countryName);
     $("#pf-country").textContent = p.countryName || "";
-    const av = avatar(p.username, p.avatarStyle);
+    const av = avatar(p.username, p.avatarStyle, "", p.avatarUrl);
     av.append(node("span", `pf-dot${isOnline() ? " on" : ""}`));
     $("#pf-avatar").replaceWith(av);
     av.id = "pf-avatar";
@@ -232,8 +231,10 @@
       const a = node("a", "pf-friend");
       a.href = `/member/${encodeURIComponent(f.username)}`;
       const info = node("span");
-      info.append(node("b", "", `${f.username} ${flag(f.country)}`.trim()), node("small", "", `${f.rating} rating`));
-      a.append(avatar(f.username, f.avatarStyle, "xs"), info);
+      { const b = node("b", "", f.username); const fl = window.Flag?.img(flag(f.country)); if (fl) b.append(fl); info.append(b); } info.append(node("small", "", `${f.rating} rating`));
+      const face = avatar(f.username, f.avatarStyle, "xs", f.avatarUrl);
+      face.append(node("span", `pf-dot${f.online ? " on" : ""}`));
+      a.append(face, info);
       host.append(a);
     });
   }
@@ -261,10 +262,10 @@
     if (select.options.length < 2) {
       const { countries } = await api("/api/countries");
       Object.entries(countries).sort((a, b) => a[1].localeCompare(b[1])).forEach(([code, name]) => {
-        const o = node("option", "", `${flag(code)} ${name}`); o.value = code; select.append(o);
+        const o = node("option", "", name); o.value = code; select.append(o);
       });
     }
-    select.value = data.country || "";
+    select.value = data.countryHidden || data.country === "--" ? "" : (data.country || "");
     const grid = $("#pf-avatar-grid");
     const draw = () => {
       grid.replaceChildren();
@@ -277,8 +278,33 @@
       });
     };
     draw();
+    $("#pf-photo-remove").classList.toggle("hidden", !data.avatarUrl);
     $("#pf-edit-modal").classList.remove("hidden");
   }
+  // pick a photo, crop it square and shrink it in the browser before it is uploaded
+  $("#pf-photo-input").addEventListener("change", async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    try {
+      const bitmap = await createImageBitmap(file);
+      const side = Math.min(bitmap.width, bitmap.height);
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 256;
+      canvas.getContext("2d").drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, 256, 256);
+      const image = canvas.toDataURL("image/jpeg", 0.86);
+      await api("/api/profile/picture", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ image }) });
+      $("#pf-edit-modal").classList.add("hidden");
+      await load();
+    } catch (error) { $("#pf-edit-error").textContent = error.message || "That picture could not be used."; }
+  });
+  $("#pf-photo-remove").addEventListener("click", async () => {
+    try {
+      await api("/api/profile/picture", { method: "DELETE" });
+      $("#pf-edit-modal").classList.add("hidden");
+      await load();
+    } catch (error) { $("#pf-edit-error").textContent = error.message; }
+  });
   $("#pf-edit").addEventListener("click", () => openEdit().catch((e) => alert(e.message)));
   $("#pf-edit-cancel").addEventListener("click", () => $("#pf-edit-modal").classList.add("hidden"));
   $("#pf-edit-modal").addEventListener("click", (e) => { if (e.target.id === "pf-edit-modal") e.target.classList.add("hidden"); });
@@ -287,7 +313,7 @@
     e.preventDefault();
     try {
       await api("/api/profile", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ bio: $("#pf-bio-input").value, country: $("#pf-country-input").value || null, avatarStyle: editStyle }) });
+        body: JSON.stringify({ bio: $("#pf-bio-input").value, country: $("#pf-country-input").value || "", avatarStyle: editStyle }) });
       $("#pf-edit-modal").classList.add("hidden");
       await load();
     } catch (error) { $("#pf-edit-error").textContent = error.message; }

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
 import smtplib
@@ -25,8 +26,9 @@ from pathlib import Path
 from typing import Any
 
 import chess
+import chess.variant
 from openings import book_opening
-from flask import Blueprint, Flask, current_app, g, jsonify, redirect, request, send_from_directory, session
+from flask import Blueprint, Flask, current_app, g, jsonify, redirect, request, send_file, send_from_directory, session
 from werkzeug.security import check_password_hash, generate_password_hash
 
 
@@ -1525,6 +1527,24 @@ def chess_page():
     return send_from_directory(ROOT / "public", "index.html")
 
 
+@bp.get("/sw.js")
+def service_worker():
+    response = send_from_directory(ROOT / "public", "sw.js", mimetype="text/javascript")
+    response.headers["Cache-Control"] = "no-cache"
+    response.headers["Service-Worker-Allowed"] = "/"
+    return response
+
+
+@bp.get("/download")
+def download_page():
+    return send_from_directory(ROOT / "public", "download.html")
+
+
+@bp.get("/local")
+def local_page():
+    return send_from_directory(ROOT / "public", "local.html")
+
+
 @bp.get("/health")
 def health():
     return jsonify(status="ok")
@@ -1805,6 +1825,10 @@ def guest_id() -> str:
     return value
 
 
+def shown_country(code: str | None) -> str | None:
+    return code if code in COUNTRIES else None
+
+
 def user_json(user: sqlite3.Row | None) -> dict[str, Any] | None:
     if user is None:
         return None
@@ -1813,6 +1837,7 @@ def user_json(user: sqlite3.Row | None) -> dict[str, Any] | None:
         "username": user["username"],
         "rating": user["rating"],
         "pieceSkin": user["piece_skin"] if "piece_skin" in user.keys() else "neo",
+        "country": shown_country(user["country"]) if "country" in user.keys() else None,
     }
 
 
@@ -2112,35 +2137,76 @@ def equip_shop_skin():
     return jsonify(shop_snapshot(user["id"]))
 
 
+# who is watching which room right now (in memory: it only has to be roughly right)
+_SPECTATORS: dict[str, dict[str, float]] = {}
+SPECTATOR_WINDOW_SECONDS = 25
+
+
+def note_spectator(code: str) -> int:
+    now = time.time()
+    who = str(current_user()["id"]) if current_user() else f"g{guest_id()}"
+    watchers = _SPECTATORS.setdefault(code, {})
+    watchers[who] = now
+    for key in [k for k, seen in watchers.items() if now - seen > SPECTATOR_WINDOW_SECONDS]:
+        del watchers[key]
+    return len(watchers)
+
+
+def spectator_count(code: str) -> int:
+    now = time.time()
+    return sum(1 for seen in _SPECTATORS.get(code, {}).values() if now - seen <= SPECTATOR_WINDOW_SECONDS)
+
+
 @bp.get("/api/live-matches")
 def live_matches():
+    # kind=players: people (and the disguised matchmaking opponents), kind=bots: practice games
+    # against bots and coaches, which have their own list so they do not bury real games.
+    kind = "bots" if request.args.get("kind") == "bots" else "players"
+    bot_filter = (
+        "g.bot_elo IS NOT NULL AND g.black_user_id IS NULL"
+        if kind == "bots"
+        else "(g.bot_elo IS NULL OR g.black_user_id IS NOT NULL)"
+    )
     matches = database().execute(
-        """
-        SELECT g.room_code, g.bot_elo, white.username AS white_name,
-            black.username AS black_name, g.time_control, g.moves_json
+        f"""
+        SELECT g.room_code, g.bot_elo, white.username AS white_name, black.username AS black_name,
+            white.country AS wcountry, black.country AS bcountry,
+            white.bullet_rating AS wb, white.blitz_rating AS wz, white.rapid_rating AS wr,
+            black.bullet_rating AS bb, black.blitz_rating AS bz, black.rapid_rating AS br,
+            g.time_control, g.moves_json
         FROM games g
         LEFT JOIN users white ON white.id = g.white_user_id
         LEFT JOIN users black ON black.id = g.black_user_id
-        WHERE g.status = 'active' AND g.is_skin_preview = 0
+        WHERE g.status = 'active' AND g.is_skin_preview = 0 AND {bot_filter}
         ORDER BY g.created_at DESC
         LIMIT 50
         """
     ).fetchall()
-    return jsonify(matches=[
-        {
+    items = []
+    for match in matches:
+        pool = rating_pool(match["time_control"])
+        column = {"bullet": ("wb", "bb"), "blitz": ("wz", "bz"), "rapid": ("wr", "br")}[pool]
+        is_bot = kind == "bots"
+        items.append({
             "roomCode": match["room_code"],
+            "kind": kind,
             "whiteName": match["white_name"] or "Guest",
+            "whiteCountry": shown_country(match["wcountry"]),
+            "blackCountry": shown_country(match["bcountry"]),
+            "whiteRating": match[column[0]] if match["white_name"] else None,
             "blackName": (
                 bot_display_name(match["bot_elo"])
                 if match["bot_elo"] is not None and not match["black_name"] else match["black_name"] or "Guest"
             ),
-            "timeControl": TIME_CONTROLS.get(
-                match["time_control"], TIME_CONTROLS["rapid_10_0"]
-            )["label"],
-            "movesPlayed": len(json.loads(match["moves_json"])),
-        }
-        for match in matches
-    ])
+            "blackRating": match["bot_elo"] if is_bot else (match[column[1]] if match["black_name"] else None),
+            "timeControl": TIME_CONTROLS.get(match["time_control"], TIME_CONTROLS["rapid_10_0"])["label"],
+            "movesPlayed": len([m for m in json.loads(match["moves_json"]) if not is_marker(m)]),
+            "viewers": spectator_count(match["room_code"]),
+        })
+    if kind == "players":
+        # featured game first: highest combined rating
+        items.sort(key=lambda m: ((m["whiteRating"] or 0) + (m["blackRating"] or 0)), reverse=True)
+    return jsonify(matches=items)
 
 
 @bp.get("/api/global-chat")
@@ -2214,7 +2280,7 @@ def leaderboard():
     column = f"{pool}_rating"
     leaders = database().execute(
         f"""
-        SELECT id, username, {column} AS rating FROM users
+        SELECT id, username, country, {column} AS rating FROM users
         WHERE password_hash NOT LIKE '!fake%'
         ORDER BY {column} DESC, LOWER(username) ASC, id ASC
         LIMIT 10
@@ -2323,17 +2389,787 @@ def touch_last_seen(user_id: int) -> None:
         pass
 
 
+ONLINE_WINDOW_SECONDS = 300
+AVATAR_DIR = ROOT / "uploads" / "avatars"
+
+
+def is_online(last_seen_at) -> bool:
+    return bool(last_seen_at) and int(time.time()) - int(last_seen_at) < ONLINE_WINDOW_SECONDS
+
+
+def avatar_url(user_id: int) -> str | None:
+    path = AVATAR_DIR / f"{int(user_id)}.jpg"
+    try:
+        return f"/avatar/{int(user_id)}.jpg?v={int(path.stat().st_mtime)}"
+    except OSError:
+        return None
+
+
+@bp.get("/avatar/<int:user_id>.jpg")
+def avatar_file(user_id: int):
+    path = AVATAR_DIR / f"{user_id}.jpg"
+    if not path.is_file():
+        return error("No picture.", 404)
+    response = send_file(path, mimetype="image/jpeg", max_age=86400)
+    return response
+
+
+@bp.post("/api/profile/picture")
+def upload_profile_picture():
+    user = require_user()
+    if user is None:
+        return error("Sign in to change your picture.", 401)
+    data_url = json_body().get("image")
+    if not isinstance(data_url, str) or "," not in data_url or len(data_url) > 400_000:
+        return error("Choose a smaller picture.")
+    try:
+        raw = base64.b64decode(data_url.split(",", 1)[1], validate=True)
+    except Exception:
+        return error("That picture could not be read.")
+    if len(raw) > 250_000:
+        return error("Choose a smaller picture.")
+    try:
+        from PIL import Image  # re-encode so nothing but pixels is ever stored
+        import io
+        image = Image.open(io.BytesIO(raw))
+        image.load()
+        image = image.convert("RGB")
+        side = min(image.size)
+        left, top = (image.width - side) // 2, (image.height - side) // 2
+        image = image.crop((left, top, left + side, top + side)).resize((256, 256))
+        buffer = io.BytesIO()
+        image.save(buffer, "JPEG", quality=86)
+        raw = buffer.getvalue()
+    except ImportError:
+        if raw[:3] != b"\xff\xd8\xff":
+            return error("Use a JPEG or PNG picture.")
+    except Exception:
+        return error("That picture could not be read.")
+    AVATAR_DIR.mkdir(parents=True, exist_ok=True)
+    (AVATAR_DIR / f"{user['id']}.jpg").write_bytes(raw)
+    return jsonify(ok=True, avatarUrl=avatar_url(user["id"]))
+
+
+@bp.delete("/api/profile/picture")
+def delete_profile_picture():
+    user = require_user()
+    if user is None:
+        return error("Sign in to change your picture.", 401)
+    try:
+        (AVATAR_DIR / f"{user['id']}.jpg").unlink()
+    except OSError:
+        pass
+    return jsonify(ok=True)
+
+
+# ---------------------------------------------------------------------------------------------
+# Extra tables (created on first use so every database backend gets them) and fair-play signals
+# ---------------------------------------------------------------------------------------------
+_FEATURE_TABLES_READY = False
+
+
+def ensure_feature_tables() -> None:
+    global _FEATURE_TABLES_READY
+    if _FEATURE_TABLES_READY:
+        return
+    connection = database()
+    statements = [
+        """CREATE TABLE IF NOT EXISTS cheat_signals (
+            game_id BIGINT NOT NULL, user_id BIGINT NOT NULL, kind VARCHAR(32) NOT NULL,
+            score DOUBLE PRECISION, detail TEXT, created_at BIGINT NOT NULL,
+            PRIMARY KEY (game_id, user_id, kind))""",
+        """CREATE TABLE IF NOT EXISTS tournaments (
+            id VARCHAR(64) PRIMARY KEY, kind VARCHAR(16) NOT NULL, time_control VARCHAR(32) NOT NULL,
+            variant VARCHAR(24) NOT NULL, starts_at BIGINT NOT NULL, ends_at BIGINT NOT NULL)""",
+        """CREATE TABLE IF NOT EXISTS tournament_players (
+            tournament_id VARCHAR(64) NOT NULL, user_id BIGINT NOT NULL, score DOUBLE PRECISION NOT NULL DEFAULT 0,
+            games INTEGER NOT NULL DEFAULT 0, streak INTEGER NOT NULL DEFAULT 0, joined_at BIGINT NOT NULL,
+            PRIMARY KEY (tournament_id, user_id))""",
+        """CREATE TABLE IF NOT EXISTS tournament_games (
+            room_code VARCHAR(16) PRIMARY KEY, tournament_id VARCHAR(64) NOT NULL,
+            white_id BIGINT NOT NULL, black_id BIGINT NOT NULL, applied INTEGER NOT NULL DEFAULT 0)""",
+        """CREATE TABLE IF NOT EXISTS tournament_waiting (
+            tournament_id VARCHAR(64) NOT NULL, user_id BIGINT NOT NULL, since BIGINT NOT NULL,
+            room_code VARCHAR(16), PRIMARY KEY (tournament_id, user_id))""",
+    ]
+    for statement in statements:
+        connection.execute(statement)
+    connection.commit()
+    _FEATURE_TABLES_READY = True
+
+
+@bp.post("/api/rooms/<code>/focus")
+def report_focus_loss(code: str):
+    """The game page tells us how often a player left the tab during their own turns."""
+    room, side, failure = authorized_room(code)
+    if failure:
+        return failure
+    user = current_user()
+    count = json_body().get("count")
+    if user is None or not isinstance(count, int) or isinstance(count, bool) or not 0 < count < 500:
+        return jsonify(ok=True)
+    ensure_feature_tables()
+    connection = database()
+    connection.execute("DELETE FROM cheat_signals WHERE game_id = ? AND user_id = ? AND kind = 'focus'", (room["id"], user["id"]))
+    connection.execute(
+        "INSERT INTO cheat_signals(game_id, user_id, kind, score, detail, created_at) VALUES (?, ?, 'focus', ?, ?, ?)",
+        (room["id"], user["id"], float(count), f"{count} tab switches on own turns", int(time.time())),
+    )
+    connection.commit()
+    return jsonify(ok=True)
+
+
+def side_move_quality(grades: list[dict[str, Any]], side_index: int) -> tuple[int, float, float]:
+    """(moves graded, share of near-best moves, mean win-chance given up) for one side."""
+    losses = []
+    for index, grade in enumerate(grades):
+        if index % 2 != side_index or not isinstance(grade, dict):
+            continue
+        loss = grade.get("expectedLoss")
+        if isinstance(loss, (int, float)):
+            losses.append(float(loss))
+        elif isinstance(grade.get("centipawnLoss"), (int, float)):
+            losses.append(min(1.0, float(grade["centipawnLoss"]) / 400.0))
+    if not losses:
+        return 0, 0.0, 1.0
+    best = sum(1 for loss in losses if loss <= 0.005) / len(losses)
+    return len(losses), best, sum(losses) / len(losses)
+
+
+def fair_play_report(limit: int = 400) -> list[dict[str, Any]]:
+    """Signals, not verdicts: games where a human's play looks engine-like, tab-switching, or too good for the rating."""
+    ensure_feature_tables()
+    connection = database()
+    games = connection.execute(
+        """
+        SELECT g.id, g.room_code, g.time_control, g.result, g.grades_json, g.white_user_id, g.black_user_id,
+            w.username AS wn, b.username AS bn,
+            w.bullet_rating AS wb, w.blitz_rating AS wz, w.rapid_rating AS wr, w.created_at AS wc,
+            b.bullet_rating AS bb, b.blitz_rating AS bz, b.rapid_rating AS br, b.created_at AS bc,
+            w.password_hash AS wh, b.password_hash AS bh
+        FROM games g JOIN users w ON w.id = g.white_user_id JOIN users b ON b.id = g.black_user_id
+        WHERE g.status = 'completed' AND g.bot_elo IS NULL AND g.is_skin_preview = 0
+        ORDER BY g.id DESC LIMIT ?
+        """,
+        (limit,),
+    ).fetchall()
+    focus = {}
+    for row in connection.execute("SELECT game_id, user_id, score FROM cheat_signals WHERE kind = 'focus'").fetchall():
+        focus[(row["game_id"], row["user_id"])] = row["score"]
+    accounts: dict[int, dict[str, Any]] = {}
+    for game in games:
+        if str(game["wh"]).startswith("!fake") or str(game["bh"]).startswith("!fake"):
+            continue
+        try:
+            grades = json.loads(game["grades_json"] or "[]")
+        except ValueError:
+            continue
+        pool = rating_pool(game["time_control"])
+        key = {"bullet": ("wb", "bb"), "blitz": ("wz", "bz"), "rapid": ("wr", "br")}[pool]
+        ratings = (game[key[0]] or 800, game[key[1]] or 800)
+        for side_index, (uid, name, created) in enumerate(((game["white_user_id"], game["wn"], game["wc"]),
+                                                            (game["black_user_id"], game["bn"], game["bc"]))):
+            entry = accounts.setdefault(uid, {"userId": uid, "username": name, "games": 0, "flags": 0, "score": 0.0, "signals": []})
+            entry["games"] += 1
+            moves, best_share, mean_loss = side_move_quality(grades, side_index)
+            rating = ratings[side_index]
+            opponent = ratings[1 - side_index]
+            reasons = []
+            if moves >= 20:
+                needed = 0.78 + min(0.12, max(0, rating - 1200) / 6000)
+                if best_share >= needed and mean_loss <= 0.012:
+                    reasons.append((2.0, f"engine-like: {round(best_share * 100)}% best moves over {moves} moves"))
+                won = (game["result"] or "").startswith("White" if side_index == 0 else "Black") and "wins" in (game["result"] or "")
+                if won and opponent - rating >= 200 and best_share >= 0.7:
+                    reasons.append((1.5, f"beat a {opponent - rating}-point higher player with {round(best_share * 100)}% best moves"))
+            tabs = focus.get((game["id"], uid), 0)
+            if tabs >= 5:
+                reasons.append((min(2.0, tabs / 5), f"left the tab {int(tabs)} times on their own turns"))
+            if reasons:
+                entry["flags"] += 1
+                entry["score"] += sum(weight for weight, _text in reasons)
+                entry["signals"].append({"room": game["room_code"], "reasons": [text for _w, text in reasons]})
+    report = [entry for entry in accounts.values() if entry["flags"]]
+    for entry in report:
+        entry["score"] = round(entry["score"] * (1 + entry["flags"] / max(1, entry["games"])), 1)
+        entry["signals"] = entry["signals"][:8]
+    report.sort(key=lambda item: item["score"], reverse=True)
+    return report[:50]
+
+
+@bp.get("/api/admin/fair-play")
+def admin_fair_play():
+    failure = require_admin()
+    if failure:
+        return failure
+    return jsonify(report=fair_play_report())
+
+
+# ---------------------------------------------------------------------------------------------
+# Tournaments: an arena runs for a whole day (daily) or week (weekly). Players join, press
+# "Find game" and are paired with whoever else is waiting; wins score 2, draws 1, and a streak of
+# wins doubles the points. Results are read from the ordinary games the pairing creates.
+# ---------------------------------------------------------------------------------------------
+DAILY_ROTATION = [  # Monday .. Sunday: (time control, variant)
+    ("blitz_3_0", "standard"), ("blitz_3_2", "standard"), ("bullet_2_1", "standard"),
+    ("blitz_5_0", "standard"), ("bullet_1_0", "standard"), ("rapid_10_0", "standard"), ("blitz_3_0", "standard"),
+]
+TOURNAMENT_WAIT_TTL = 15  # seconds without a poll before a waiting player is dropped from the pool
+
+
+def tournament_windows(now: datetime | None = None) -> list[dict[str, Any]]:
+    now = now or datetime.now(timezone.utc)
+    day_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    week_start = day_start - timedelta(days=day_start.weekday())
+    time_control, variant = DAILY_ROTATION[day_start.weekday()]
+    iso = week_start.isocalendar()
+    names = {"standard": ""}
+    return [
+        {"id": f"daily-{day_start:%Y-%m-%d}", "kind": "daily", "timeControl": time_control, "variant": variant,
+         "name": f"Daily {TIME_CONTROLS[time_control]['label'].split(' · ')[0]} Arena{names.get(variant, '')}",
+         "startsAt": int(day_start.timestamp()), "endsAt": int((day_start + timedelta(days=1)).timestamp())},
+        {"id": f"weekly-{iso[0]}-W{iso[1]:02d}", "kind": "weekly", "timeControl": "rapid_10_0", "variant": "standard",
+         "name": "Weekly Rapid Championship",
+         "startsAt": int(week_start.timestamp()), "endsAt": int((week_start + timedelta(days=7)).timestamp())},
+    ]
+
+
+def ensure_tournaments() -> list[dict[str, Any]]:
+    ensure_feature_tables()
+    connection = database()
+    windows = tournament_windows()
+    for window in windows:
+        if connection.execute("SELECT 1 FROM tournaments WHERE id = ?", (window["id"],)).fetchone() is None:
+            try:
+                connection.execute(
+                    "INSERT INTO tournaments(id, kind, time_control, variant, starts_at, ends_at) VALUES (?, ?, ?, ?, ?, ?)",
+                    (window["id"], window["kind"], window["timeControl"], window["variant"], window["startsAt"], window["endsAt"]),
+                )
+                connection.commit()
+            except Exception:  # another request created it first
+                connection.rollback()
+    return windows
+
+
+def apply_tournament_results(tournament_id: str) -> None:
+    """Score every finished tournament game that has not been counted yet."""
+    connection = database()
+    rows = connection.execute(
+        """
+        SELECT t.room_code, t.white_id, t.black_id, g.result
+        FROM tournament_games t JOIN games g ON g.room_code = t.room_code
+        WHERE t.tournament_id = ? AND t.applied = 0 AND g.status = 'completed' AND g.result IS NOT NULL
+        ORDER BY g.id
+        """,
+        (tournament_id,),
+    ).fetchall()
+    for row in rows:
+        result = row["result"] or ""
+        if result.startswith("White wins"):
+            outcomes = {row["white_id"]: "win", row["black_id"]: "loss"}
+        elif result.startswith("Black wins"):
+            outcomes = {row["white_id"]: "loss", row["black_id"]: "win"}
+        elif result.startswith("Draw"):
+            outcomes = {row["white_id"]: "draw", row["black_id"]: "draw"}
+        else:  # closed rooms and the like do not count
+            connection.execute("UPDATE tournament_games SET applied = 1 WHERE room_code = ?", (row["room_code"],))
+            continue
+        for uid, outcome in outcomes.items():
+            player = connection.execute(
+                "SELECT score, games, streak FROM tournament_players WHERE tournament_id = ? AND user_id = ?",
+                (tournament_id, uid),
+            ).fetchone()
+            if player is None:
+                continue
+            streak = player["streak"]
+            points = 0
+            if outcome == "win":
+                points = 4 if streak >= 2 else 2
+                streak += 1
+            elif outcome == "draw":
+                points = 2 if streak >= 2 else 1
+                streak = 0
+            else:
+                streak = 0
+            connection.execute(
+                "UPDATE tournament_players SET score = score + ?, games = games + 1, streak = ? "
+                "WHERE tournament_id = ? AND user_id = ?",
+                (points, streak, tournament_id, uid),
+            )
+        connection.execute("UPDATE tournament_games SET applied = 1 WHERE room_code = ?", (row["room_code"],))
+    if rows:
+        connection.commit()
+
+
+def tournament_standings(tournament_id: str, limit: int = 20) -> list[dict[str, Any]]:
+    rows = database().execute(
+        """
+        SELECT p.user_id, p.score, p.games, u.username, u.country, u.last_seen_at
+        FROM tournament_players p JOIN users u ON u.id = p.user_id
+        WHERE p.tournament_id = ? ORDER BY p.score DESC, p.games ASC, p.joined_at ASC LIMIT ?
+        """,
+        (tournament_id, limit),
+    ).fetchall()
+    return [
+        {"rank": index + 1, "userId": row["user_id"], "username": row["username"], "score": row["score"],
+         "games": row["games"], "online": is_online(row["last_seen_at"]), "avatarUrl": avatar_url(row["user_id"]),
+         "country": shown_country(row["country"])}
+        for index, row in enumerate(rows)
+    ]
+
+
+def tournament_json(window: dict[str, Any], user_id: int | None, now: int) -> dict[str, Any]:
+    connection = database()
+    apply_tournament_results(window["id"])
+    count = connection.execute("SELECT COUNT(*) AS n FROM tournament_players WHERE tournament_id = ?", (window["id"],)).fetchone()["n"]
+    mine = None
+    if user_id is not None:
+        row = connection.execute(
+            "SELECT score, games FROM tournament_players WHERE tournament_id = ? AND user_id = ?", (window["id"], user_id)
+        ).fetchone()
+        if row is not None:
+            better = connection.execute(
+                "SELECT COUNT(*) AS n FROM tournament_players WHERE tournament_id = ? AND score > ?", (window["id"], row["score"])
+            ).fetchone()["n"]
+            mine = {"score": row["score"], "games": row["games"], "rank": better + 1}
+    return {
+        **window,
+        "timeLabel": TIME_CONTROLS[window["timeControl"]]["label"],
+        "players": count,
+        "mine": mine,
+        "standings": tournament_standings(window["id"]),
+        "live": window["startsAt"] <= now < window["endsAt"],
+        "now": now,
+    }
+
+
+@bp.get("/tournaments")
+def tournaments_page():
+    return send_from_directory(ROOT / "public", "tournaments.html")
+
+
+@bp.get("/api/tournaments")
+def list_tournaments():
+    windows = ensure_tournaments()
+    user = current_user()
+    now = int(time.time())
+    connection = database()
+    finished = connection.execute(
+        "SELECT id, kind, time_control, ends_at FROM tournaments WHERE ends_at <= ? ORDER BY ends_at DESC LIMIT 6", (now,)
+    ).fetchall()
+    past = []
+    for row in finished:
+        apply_tournament_results(row["id"])
+        top = tournament_standings(row["id"], 3)
+        past.append({"id": row["id"], "kind": row["kind"], "timeLabel": TIME_CONTROLS.get(row["time_control"], {}).get("label", ""),
+                     "endedAt": row["ends_at"], "podium": top})
+    return jsonify(
+        tournaments=[tournament_json(window, user["id"] if user else None, now) for window in windows],
+        past=past, signedIn=user is not None,
+    )
+
+
+@bp.post("/api/tournaments/<tournament_id>/join")
+def join_tournament(tournament_id: str):
+    user = require_user()
+    if user is None:
+        return error("Sign in to join a tournament.", 401)
+    window = next((w for w in ensure_tournaments() if w["id"] == tournament_id), None)
+    if window is None:
+        return error("That tournament is not running.", 404)
+    connection = database()
+    if connection.execute(
+        "SELECT 1 FROM tournament_players WHERE tournament_id = ? AND user_id = ?", (tournament_id, user["id"])
+    ).fetchone() is None:
+        connection.execute(
+            "INSERT INTO tournament_players(tournament_id, user_id, joined_at) VALUES (?, ?, ?)",
+            (tournament_id, user["id"], int(time.time())),
+        )
+        connection.commit()
+    return jsonify(ok=True)
+
+
+def active_tournament_room(user_id: int, tournament_id: str) -> str | None:
+    row = database().execute(
+        """
+        SELECT t.room_code FROM tournament_games t JOIN games g ON g.room_code = t.room_code
+        WHERE t.tournament_id = ? AND (t.white_id = ? OR t.black_id = ?) AND g.status = 'active'
+        ORDER BY g.id DESC LIMIT 1
+        """,
+        (tournament_id, user_id, user_id),
+    ).fetchone()
+    return row["room_code"] if row else None
+
+
+def try_pair_tournament(tournament_id: str, user_id: int, time_control: str) -> str | None:
+    """Pair the caller with the best waiting opponent, if there is one."""
+    connection = database()
+    now = int(time.time())
+    connection.execute("DELETE FROM tournament_waiting WHERE tournament_id = ? AND since < ? AND room_code IS NULL",
+                       (tournament_id, now - TOURNAMENT_WAIT_TTL))
+    connection.commit()
+    others = connection.execute(
+        """
+        SELECT w.user_id, COALESCE(p.score, 0) AS score FROM tournament_waiting w
+        LEFT JOIN tournament_players p ON p.tournament_id = w.tournament_id AND p.user_id = w.user_id
+        WHERE w.tournament_id = ? AND w.user_id != ? AND w.room_code IS NULL ORDER BY w.since
+        """,
+        (tournament_id, user_id),
+    ).fetchall()
+    if not others:
+        return None
+    mine = connection.execute(
+        "SELECT score FROM tournament_players WHERE tournament_id = ? AND user_id = ?", (tournament_id, user_id)
+    ).fetchone()
+    my_score = mine["score"] if mine else 0
+    opponent = min(others, key=lambda row: abs(row["score"] - my_score))
+    settings = TIME_CONTROLS[time_control]
+    code = new_room_code()
+    my_side = "w" if secrets.randbelow(2) == 0 else "b"
+    white_id, black_id = (user_id, opponent["user_id"]) if my_side == "w" else (opponent["user_id"], user_id)
+    connection.execute("BEGIN IMMEDIATE")
+    claimed = connection.execute(
+        "UPDATE tournament_waiting SET room_code = ? WHERE tournament_id = ? AND user_id = ? AND room_code IS NULL",
+        (code, tournament_id, opponent["user_id"]),
+    )
+    if getattr(claimed, "rowcount", 1) == 0:  # someone else paired them first
+        connection.rollback()
+        return None
+    connection.execute(
+        """
+        INSERT INTO games(room_code, white_user_id, black_user_id, creator_side, moves_json, grades_json, status,
+            time_control, white_time_ms, black_time_ms, increment_seconds)
+        VALUES (?, ?, ?, ?, '[]', '[]', 'active', ?, ?, ?, ?)
+        """,
+        (code, white_id, black_id, my_side, time_control,
+         int(settings["seconds"]) * 1000, int(settings["seconds"]) * 1000, int(settings["increment"])),
+    )
+    connection.execute(
+        "INSERT INTO tournament_games(room_code, tournament_id, white_id, black_id) VALUES (?, ?, ?, ?)",
+        (code, tournament_id, white_id, black_id),
+    )
+    connection.execute("DELETE FROM tournament_waiting WHERE tournament_id = ? AND user_id = ?", (tournament_id, user_id))
+    connection.commit()
+    return code
+
+
+@bp.post("/api/tournaments/<tournament_id>/find")
+def find_tournament_game(tournament_id: str):
+    user = require_user()
+    if user is None:
+        return error("Sign in to play in a tournament.", 401)
+    window = next((w for w in ensure_tournaments() if w["id"] == tournament_id), None)
+    if window is None:
+        return error("That tournament is not running.", 404)
+    connection = database()
+    if connection.execute(
+        "SELECT 1 FROM tournament_players WHERE tournament_id = ? AND user_id = ?", (tournament_id, user["id"])
+    ).fetchone() is None:
+        connection.execute(
+            "INSERT INTO tournament_players(tournament_id, user_id, joined_at) VALUES (?, ?, ?)",
+            (tournament_id, user["id"], int(time.time())),
+        )
+    existing = active_tournament_room(user["id"], tournament_id)
+    if existing:
+        connection.commit()
+        return jsonify(status="matched", roomCode=existing)
+    connection.execute("DELETE FROM tournament_waiting WHERE tournament_id = ? AND user_id = ?", (tournament_id, user["id"]))
+    connection.execute(
+        "INSERT INTO tournament_waiting(tournament_id, user_id, since) VALUES (?, ?, ?)",
+        (tournament_id, user["id"], int(time.time())),
+    )
+    connection.commit()
+    code = try_pair_tournament(tournament_id, user["id"], window["timeControl"])
+    return jsonify(status="matched", roomCode=code) if code else jsonify(status="waiting")
+
+
+@bp.get("/api/tournaments/<tournament_id>/status")
+def tournament_find_status(tournament_id: str):
+    user = require_user()
+    if user is None:
+        return error("Sign in to play in a tournament.", 401)
+    window = next((w for w in ensure_tournaments() if w["id"] == tournament_id), None)
+    if window is None:
+        return error("That tournament is not running.", 404)
+    connection = database()
+    row = connection.execute(
+        "SELECT room_code FROM tournament_waiting WHERE tournament_id = ? AND user_id = ?", (tournament_id, user["id"])
+    ).fetchone()
+    if row is None:
+        return jsonify(status="idle")
+    if row["room_code"]:
+        connection.execute("DELETE FROM tournament_waiting WHERE tournament_id = ? AND user_id = ?", (tournament_id, user["id"]))
+        connection.commit()
+        return jsonify(status="matched", roomCode=row["room_code"])
+    connection.execute("UPDATE tournament_waiting SET since = ? WHERE tournament_id = ? AND user_id = ?",
+                       (int(time.time()), tournament_id, user["id"]))
+    connection.commit()
+    code = try_pair_tournament(tournament_id, user["id"], window["timeControl"])
+    return jsonify(status="matched", roomCode=code) if code else jsonify(status="waiting")
+
+
+@bp.post("/api/tournaments/<tournament_id>/cancel")
+def cancel_tournament_find(tournament_id: str):
+    user = require_user()
+    if user is None:
+        return error("Sign in first.", 401)
+    connection = database()
+    connection.execute("DELETE FROM tournament_waiting WHERE tournament_id = ? AND user_id = ? AND room_code IS NULL",
+                       (tournament_id, user["id"]))
+    connection.commit()
+    return jsonify(ok=True)
+
+
 COUNTRIES = {
-    "US": "United States", "GB": "United Kingdom", "CA": "Canada", "AU": "Australia", "NZ": "New Zealand",
-    "IE": "Ireland", "DE": "Germany", "FR": "France", "ES": "Spain", "IT": "Italy", "PT": "Portugal",
-    "NL": "Netherlands", "BE": "Belgium", "CH": "Switzerland", "AT": "Austria", "SE": "Sweden",
-    "NO": "Norway", "DK": "Denmark", "FI": "Finland", "PL": "Poland", "CZ": "Czechia", "UA": "Ukraine",
-    "RU": "Russia", "TR": "Türkiye", "GR": "Greece", "RO": "Romania", "HU": "Hungary", "IN": "India",
-    "PK": "Pakistan", "BD": "Bangladesh", "CN": "China", "JP": "Japan", "KR": "South Korea",
-    "SG": "Singapore", "MY": "Malaysia", "ID": "Indonesia", "PH": "Philippines", "VN": "Vietnam",
-    "TH": "Thailand", "SA": "Saudi Arabia", "AE": "United Arab Emirates", "EG": "Egypt", "MA": "Morocco",
-    "NG": "Nigeria", "ZA": "South Africa", "KE": "Kenya", "BR": "Brazil", "AR": "Argentina",
-    "MX": "Mexico", "CL": "Chile", "CO": "Colombia", "PE": "Peru", "IL": "Israel", "IR": "Iran",
+    "AF": "Afghanistan",
+    "AX": "Aland Islands",
+    "AL": "Albania",
+    "DZ": "Algeria",
+    "AS": "American Samoa",
+    "AD": "Andorra",
+    "AO": "Angola",
+    "AI": "Anguilla",
+    "AQ": "Antarctica",
+    "AG": "Antigua and Barbuda",
+    "AR": "Argentina",
+    "AM": "Armenia",
+    "AW": "Aruba",
+    "AU": "Australia",
+    "AT": "Austria",
+    "AZ": "Azerbaijan",
+    "BS": "Bahamas",
+    "BH": "Bahrain",
+    "BD": "Bangladesh",
+    "BB": "Barbados",
+    "BY": "Belarus",
+    "BE": "Belgium",
+    "BZ": "Belize",
+    "BJ": "Benin",
+    "BM": "Bermuda",
+    "BT": "Bhutan",
+    "BO": "Bolivia",
+    "BQ": "Bonaire, Sint Eustatius and Saba",
+    "BA": "Bosnia and Herzegovina",
+    "BW": "Botswana",
+    "BV": "Bouvet Island",
+    "BR": "Brazil",
+    "IO": "British Indian Ocean Territory",
+    "BN": "Brunei Darussalam",
+    "BG": "Bulgaria",
+    "BF": "Burkina Faso",
+    "BI": "Burundi",
+    "CV": "Cabo Verde",
+    "KH": "Cambodia",
+    "CM": "Cameroon",
+    "CA": "Canada",
+    "KY": "Cayman Islands",
+    "CF": "Central African Republic",
+    "TD": "Chad",
+    "CL": "Chile",
+    "CN": "China",
+    "CX": "Christmas Island",
+    "CC": "Cocos (Keeling) Islands",
+    "CO": "Colombia",
+    "KM": "Comoros",
+    "CK": "Cook Islands",
+    "CR": "Costa Rica",
+    "HR": "Croatia",
+    "CU": "Cuba",
+    "CW": "Cura\u00e7ao",
+    "CY": "Cyprus",
+    "CZ": "Czechia",
+    "CI": "C\u00f4te d'Ivoire",
+    "CD": "Democratic Republic of the Congo",
+    "DK": "Denmark",
+    "DJ": "Djibouti",
+    "DM": "Dominica",
+    "DO": "Dominican Republic",
+    "EC": "Ecuador",
+    "EG": "Egypt",
+    "SV": "El Salvador",
+    "GQ": "Equatorial Guinea",
+    "ER": "Eritrea",
+    "EE": "Estonia",
+    "SZ": "Eswatini",
+    "ET": "Ethiopia",
+    "FK": "Falkland Islands",
+    "FO": "Faroe Islands",
+    "FM": "Federated States of Micronesia",
+    "FJ": "Fiji",
+    "FI": "Finland",
+    "FR": "France",
+    "GF": "French Guiana",
+    "PF": "French Polynesia",
+    "TF": "French Southern Territories",
+    "GA": "Gabon",
+    "GM": "Gambia",
+    "GE": "Georgia",
+    "DE": "Germany",
+    "GH": "Ghana",
+    "GI": "Gibraltar",
+    "GR": "Greece",
+    "GL": "Greenland",
+    "GD": "Grenada",
+    "GP": "Guadeloupe",
+    "GU": "Guam",
+    "GT": "Guatemala",
+    "GG": "Guernsey",
+    "GN": "Guinea",
+    "GW": "Guinea-Bissau",
+    "GY": "Guyana",
+    "HT": "Haiti",
+    "HM": "Heard Island and McDonald Islands",
+    "VA": "Holy See",
+    "HN": "Honduras",
+    "HK": "Hong Kong",
+    "HU": "Hungary",
+    "IS": "Iceland",
+    "IN": "India",
+    "ID": "Indonesia",
+    "IR": "Iran",
+    "IQ": "Iraq",
+    "IE": "Ireland",
+    "IM": "Isle of Man",
+    "IL": "Israel",
+    "IT": "Italy",
+    "JM": "Jamaica",
+    "JP": "Japan",
+    "JE": "Jersey",
+    "JO": "Jordan",
+    "KZ": "Kazakhstan",
+    "KE": "Kenya",
+    "KI": "Kiribati",
+    "KW": "Kuwait",
+    "KG": "Kyrgyzstan",
+    "LA": "Laos",
+    "LV": "Latvia",
+    "LB": "Lebanon",
+    "LS": "Lesotho",
+    "LR": "Liberia",
+    "LY": "Libya",
+    "LI": "Liechtenstein",
+    "LT": "Lithuania",
+    "LU": "Luxembourg",
+    "MO": "Macau",
+    "MG": "Madagascar",
+    "MW": "Malawi",
+    "MY": "Malaysia",
+    "MV": "Maldives",
+    "ML": "Mali",
+    "MT": "Malta",
+    "MH": "Marshall Islands",
+    "MQ": "Martinique",
+    "MR": "Mauritania",
+    "MU": "Mauritius",
+    "YT": "Mayotte",
+    "MX": "Mexico",
+    "MD": "Moldova",
+    "MC": "Monaco",
+    "MN": "Mongolia",
+    "ME": "Montenegro",
+    "MS": "Montserrat",
+    "MA": "Morocco",
+    "MZ": "Mozambique",
+    "MM": "Myanmar",
+    "NA": "Namibia",
+    "NR": "Nauru",
+    "NP": "Nepal",
+    "NL": "Netherlands",
+    "NC": "New Caledonia",
+    "NZ": "New Zealand",
+    "NI": "Nicaragua",
+    "NE": "Niger",
+    "NG": "Nigeria",
+    "NU": "Niue",
+    "NF": "Norfolk Island",
+    "KP": "North Korea",
+    "MK": "North Macedonia",
+    "MP": "Northern Mariana Islands",
+    "NO": "Norway",
+    "OM": "Oman",
+    "PK": "Pakistan",
+    "PW": "Palau",
+    "PA": "Panama",
+    "PG": "Papua New Guinea",
+    "PY": "Paraguay",
+    "PE": "Peru",
+    "PH": "Philippines",
+    "PN": "Pitcairn",
+    "PL": "Poland",
+    "PT": "Portugal",
+    "PR": "Puerto Rico",
+    "QA": "Qatar",
+    "CG": "Republic of the Congo",
+    "RO": "Romania",
+    "RU": "Russia",
+    "RW": "Rwanda",
+    "RE": "R\u00e9union",
+    "BL": "Saint Barth\u00e9lemy",
+    "SH": "Saint Helena, Ascension and Tristan da Cunha",
+    "KN": "Saint Kitts and Nevis",
+    "LC": "Saint Lucia",
+    "MF": "Saint Martin",
+    "PM": "Saint Pierre and Miquelon",
+    "VC": "Saint Vincent and the Grenadines",
+    "WS": "Samoa",
+    "SM": "San Marino",
+    "ST": "Sao Tome and Principe",
+    "SA": "Saudi Arabia",
+    "SN": "Senegal",
+    "RS": "Serbia",
+    "SC": "Seychelles",
+    "SL": "Sierra Leone",
+    "SG": "Singapore",
+    "SX": "Sint Maarten",
+    "SK": "Slovakia",
+    "SI": "Slovenia",
+    "SB": "Solomon Islands",
+    "SO": "Somalia",
+    "ZA": "South Africa",
+    "GS": "South Georgia and the South Sandwich Islands",
+    "KR": "South Korea",
+    "SS": "South Sudan",
+    "ES": "Spain",
+    "LK": "Sri Lanka",
+    "PS": "State of Palestine",
+    "SD": "Sudan",
+    "SR": "Suriname",
+    "SJ": "Svalbard and Jan Mayen",
+    "SE": "Sweden",
+    "CH": "Switzerland",
+    "SY": "Syria",
+    "TW": "Taiwan",
+    "TJ": "Tajikistan",
+    "TZ": "Tanzania",
+    "TH": "Thailand",
+    "TL": "Timor-Leste",
+    "TG": "Togo",
+    "TK": "Tokelau",
+    "TO": "Tonga",
+    "TT": "Trinidad and Tobago",
+    "TN": "Tunisia",
+    "TM": "Turkmenistan",
+    "TC": "Turks and Caicos Islands",
+    "TV": "Tuvalu",
+    "TR": "T\u00fcrkiye",
+    "UG": "Uganda",
+    "UA": "Ukraine",
+    "AE": "United Arab Emirates",
+    "GB": "United Kingdom",
+    "US": "United States",
+    "UM": "United States Minor Outlying Islands",
+    "UY": "Uruguay",
+    "UZ": "Uzbekistan",
+    "VU": "Vanuatu",
+    "VE": "Venezuela",
+    "VN": "Vietnam",
+    "VG": "Virgin Islands (British)",
+    "VI": "Virgin Islands (U.S.)",
+    "WF": "Wallis and Futuna",
+    "EH": "Western Sahara",
+    "YE": "Yemen",
+    "ZM": "Zambia",
+    "ZW": "Zimbabwe",
 }
 RATING_POOLS = ("rapid", "blitz", "bullet")
 
@@ -2344,7 +3180,7 @@ def pool_for_time_control(time_control: str) -> str:
 
 def count_moves(moves_json: str | None) -> int:
     try:
-        return len(json.loads(moves_json or "[]"))
+        return len([item for item in json.loads(moves_json or "[]") if not is_marker(item)])
     except ValueError:
         return 0
 
@@ -2452,9 +3288,12 @@ def member_profile(username: str):
         "lastSeen": profile["last_seen_at"],
         "serverNow": int(time.time()),
         "bio": profile["bio"] or "",
-        "country": profile["country"],
+        "country": shown_country(profile["country"]),
+        "countryHidden": profile["country"] == "--",
         "countryName": COUNTRIES.get(profile["country"] or ""),
         "avatarStyle": profile["avatar_style"] or 0,
+        "avatarUrl": avatar_url(uid),
+        "online": is_online(profile["last_seen_at"]),
         "isSelf": viewer is not None and viewer["id"] == uid,
         "signedIn": viewer is not None,
         "relation": relation,
@@ -2472,11 +3311,27 @@ def member_profile(username: str):
         },
         "friends": [
             {"username": f["username"], "rating": f["rating"], "country": f["country"],
-             "avatarStyle": f["avatar_style"] or 0}
+             "avatarStyle": f["avatar_style"] or 0, "avatarUrl": avatar_url(f["id"]),
+             "online": is_online(f["last_seen_at"])}
             for f in friends
         ],
         "games": games[:100],
     })
+
+
+@bp.post("/api/profile/detect-country")
+def detect_country():
+    """The browser guesses the country from its time zone / language; we only fill an empty one."""
+    user = require_user()
+    if user is None:
+        return jsonify(ok=True)
+    code = json_body().get("country")
+    if isinstance(code, str) and code.upper() in COUNTRIES:
+        database().execute(
+            "UPDATE users SET country = ? WHERE id = ? AND (country IS NULL OR country = '')", (code.upper(), user["id"])
+        )
+        database().commit()
+    return jsonify(ok=True)
 
 
 @bp.post("/api/profile")
@@ -2486,11 +3341,11 @@ def update_profile():
         return error("Sign in to edit your profile.", 401)
     body = json_body()
     bio = body.get("bio", "")
-    country = body.get("country") or None
+    country = body.get("country") or "--"  # "--" = chose not to show one
     avatar_style = body.get("avatarStyle", 0)
     if not isinstance(bio, str) or len(bio) > 160:
         return error("Your bio can be up to 160 characters.")
-    if country is not None and country not in COUNTRIES:
+    if country != "--" and country not in COUNTRIES:
         return error("Choose a country from the list.")
     if not isinstance(avatar_style, int) or isinstance(avatar_style, bool) or not 0 <= avatar_style < 12:
         return error("Choose one of the avatars.")
@@ -2883,13 +3738,28 @@ def dashboard():
 
     friends = connection.execute(
         """
-        SELECT u.id, u.username, u.rating FROM friendships f
+        SELECT u.id, u.username, u.rating, u.country, u.last_seen_at FROM friendships f
         JOIN users u ON u.id = CASE WHEN f.user_one = ? THEN f.user_two ELSE f.user_one END
         WHERE f.user_one = ? OR f.user_two = ?
         ORDER BY u.username COLLATE NOCASE
         """,
         (user["id"], user["id"], user["id"]),
     ).fetchall()
+    friend_ids = [friend["id"] for friend in friends]
+    live_rooms: dict[int, str] = {}
+    if friend_ids:
+        marks = ",".join("?" for _ in friend_ids)
+        for row in connection.execute(
+            f"""
+            SELECT room_code, white_user_id, black_user_id FROM games
+            WHERE status = 'active' AND is_skin_preview = 0 AND bot_elo IS NULL
+                AND (white_user_id IN ({marks}) OR black_user_id IN ({marks}))
+            """,
+            (*friend_ids, *friend_ids),
+        ).fetchall():
+            for uid in (row["white_user_id"], row["black_user_id"]):
+                if uid in friend_ids:
+                    live_rooms[uid] = row["room_code"]
     requests = connection.execute(
         """
         SELECT r.id, u.id AS user_id, u.username FROM friend_requests r
@@ -2956,7 +3826,11 @@ def dashboard():
         game_items.append(game_item)
 
     return jsonify(
-        friends=[user_json(friend) for friend in friends],
+        friends=sorted(
+            [{**user_json(friend), "online": is_online(friend["last_seen_at"]), "avatarUrl": avatar_url(friend["id"]),
+              "liveRoom": live_rooms.get(friend["id"])}
+             for friend in friends],
+            key=lambda f: (not f["online"], f["username"].lower())),
         requests=[dict(row) for row in requests],
         sentRequests=[dict(row) for row in sent_requests],
         invitations=[dict(row) for row in invitations],
@@ -3399,6 +4273,9 @@ def create_room():
     if selected_time_control is None:
         return error("Choose a supported time control.")
     time_control, settings = selected_time_control
+    variant = json_body().get("variant", "standard")
+    if variant not in VARIANT_LABELS:
+        return error("Choose a supported variant.")
     user = current_user()
     visitor_id = guest_id() if user is None else None
     creator_side = "w" if secrets.randbelow(2) == 0 else "b"
@@ -3415,11 +4292,11 @@ def create_room():
             moves_json, grades_json, status, time_control,
             white_time_ms, black_time_ms, increment_seconds
         )
-        VALUES (?, ?, ?, ?, ?, ?, '[]', '[]', ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, '[]', ?, ?, ?, ?, ?)
         """,
         (
             code, white_user_id, black_user_id, white_guest_id, black_guest_id,
-            creator_side, "waiting",
+            creator_side, json.dumps(variant_start_markers(variant)), "waiting",
             time_control, int(settings["seconds"]) * 1000,
             int(settings["seconds"]) * 1000, int(settings["increment"]),
         ),
@@ -3507,6 +4384,7 @@ def load_room(code: str, for_update: bool = False) -> sqlite3.Row | None:
         return None
     statement = """
         SELECT g.*, white.username AS white_name, black.username AS black_name,
+            white.country AS white_country, black.country AS black_country,
             CASE
                 WHEN g.time_control LIKE 'bullet%' THEN CASE WHEN COALESCE(white.bullet_rating, 800) = 800 AND COALESCE(white.rating, 800) != 800 THEN COALESCE(white.rating, 800) ELSE COALESCE(white.bullet_rating, 800) END
                 WHEN g.time_control LIKE 'blitz%' THEN CASE WHEN COALESCE(white.blitz_rating, 800) = 800 AND COALESCE(white.rating, 800) != 800 THEN COALESCE(white.rating, 800) ELSE COALESCE(white.blitz_rating, 800) END
@@ -3621,7 +4499,7 @@ def synchronize_room_clock(room: sqlite3.Row, now_ms: int) -> sqlite3.Row:
             )
         return load_room(room["room_code"])
 
-    moves = json.loads(room["moves_json"])
+    moves = [item for item in json.loads(room["moves_json"]) if not is_marker(item)]
     if all(present.values()) and started_at is None and moves:
         database().execute(
             "UPDATE games SET clock_started_at = ? WHERE id = ?",
@@ -3679,11 +4557,12 @@ def _history_entry(
         captured_piece = board.piece_at(captured_square)
         captured_at = chess.square_name(captured_square)
     san = board.san(move)
+    shown_to = displayed_to_square(board, move)
     board.push(move)
-    piece = board.piece_at(move.to_square)
+    piece = board.piece_at(chess.parse_square(shown_to))
     return {
         "from": chess.square_name(move.from_square),
-        "to": chess.square_name(move.to_square),
+        "to": shown_to,
         "san": san,
         "color": color,
         "piece": piece.symbol().lower() if piece else "",
@@ -3731,21 +4610,81 @@ def _replay_moves(moves: tuple[str, ...]) -> tuple[chess.Board, list[dict[str, A
     return board, history
 
 
+VARIANT_LABELS = {
+    "standard": "Standard", "kingofthehill": "King of the Hill", "threecheck": "Three-check", "chess960": "Chess960",
+}
+
+
+def stored_variant(stored_moves) -> str:
+    for item in stored_moves:
+        if isinstance(item, str) and item.startswith("@VARIANT:") and item[9:] in VARIANT_LABELS:
+            return item[9:]
+    return "standard"
+
+
+def is_marker(item) -> bool:
+    return isinstance(item, str) and item.startswith("@")
+
+
+def variant_start_markers(variant: str) -> list[str]:
+    markers = [f"@VARIANT:{variant}"] if variant != "standard" else []
+    if variant == "chess960":
+        start = chess.Board.from_chess960_pos(secrets.randbelow(960))
+        markers.append(f"@FEN:{start.fen()}")
+    return markers
+
+
+def new_variant_board(variant: str, fen: str | None = None) -> chess.Board:
+    if variant == "kingofthehill":
+        return chess.variant.KingOfTheHillBoard(fen) if fen else chess.variant.KingOfTheHillBoard()
+    if variant == "threecheck":
+        return chess.variant.ThreeCheckBoard(fen) if fen else chess.variant.ThreeCheckBoard()
+    if variant == "chess960":
+        return chess.Board(fen, chess960=True) if fen else chess.Board.from_chess960_pos(518)
+    return chess.Board(fen) if fen else chess.Board()
+
+
+def resolve_move(board: chess.Board, start: str, end: str, promotion: str | None) -> chess.Move | None:
+    """The move the player means; in Chess960 castling is clicked as king to g/c file."""
+    try:
+        move = chess.Move.from_uci(f"{start}{end}{promotion or ''}")
+    except ValueError:
+        return None
+    if move in board.legal_moves:
+        return move
+    if board.chess960:
+        for candidate in board.legal_moves:
+            if board.is_castling(candidate) and chess.square_name(candidate.from_square) == start:
+                file_letter = "g" if board.is_kingside_castling(candidate) else "c"
+                if end == f"{file_letter}{start[1]}":
+                    return candidate
+    return None
+
+
+def displayed_to_square(board: chess.Board, move: chess.Move) -> str:
+    if board.chess960 and board.is_castling(move):
+        rank = chess.square_rank(move.from_square)
+        return chess.square_name(chess.square(6 if board.is_kingside_castling(move) else 2, rank))
+    return chess.square_name(move.to_square)
+
+
 def room_board(room: sqlite3.Row) -> tuple[chess.Board, list[dict[str, Any]]]:
     stored_moves = tuple(json.loads(room["moves_json"]))
     admin_fen = next((item[5:] for item in stored_moves if isinstance(item, str) and item.startswith("@FEN:")), None)
-    moves = tuple(item for item in stored_moves if isinstance(item, str) and not item.startswith(("@FEN:", "@BLOCK:")))
+    variant = stored_variant(stored_moves)
+    moves = tuple(item for item in stored_moves if isinstance(item, str) and not is_marker(item))
     grades = json.loads(room["grades_json"])
-    if admin_fen:
-        board = chess.Board(admin_fen)
+    if admin_fen or variant != "standard":
+        board = new_variant_board(variant, admin_fen)
         base_history = []
         for uci in moves:
             try:
                 move = chess.Move.from_uci(uci)
-                san = board.san(move) if move in board.legal_moves else uci
+                if move not in board.legal_moves:
+                    move = next((m for m in board.legal_moves if m.uci() == uci), move)
                 before = board.copy()
-                board.push(move)
                 base_history.append(_history_entry(before, move, {}))
+                board.push(move)
             except (ValueError, AssertionError):
                 continue
     else:
@@ -3791,6 +4730,9 @@ def result_for(board: chess.Board) -> str | None:
             return "Draw by threefold repetition"
         return "Draw by the 50-move rule"
     winner = "White" if outcome.winner == chess.WHITE else "Black"
+    if outcome.termination == chess.Termination.VARIANT_WIN:
+        reason = "reaching the hill" if isinstance(board, chess.variant.KingOfTheHillBoard) else "giving three checks"
+        return f"{winner} wins by {reason}"
     return f"{winner} wins by checkmate"
 
 
@@ -4080,6 +5022,15 @@ def award_game_coins(
             )
 
 
+def tournament_id_for_room(room_code: str) -> str | None:
+    try:
+        ensure_feature_tables()
+        row = database().execute("SELECT tournament_id FROM tournament_games WHERE room_code = ?", (room_code,)).fetchone()
+        return row["tournament_id"] if row else None
+    except Exception:
+        return None
+
+
 def room_snapshot(
     room: sqlite3.Row,
     side: str,
@@ -4156,6 +5107,13 @@ def room_snapshot(
         "gameRound": room["game_round"],
         "roomCode": room["room_code"],
         "botElo": room["bot_elo"],
+        "tournamentId": tournament_id_for_room(room["room_code"]),
+        "variant": stored_variant(json.loads(room["moves_json"])),
+        "variantLabel": VARIANT_LABELS[stored_variant(json.loads(room["moves_json"]))],
+        "checksLeft": (
+            {"w": board.remaining_checks[chess.WHITE], "b": board.remaining_checks[chess.BLACK]}
+            if isinstance(board, chess.variant.ThreeCheckBoard) else None
+        ),
         "ratedBot": room["bot_elo"] is not None and room["black_user_id"] is not None,
         "isSkinPreview": bool(room["is_skin_preview"]),
         "playerSide": side,
@@ -4165,6 +5123,8 @@ def room_snapshot(
         "canCloseWaitingRoom": side == room["creator_side"],
         "opponentPresent": opponent_present,
         "whiteName": room["white_name"] or "Guest",
+        "whiteCountry": shown_country(room["white_country"]),
+        "blackCountry": shown_country(room["black_country"]) if room["bot_elo"] is None or room["black_user_id"] is not None else None,
         "whiteBoardSkin": room["white_board_skin"],
         "blackBoardSkin": room["black_board_skin"],
         "whitePieceSkin": room["white_piece_skin"],
@@ -4193,7 +5153,7 @@ def room_snapshot(
         "legalMoves": [] if over or room["status"] != "active" else [
             {
                 "from": chess.square_name(move.from_square),
-                "to": chess.square_name(move.to_square),
+                "to": displayed_to_square(board, move),
                 "promotion": chess.piece_symbol(move.promotion) if move.promotion else None,
             }
             for move in board.legal_moves
@@ -4433,6 +5393,8 @@ def spectate_room(code: str):
         return error("That match is not live.", 409)
     snapshot = room_snapshot(room, "w")
     snapshot["spectating"] = True
+    snapshot["viewers"] = note_spectator(code.upper())
+    snapshot["isBotGame"] = room["bot_elo"] is not None and room["black_user_id"] is None
     return jsonify(snapshot)
 
 
@@ -4564,15 +5526,11 @@ def apply_room_move(code: str, bot_move: bool = False):
     if ("w" if board.turn else "b") != move_side:
         connection.rollback()
         return error("It is the other player's turn.", 403)
-    uci = f"{start}{end}{promotion or ''}"
-    try:
-        move = chess.Move.from_uci(uci)
-    except ValueError:
+    move = resolve_move(board, start, end, promotion)
+    if move is None:
         connection.rollback()
         return error("That move is not legal.")
-    if move not in board.legal_moves:
-        connection.rollback()
-        return error("That move is not legal.")
+    uci = move.uci()
     white_ms, black_ms = remaining_clocks(room, now_ms)
     remaining_ms = white_ms if board.turn == chess.WHITE else black_ms
     if remaining_ms <= 0:
@@ -4589,8 +5547,8 @@ def apply_room_move(code: str, bot_move: bool = False):
         return jsonify(room_snapshot(load_room(code.upper()), side, (board, _history)))
     moves = json.loads(room["moves_json"])
     admin_fen = next((item[5:] for item in moves if isinstance(item, str) and item.startswith("@FEN:")), None)
-    admin_markers = [item for item in moves if isinstance(item, str) and item.startswith("@BLOCK:")]
-    real_moves = [item for item in moves if isinstance(item, str) and not item.startswith(("@FEN:", "@BLOCK:"))]
+    admin_markers = [item for item in moves if isinstance(item, str) and item.startswith(("@BLOCK:", "@VARIANT:"))]
+    real_moves = [item for item in moves if isinstance(item, str) and not is_marker(item)]
     grades = json.loads(room["grades_json"])
     real_moves.append(uci)
     if admin_fen:
@@ -4711,6 +5669,9 @@ def submit_move_analysis(code: str):
     if "grade" in grades[ply - 1]:
         connection.commit()
         return jsonify(room_snapshot(fresh, fresh_side))
+    if stored_variant(moves) != "standard" or any(is_marker(item) for item in moves):
+        connection.rollback()
+        return error("Analysis is not available for variants.", 409)
     board_before = chess.Board()
     for uci in moves[:ply - 1]:
         board_before.push_uci(uci)
@@ -4818,6 +5779,8 @@ def review_move_alternatives(code: str, ply: int):
     ):
         return error("The requested review moves are invalid.")
 
+    if any(is_marker(item) for item in moves):
+        return error("Analysis is not available for variants.", 409)
     board = chess.Board()
     for uci in moves[:ply - 1]:
         board.push_uci(uci)
@@ -4976,14 +5939,20 @@ def respond_to_new_game(code: str):
     seen_column = "white_last_seen_at" if side == "w" else "black_last_seen_at"
     connection.execute(
         """
-        UPDATE games SET moves_json = '[]', grades_json = '[]',
+        UPDATE games SET moves_json = ?, grades_json = '[]',
             rating_changes_json = NULL, result = NULL, rematch_requested_by = NULL,
             game_round = game_round + 1, status = 'active',
+            white_user_id = ?, black_user_id = ?, white_guest_id = ?, black_guest_id = ?,
+            creator_side = ?,
             white_time_ms = ?, black_time_ms = ?,
             clock_started_at = NULL
         WHERE id = ?
         """,
-        (starting_ms, starting_ms, room["id"]),
+        # a rematch swaps colours, like every chess site
+        (json.dumps(variant_start_markers(stored_variant(json.loads(room["moves_json"])))),
+         room["black_user_id"], room["white_user_id"], room["black_guest_id"], room["white_guest_id"],
+         "b" if room["creator_side"] == "w" else "w",
+         starting_ms, starting_ms, room["id"]),
     )
     connection.execute(
         f"UPDATE games SET {seen_column} = ? WHERE id = ?",

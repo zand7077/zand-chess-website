@@ -9,10 +9,10 @@
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <link rel="manifest" href="/manifest.webmanifest">
   <title>Chess</title>
-  <link rel="stylesheet" href="/style.css?v=fix-16">
+  <link rel="stylesheet" href="/style.css?v=fix-21">
   <link rel="stylesheet" href="/mate.css?v=32">
   <link rel="stylesheet" href="/theme-game-dark.css?v=1">
-  <script src="/theme.js?v=2"></script>
+  <script src="/theme.js?v=4"></script>
 </head>
 <body>
   <main class="app-shell">
@@ -192,9 +192,11 @@
       <button id="open-game-review" class="go-review hidden" type="button">
         <span class="go-review-icon" aria-hidden="true">♞</span><span><b>Game Review</b><small>See your accuracy and key moments</small></span>
       </button>
+      <p id="go-review-note" class="go-review-note hidden"></p>
       <div class="go-actions">
-        <button id="go-rematch" class="go-secondary" type="button">Rematch</button>
-        <a id="go-home" class="go-secondary" href="/">New game</a>
+        <button id="go-rematch" class="go-secondary primary" type="button">Rematch</button>
+        <button id="go-playagain" class="go-secondary" type="button">Play again</button>
+        <a id="go-home" class="go-secondary" href="/">Home</a>
       </div>
     </div>
   </div>
@@ -274,6 +276,6 @@
   <script src="/sfx.js?v=1" defer></script>
   <script src="/bots.js?v=2b" defer></script>
   <script src="/mate.js?v=80" defer></script>
-  <script src="/app.js?v=fix-15" defer></script>
+  <script src="/app.js?v=fix-19" defer></script>
 </body>
 </html>

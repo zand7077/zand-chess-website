@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en" data-native-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#262421">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <title>Play in person | Chess</title>
+  <link rel="stylesheet" href="/local.css?v=3">
+  <link rel="stylesheet" href="/mate.css?v=32">
+  <script src="/vendor/chess.js?v=0.12.1" defer></script>
+  <script src="/sfx.js?v=1" defer></script>
+  <script src="/mate.js?v=80" defer></script>
+  <script src="/local.js?v=2" defer></script>
+</head>
+<body>
+  <main class="lp">
+    <header class="lp-top"><a href="/" class="lp-back">← Home</a><b>Play in person</b><span class="lp-off" id="lp-off" hidden>Offline ready</span></header>
+
+    <section id="lp-setup" class="lp-card">
+      <h1>Two players, one device</h1>
+      <p class="lp-muted">Put the phone or tablet between you. No account, no internet needed.</p>
+      <label>Opponent
+        <select id="lp-mode">
+          <option value="person">Another person (same device)</option>
+          <option value="cpu">Computer (works offline)</option>
+        </select>
+      </label>
+      <div id="lp-cpu-opts" class="lp-card" hidden>
+        <label>Computer strength
+          <select id="lp-elo"><option value="0">Beginner</option><option value="3">Casual</option><option value="7">Club</option><option value="11" selected>Strong club</option><option value="15">Expert</option><option value="20">Maximum</option></select>
+        </label>
+        <label>You play
+          <select id="lp-side"><option value="w">White</option><option value="b">Black</option><option value="r">Random</option></select>
+        </label>
+      </div>
+      <label>Time control
+        <select id="lp-time">
+          <option value="0">No clock</option>
+          <option value="60">Bullet 1 min</option>
+          <option value="180+2">Blitz 3 + 2</option>
+          <option value="300">Blitz 5 min</option>
+          <option value="600" selected>Rapid 10 min</option>
+          <option value="900+10">Rapid 15 + 10</option>
+          <option value="1800">Classical 30 min</option>
+        </select>
+      </label>
+      <label class="lp-check"><input type="checkbox" id="lp-flip"> Flip the board after every move</label>
+      <label class="lp-check"><input type="checkbox" id="lp-face" checked> Face to face (turn Black's side upside down)</label>
+      <label class="lp-check"><input type="checkbox" id="lp-sound" checked> Sounds</label>
+      <button class="lp-btn lp-primary" id="lp-start" type="button">Start game</button>
+    </section>
+
+    <section id="lp-game" hidden>
+      <div class="lp-strip lp-black" id="lp-strip-b"><span class="lp-name">Black</span><span class="lp-captured" id="lp-cap-b"></span><span class="lp-clock" id="lp-clock-b">10:00</span></div>
+      <div class="lp-frame" id="lp-frame"><div class="lp-board" id="lp-board"></div></div>
+      <div class="lp-strip lp-white" id="lp-strip-w"><span class="lp-name">White</span><span class="lp-captured" id="lp-cap-w"></span><span class="lp-clock" id="lp-clock-w">10:00</span></div>
+      <div class="lp-actions">
+        <button class="lp-btn" id="lp-undo" type="button">↶ Undo</button>
+        <button class="lp-btn" id="lp-draw" type="button">½ Draw</button>
+        <button class="lp-btn" id="lp-resign" type="button">⚑ Resign</button>
+        <button class="lp-btn" id="lp-flipnow" type="button">⇅ Flip</button>
+        <button class="lp-btn" id="lp-new" type="button">New game</button>
+      </div>
+      <div class="lp-moves" id="lp-moves"></div>
+    </section>
+  </main>
+
+  <div class="lp-modal" id="lp-promo" hidden><div class="lp-card lp-promo-card" id="lp-promo-row"></div></div>
+  <div class="lp-modal" id="lp-confirm" hidden><div class="lp-card"><h2 id="lp-confirm-title"></h2><p class="lp-muted" id="lp-confirm-text"></p>
+    <div class="lp-row"><button class="lp-btn" id="lp-confirm-no" type="button">Cancel</button><button class="lp-btn lp-primary" id="lp-confirm-yes" type="button">Confirm</button></div></div></div>
+  <div class="lp-modal" id="lp-over" hidden><div class="lp-card"><h2 id="lp-over-title"></h2><p class="lp-muted" id="lp-over-text"></p>
+    <div class="lp-row"><button class="lp-btn" id="lp-over-close" type="button">View board</button><button class="lp-btn lp-primary" id="lp-over-new" type="button">Play again</button></div></div></div>
+</body>
+</html>

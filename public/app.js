@@ -831,10 +831,117 @@ async function api(path, options = {}) {
   return result;
 }
 
+// ---- premoves: the board as it will look once the queued moves have been played ----
+function premoveMode() {
+  return Boolean(state.game && state.game.status === "active" && !state.game.over &&
+    state.game.playerSide !== state.game.turn);
+}
+function inputBoard() {
+  if (!state.premoves.length || !premoveMode()) return state.game.board;
+  let board = state.game.board;
+  for (const move of state.premoves) {
+    const next = optimisticBoard(board, move.from, move.to, move.promotion);
+    if (next) board = next;
+  }
+  return board;
+}
+// Pseudo-legal reach, ignoring blockers: what the opponent does in between is unknown.
+function premoveReach(board, from, to, side) {
+  const f = squareCoords(from), t = squareCoords(to);
+  const piece = board[f.row][f.col];
+  if (!piece || piece[0] !== side) return false;
+  const target = board[t.row][t.col];
+  if (target && target[0] === side) return false;
+  const dr = t.row - f.row, dc = t.col - f.col, adr = Math.abs(dr), adc = Math.abs(dc);
+  if (!dr && !dc) return false;
+  switch (piece[1]) {
+    case "n": return adr * adc === 2;
+    case "b": return adr === adc;
+    case "r": return !dr || !dc;
+    case "q": return adr === adc || !dr || !dc;
+    case "k": return (adr <= 1 && adc <= 1) || (dr === 0 && adc === 2 && f.col === 4 && f.row === (side === "w" ? 7 : 0));
+    case "p": {
+      const dir = side === "w" ? -1 : 1;
+      const home = side === "w" ? 6 : 1;
+      if (dc === 0) return (dr === dir && !target) || (dr === 2 * dir && f.row === home && !target);
+      return dr === dir && adc === 1;
+    }
+    default: return false;
+  }
+}
+function premoveDestinations(from) {
+  const out = new Set();
+  const board = inputBoard();
+  for (let r = 0; r < 8; r += 1) for (let c = 0; c < 8; c += 1) {
+    const name = squareName(r, c);
+    if (premoveReach(board, from, name, state.game.playerSide)) out.add(name);
+  }
+  return out;
+}
+function syncPremoveButton() {
+  const frame = document.querySelector(".board-frame");
+  if (!frame) return;
+  let button = frame.querySelector(".premove-cancel");
+  const show = state.premoves.length > 0 && premoveMode();
+  if (!show) { button?.remove(); return; }
+  if (!button) {
+    button = document.createElement("button");
+    button.type = "button";
+    button.className = "premove-cancel";
+    button.addEventListener("click", () => clearPremoves(false));
+    frame.append(button);
+  }
+  button.textContent = `Cancel premove${state.premoves.length > 1 ? "s" : ""} (${state.premoves.length})`;
+}
+function clearPremoves(announce = false) {
+  if (!state.premoves.length) return;
+  state.premoves = [];
+  state.selected = null;
+  if (announce) showToast("Premoves cleared.");
+  renderBoard();
+}
+
+// Fair play: count how often the player leaves the tab while it is their turn in a human game.
+let focusLosses = 0, focusReportedAt = 0, hiddenOnTurn = false;
+document.addEventListener("visibilitychange", () => {
+  const g = state.game;
+  if (!g || state.isSpectator || g.over || g.status !== "active" || g.botElo !== null && g.botElo !== undefined && !g.ratedBot) return;
+  if (document.hidden) { hiddenOnTurn = g.turn === g.playerSide; return; }
+  if (!hiddenOnTurn) return;
+  hiddenOnTurn = false;
+  focusLosses += 1;
+  if (focusLosses >= 3 && Date.now() - focusReportedAt > 15000) {
+    focusReportedAt = Date.now();
+    void api(roomApiPath("/focus"), { method: "POST", body: JSON.stringify({ count: focusLosses }) }).catch(() => {});
+  }
+});
+
+function isVariantGame() { return Boolean(state.game?.variant && state.game.variant !== "standard"); }
+
+function renderSpectatorBanner() {
+  const banner = document.querySelector("#spectator-banner");
+  const viewers = state.game.viewers || 1;
+  const label = state.game.isBotGame ? "SPECTATING BOT GAME" : "SPECTATING LIVE MATCH";
+  const text = `${label} · 👁 ${viewers} watching · VIEW ONLY`;
+  let span = banner.querySelector(".spec-text");
+  if (!span) {
+    banner.replaceChildren();
+    span = document.createElement("span");
+    span.className = "spec-text";
+    const flip = document.createElement("button");
+    flip.type = "button";
+    flip.className = "spec-flip";
+    flip.textContent = "⇅ Flip";
+    flip.addEventListener("click", () => { state.flipped = !state.flipped; renderBoard(); });
+    banner.append(span, flip);
+  }
+  span.textContent = text;
+}
+
 function startPieceDrag(drag, x, y) {
   if (drag.started) return;
   drag.started = true;
-  const pieceCode = state.game.board[squareCoords(drag.from).row][squareCoords(drag.from).col];
+  const pieceCode = inputBoard()[squareCoords(drag.from).row][squareCoords(drag.from).col];
   const ghost = document.createElement("span");
   const color = pieceCode[0] === "w" ? "white" : "black";
   ghost.className = `drag-piece ${color} ${pieceSkinClass(pieceCode[0])}`;
@@ -860,7 +967,7 @@ function beginPiecePointer(event) {
   const square = event.target.closest(".square");
   if (!square) return;
   const from = square.dataset.square;
-  const piece = state.game.board[squareCoords(from).row][squareCoords(from).col];
+  const piece = inputBoard()[squareCoords(from).row][squareCoords(from).col];
   if (!piece || piece[0] !== state.game.playerSide) return;
   const drag = {
     pointerId: event.pointerId,
@@ -925,7 +1032,7 @@ function endPiecePointer(event) {
   state.dropped = true;
   // dropping back where it came from, or onto another of our own pieces, just puts it down
   const destCoords = squareCoords(destination);
-  const destPiece = state.game.board[destCoords.row][destCoords.col];
+  const destPiece = inputBoard()[destCoords.row][destCoords.col];
   if (destination === drag.from || (destPiece && destPiece[0] === state.game.playerSide && !castleDestinationForRook(drag.from, destination))) {
     state.selected = null;
     renderBoard();
@@ -992,6 +1099,9 @@ function makeBoard() {
   arrow.classList.add("review-move-arrow");
   overlay.append(arrow);
   boardElement.append(overlay);
+  boardElement.addEventListener("contextmenu", (event) => {
+    if (state.premoves.length || (state.selected && premoveMode())) { event.preventDefault(); clearPremoves(true); }
+  });
   boardElement.addEventListener("pointerdown", beginPiecePointer);
   boardElement.addEventListener("pointermove", movePiecePointer, { passive: false });
   boardElement.addEventListener("pointerup", endPiecePointer);
@@ -1002,7 +1112,7 @@ function setBoardOrientation() {
   const isReviewing = state.reviewPly !== null;
   const positionBoard = isReviewing
     ? reviewPositionBoard(state.reviewPly)
-    : state.game.board;
+    : (state.premoves.length ? inputBoard() : state.game.board);
   const reviewMove = isReviewing && state.reviewPly > 0
     ? state.game.history[state.reviewPly - 1]
     : null;
@@ -1020,7 +1130,9 @@ function setBoardOrientation() {
   const legalMoveSource = !isReviewing
     ? state.drag?.started ? state.drag.from : state.selected
     : null;
-  const legalDestinations = legalMoveSource
+  const legalDestinations = legalMoveSource && premoveMode()
+    ? premoveDestinations(legalMoveSource)
+    : legalMoveSource
     ? new Set(
       state.game.legalMoves
         .filter((move) => move.from === legalMoveSource)
@@ -1114,7 +1226,7 @@ function setBoardOrientation() {
       if (state.drag?.from === name) square.classList.add("drag-origin");
       if (state.drag?.target === name && state.drag.from !== name) square.classList.add("drag-target");
       if (currentKing === name) square.classList.add("check");
-      if (state.game.legalMoves.some((move) => move.from === legalMoveSource && move.to === name)) {
+      if (premoveMode() ? (legalMoveSource && legalDestinations.has(name)) : state.game.legalMoves.some((move) => move.from === legalMoveSource && move.to === name)) {
         square.classList.add("capture-target");
       }
 
@@ -1205,7 +1317,7 @@ function reviewPlyTurn(ply) {
 }
 
 function renderBoard() {
-  if (state.game) setBoardOrientation();
+  if (state.game) { setBoardOrientation(); syncPremoveButton(); }
 }
 
 function gradeIcon(grade, className) {
@@ -1339,10 +1451,12 @@ function renderHistory() {
     chip.append(icon, label);
     if (animate) state.gradeAnimationPlayedPly = moves.length;
   } else {
-    chip.textContent = last ? "ANALYZING" : "—";
+    chip.textContent = last ? (isVariantGame() ? "VARIANT" : "ANALYZING") : "—";
   }
   chip.className = `grade-chip ${last?.grade ? last.grade.toLowerCase().replaceAll(" ", "-") : last ? "analyzing" : "idle"}`;
-  const explanation = last
+  const explanation = last && isVariantGame()
+    ? "Move grading is only available in standard chess."
+    : last
     ? (last.centipawnLoss === undefined
       ? "Stockfish is analyzing this move."
       : `${last.centipawnLoss} centipawn loss · Stockfish 19 Lite`)
@@ -1552,6 +1666,14 @@ function renderGameReview() {
   const panel = document.querySelector("#game-review-panel");
   panel.classList.toggle("hidden", !available);
   document.querySelector("#open-game-review").classList.toggle("hidden", !available);
+  const note = document.querySelector("#go-review-note");
+  if (note) {
+    const why = !state.game.over || state.isSpectator || state.isSkinPreview ? ""
+      : !state.game.history.length ? "No moves were played, so there is nothing to review."
+      : isVariantGame() ? "Review shows the moves; accuracy grading is only for standard chess." : "";
+    note.textContent = why;
+    note.classList.toggle("hidden", !why);
+  }
   document.querySelector(".app-shell").classList.toggle(
     "review-mode",
     available && (state.reviewPly !== null || state.reviewOpen),
@@ -1821,13 +1943,18 @@ function renderTurn() {
   document.querySelector("#white-name").textContent = state.game.whiteName.toUpperCase();
   document.querySelector("#black-name").textContent = state.game.blackName.toUpperCase();
   renderBotIdentity();
+  window.Flag?.attach(document.querySelector("#white-name"), state.game.whiteCountry);
+  window.Flag?.attach(document.querySelector("#black-name"), state.game.blackCountry);
   document.querySelector("#white-rating").textContent = `${state.game.whiteRating} ELO`;
   document.querySelector("#black-rating").textContent = `${state.game.blackRating} ELO`;
   document.querySelector("#room-label").textContent =
     state.isSkinPreview
       ? "SKIN TRYOUT"
       : `${state.isSpectator ? "SPECTATING" : "ROOM"} ${state.game.roomCode}`;
-  document.querySelector("#time-control-label").textContent = state.game.timeControl;
+  const variantBit = state.game.variant && state.game.variant !== "standard" ? ` · ${state.game.variantLabel}` : "";
+  const checks = state.game.checksLeft ? ` · checks left W${state.game.checksLeft.w} B${state.game.checksLeft.b}` : "";
+  document.querySelector("#time-control-label").textContent = `${state.game.timeControl}${variantBit}${checks}`;
+  boardElement.classList.toggle("variant-hill", state.game.variant === "kingofthehill");
   renderClocks();
   document.querySelector("#turn-name").textContent =
     state.game.over ? "MATCH COMPLETE" : `${white ? "WHITE" : "BLACK"} TO MOVE`;
@@ -2155,6 +2282,7 @@ function render() {
     state.reviewPly !== null && state.game.over && !state.isSpectator,
   );
   document.querySelector("#spectator-banner").classList.toggle("hidden", !state.isSpectator);
+  if (state.isSpectator) renderSpectatorBanner();
   document.querySelector("#chat-panel").classList.toggle("hidden", state.isSpectator);
   const quickChatButton = document.querySelector("#open-quick-chat");
   quickChatButton.classList.toggle("hidden", state.isSpectator);
@@ -2382,10 +2510,36 @@ function slidePiece(from, to) {
   if (!fromSquare || !piece || typeof piece.animate !== "function") return;
   const a = fromSquare.getBoundingClientRect();
   const b = toSquare.getBoundingClientRect();
+  const squaresAway = Math.hypot(a.left - b.left, a.top - b.top) / Math.max(1, b.width);
+  const duration = Math.round(Math.min(280, 120 + squaresAway * 24));
+  const start = `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(1.06)`;
+  // slide, then a tiny settle as it lands, the way a real piece clicks down
   piece.animate(
-    [{ transform: `translate(${a.left - b.left}px, ${a.top - b.top}px)`, zIndex: 5 },
-     { transform: "translate(0, 0)", zIndex: 5 }],
-    { duration: 140, easing: "cubic-bezier(.2,.8,.3,1)" },
+    [{ transform: start, zIndex: 5 },
+     { transform: "translate(0, 0) scale(1.03)", zIndex: 5, offset: 0.82 },
+     { transform: "translate(0, 0) scale(1)", zIndex: 5 }],
+    { duration, easing: "cubic-bezier(.22,.85,.3,1)" },
+  );
+  landFlash(to, duration * 0.7);
+}
+// A dragged piece is already where it was dropped, so it just snaps down.
+function settlePiece(to) {
+  if (document.body.classList.contains("animations-disabled")) return;
+  const toSquare = squares.get(to);
+  const piece = toSquare && squareParts.get(toSquare)?.piece;
+  if (!piece || typeof piece.animate !== "function") return;
+  piece.animate(
+    [{ transform: "scale(1.14)", zIndex: 5 }, { transform: "scale(.97)", zIndex: 5, offset: 0.6 }, { transform: "scale(1)", zIndex: 5 }],
+    { duration: 150, easing: "ease-out" },
+  );
+  landFlash(to, 0);
+}
+function landFlash(to, delay) {
+  const square = squares.get(to);
+  if (!square || typeof square.animate !== "function") return;
+  square.animate(
+    [{ boxShadow: "inset 0 0 0 60px rgba(255, 238, 120, .6)" }, { boxShadow: "inset 0 0 0 60px rgba(255, 238, 120, 0)" }],
+    { duration: 520, delay, easing: "ease-out", fill: "backwards" },
   );
 }
 
@@ -2418,7 +2572,7 @@ async function sendMove(from, to, promotion, isPremove = false) {
   const beforeFen = state.game.fen;
   const previousBoard = state.game.board;
   const previousLastMove = state.game.lastMove;
-  const guess = isPremove ? null : optimisticBoard(previousBoard, from, to, promotion);
+  const guess = (state.game.variant || "standard") === "chess960" ? null : optimisticBoard(previousBoard, from, to, promotion);
   if (guess) {
     state.game.board = guess;
     state.game.lastMove = { ...(previousLastMove || {}), from, to };
@@ -2426,7 +2580,7 @@ async function sendMove(from, to, promotion, isPremove = false) {
     state.sfxPly = (state.game.history?.length || 0) + 1;
     playSfx(targetBefore ? "capture" : "move");
     renderBoard();
-    if (!state.dropped) slidePiece(from, to);
+    if (state.dropped) settlePiece(to); else slidePiece(from, to);
     const confirmed = state.confirmedBrilliant;
     if (confirmed && confirmed.fen === beforeFen && confirmed.moves[`${from}${to}${promotion || ""}`]) {
       state.earlyBrilliant = { from, to };
@@ -2453,7 +2607,7 @@ async function sendMove(from, to, promotion, isPremove = false) {
       body: JSON.stringify({ from, to, ...(promotion ? { promotion } : {}) }),
     });
     await updateGame(next, true);
-    void analyzeLastMove(beforeFen, next, next.history.length).catch((error) => {
+    if ((next.variant || "standard") === "standard") void analyzeLastMove(beforeFen, next, next.history.length).catch((error) => {
       if (error.status !== 409) showToast(error.message);
     });
     if (next.check && !next.over) showToast("Check! Protect your king.");
@@ -2462,7 +2616,8 @@ async function sendMove(from, to, promotion, isPremove = false) {
       state.game.board = previousBoard;
       state.game.lastMove = previousLastMove;
     }
-    showToast(isPremove ? `Premove cancelled: ${error.message}` : error.message);
+    if (isPremove) { state.premoves = []; showToast("Premove cancelled."); renderBoard(); }
+    else showToast(error.message);
   } finally {
     state.busy = false;
     renderBoard();
@@ -2478,19 +2633,16 @@ function queuePremove(from, to) {
     return false;
   }
   if (from === to) return false;
+  const board = inputBoard();
+  if (!premoveReach(board, from, to, state.game.playerSide)) return false;
   const fromCoords = squareCoords(from);
-  const toCoords = squareCoords(to);
-  const piece = state.game.board[fromCoords.row][fromCoords.col];
-  const target = state.game.board[toCoords.row][toCoords.col];
-  if (piece?.[0] !== state.game.playerSide || target?.[0] === state.game.playerSide) {
-    return false;
-  }
+  const piece = board[fromCoords.row][fromCoords.col];
   if (state.boardSettings.premoves === "once") state.premoves = [];
   const promotionRank = state.game.playerSide === "w" ? "8" : "1";
   const promotion = piece[1] === "p" && to[1] === promotionRank ? "q" : undefined;
   state.premoves.push({ from, to, promotion });
   state.selected = null;
-  showToast(`Premove ${state.premoves.length} queued. Select a numbered piece to cancel it.`);
+  playSfx("select");
   renderBoard();
   return true;
 }
@@ -2500,26 +2652,19 @@ async function onSquareClick(name) {
   if (state.game.status !== "active") return;
   const isOurTurn = state.game.playerSide === state.game.turn;
   if (!isOurTurn) {
-    const piece = state.game.board[squareCoords(name).row][squareCoords(name).col];
-    const queuedIndex = state.premoves.findIndex((move) => move.from === name);
-    if (queuedIndex !== -1) {
-      state.premoves.splice(queuedIndex, 1);
-      state.selected = null;
-      showToast(`Premove cancelled. ${state.premoves.length} remain queued.`);
-      renderBoard();
-      return;
-    }
+    if (state.boardSettings.premoves === "disabled") return;
+    const board = inputBoard();
+    const piece = board[squareCoords(name).row][squareCoords(name).col];
+    if (state.selected === name) { state.selected = null; renderBoard(); return; }
+    if (state.selected && queuePremove(state.selected, name)) return;
     if (piece?.[0] === state.game.playerSide) {
       state.selected = name;
       playSfx("select");
       renderBoard();
       return;
     }
-    if (state.selected) {
-      if (queuePremove(state.selected, name)) {
-        return;
-      }
-    }
+    state.selected = null;
+    renderBoard();
     return;
   }
   const piece = state.game.board[squareCoords(name).row][squareCoords(name).col];
@@ -2788,6 +2933,13 @@ document.querySelector("#start-game-review").addEventListener("click", () => {
 });
 document.querySelector("#go-rematch").addEventListener("click", () => {
   void newGame();
+});
+// "Play again" = a fresh opponent in the same time control (a new bot of the same level in bot games)
+document.querySelector("#go-playagain").addEventListener("click", () => {
+  if (!state.game) return;
+  if (state.game.tournamentId) { window.location.href = "/tournaments?auto=1"; return; }
+  if (state.game.botElo !== null && state.game.botElo !== undefined && !state.game.ratedBot) { void newGame(); return; }
+  window.location.href = `/?quickmatch=${encodeURIComponent(state.game.timeControlKey)}`;
 });
 document.querySelector("#review-first").addEventListener("click", () => openGameReview(1));
 document.querySelector("#review-last").addEventListener("click", () => openGameReview(state.game.history.length));
