@@ -2093,6 +2093,52 @@ function showNextBotLine(force = false) {
   }, duration);
 }
 
+/* Queen-sac reaction cam: a little facecam of the bot losing it, like a streamer reacting to a queen sacrifice. */
+let reactionCamTimer = null;
+function playReactionCam(persona) {
+  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+  document.querySelector("#reaction-cam")?.remove();
+  clearTimeout(reactionCamTimer);
+  const cam = document.createElement("div");
+  cam.id = "reaction-cam";
+  cam.setAttribute("aria-hidden", "true");
+  cam.innerHTML = `
+    <div class="rc-room"><i class="rc-lamp"></i><i class="rc-shelf"></i><i class="rc-king"></i></div>
+    <div class="rc-chair"></div>
+    <div class="rc-person"><img src="${BotPersonas.avatarUrl(persona)}" alt=""><span class="rc-hand rc-hand-l"></span><span class="rc-hand rc-hand-r"></span></div>
+    <span class="rc-live">REACTION</span>`;
+  document.body.append(cam);
+  try { window.ChessSfx?.play("sacrifice"); } catch (_error) { /* optional */ }
+  stingerSound();
+  reactionCamTimer = setTimeout(() => {
+    cam.classList.add("rc-out");
+    setTimeout(() => cam.remove(), 400);
+  }, 5200);
+}
+
+// Short "dun-dun" dramatic hit, made with the Web Audio API so no sound file is needed.
+function stingerSound() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const hit = (time, freq, length) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(freq, ctx.currentTime + time);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.5, ctx.currentTime + time + length);
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime + time);
+      gain.gain.exponentialRampToValueAtTime(0.22, ctx.currentTime + time + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + time + length);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(ctx.currentTime + time);
+      osc.stop(ctx.currentTime + time + length + 0.05);
+    };
+    hit(0, 110, 0.45);
+    hit(0.5, 82, 0.9);
+    setTimeout(() => ctx.close(), 2500);
+  } catch (_error) { /* sound is optional */ }
+}
+
 function botCommentOnOwnMove(next) {
   const persona = botPersona();
   const move = next.lastMove;
@@ -2100,7 +2146,11 @@ function botCommentOnOwnMove(next) {
   const { pick } = BotPersonas;
   const lastEntry = next.history[next.history.length - 1];
   const sacLines = lastEntry?.grade === "Brilliant" ? (lastEntry.piece === "q" ? persona.queenSac : lastEntry.piece === "r" ? persona.rookSac : null) : null;
-  if (sacLines) { botSay(pick(sacLines), { urgent: true }); return; }
+  if (sacLines) {
+    botSay(pick(sacLines), { urgent: true });
+    if (persona.key === "levy" && lastEntry.piece === "q") playReactionCam(persona);
+    return;
+  }
   if (move.check || next.check) { botSay(pick(persona.check)); return; }
   if (move.captured) { botSay(pick(persona.capture)); return; }
   const ply = next.history.length;
@@ -2133,6 +2183,7 @@ function botReactToUpdate(previousHistory, previousOver, next) {
     const sacLines = grade === "Brilliant" ? (move.piece === "q" ? persona.userQueenSac : move.piece === "r" ? persona.userRookSac : null) : null;
     if (sacLines) {
       botSay(pick(sacLines), { urgent: true });
+      if (persona.key === "levy" && move.piece === "q") playReactionCam(persona);
     } else if (persona.role === "coach") {
       if (bad) {
         const better = move.bestMoveSan && move.bestMoveSan !== move.san ? ` ${move.bestMoveSan} was stronger.` : "";
