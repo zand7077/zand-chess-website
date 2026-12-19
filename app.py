@@ -4570,6 +4570,9 @@ def room_side(room: sqlite3.Row, user: sqlite3.Row | None, visitor_id: str) -> s
     return None
 
 
+PIECE_VALUES_SAC = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9, chess.KING: 99}
+
+
 def _history_entry(
     board: chess.Board, move: chess.Move, grade: dict[str, Any]
 ) -> dict[str, Any]:
@@ -4582,9 +4585,21 @@ def _history_entry(
         captured_at = chess.square_name(captured_square)
     san = board.san(move)
     shown_to = displayed_to_square(board, move)
+    mover_value = PIECE_VALUES_SAC.get(board.piece_at(move.from_square).piece_type, 0) if board.piece_at(move.from_square) else 0
     board.push(move)
     piece = board.piece_at(chess.parse_square(shown_to))
+    sacrifice = False
+    if piece is not None and mover_value >= 5:
+        target = chess.parse_square(shown_to)
+        attackers = board.attackers(board.turn, target)
+        if attackers:
+            lowest = min(PIECE_VALUES_SAC.get(board.piece_type_at(sq), 99) for sq in attackers)
+            defended = bool(board.attackers(not board.turn, target))
+            won = PIECE_VALUES_SAC.get(captured_piece.piece_type, 0) if captured_piece else 0
+            loss = mover_value - won - (0 if not defended else (0 if lowest >= mover_value else 0))
+            sacrifice = (lowest < mover_value or not defended) and mover_value - won >= 3
     return {
+        "sacrifice": sacrifice,
         "from": chess.square_name(move.from_square),
         "to": shown_to,
         "san": san,

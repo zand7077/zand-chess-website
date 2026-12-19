@@ -2146,7 +2146,7 @@ function botCommentOnOwnMove(next) {
   if (!persona || !move || next.over) return;
   const { pick } = BotPersonas;
   const lastEntry = next.history[next.history.length - 1];
-  const sacLines = lastEntry?.grade === "Brilliant" ? (lastEntry.piece === "q" ? persona.queenSac : lastEntry.piece === "r" ? persona.rookSac : null) : null;
+  const sacLines = (lastEntry?.grade === "Brilliant" || lastEntry?.sacrifice) ? (lastEntry.piece === "q" ? persona.queenSac : lastEntry.piece === "r" ? persona.rookSac : null) : null;
   if (sacLines) {
     botSay(pick(sacLines), { urgent: true });
     if (persona.key === "levy" && lastEntry.piece === "q") playReactionCam(persona);
@@ -2181,7 +2181,7 @@ function botReactToUpdate(previousHistory, previousOver, next) {
     const grade = move.grade;
     const bad = ["Blunder", "Missed win", "Mistake"].includes(grade);
     const great = ["Brilliant", "Great", "Best"].includes(grade);
-    const sacLines = grade === "Brilliant" ? (move.piece === "q" ? persona.userQueenSac : move.piece === "r" ? persona.userRookSac : null) : null;
+    const sacLines = (grade === "Brilliant" || move.sacrifice) ? (move.piece === "q" ? persona.userQueenSac : move.piece === "r" ? persona.userRookSac : null) : null;
     if (sacLines) {
       botSay(pick(sacLines), { urgent: true });
       if (persona.key === "levy" && move.piece === "q") playReactionCam(persona);
