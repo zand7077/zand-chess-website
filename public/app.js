@@ -2486,7 +2486,7 @@ function playCheckmateEffect() {
   // stand-in opponents have none, so they get a steady pick based on their name.
   const winnerName = winnerWhite ? state.game.whiteName : state.game.blackName;
   const equipped = winnerWhite ? state.game.whiteMateEffect : state.game.blackMateEffect;
-  const pool = ["edit", "shatter", "fall", "glitch", "malevolent", "hollow", "titan", "slayer"];
+  const pool = ["edit", "shatter", "fall", "glitch", "malevolent", "hollow", "titan", "slayer", "revenant"];
   let hash = 0;
   for (const ch of String(winnerName || "")) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
   const style = equipped && equipped !== "off" ? equipped : pool[hash % pool.length];
@@ -3032,7 +3032,7 @@ function applyBoardSettings() {
   }
 }
 function openBoardSettings() {
-  document.querySelector("#setting-theme").value = window.ChessTheme ? window.ChessTheme.current() : "dark";
+  document.querySelector("#setting-theme").value = window.ChessTheme ? window.ChessTheme.current() : "light";
   document.querySelector("#setting-coordinates").checked = state.boardSettings.coordinates;
   document.querySelector("#setting-highlights").checked = state.boardSettings.highlights;
   document.querySelector("#setting-autoflip").checked = state.boardSettings.autoflip;
