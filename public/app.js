@@ -327,7 +327,7 @@ function lerpTable(rating, table) {
   return points[points.length - 1][1];
 }
 function botProfileForRating(rating) {
-  if (rating >= 1350) return { limit: true, uciElo: Math.min(3190, Math.round(rating)), movetime: 150, slip: 0 };
+  if (rating >= 1350) return { limit: true, uciElo: Math.min(3190, Math.round(rating)), movetime: rating >= 2000 ? 400 : 150, slip: 0 };
   return {
     limit: false,
     skill: Math.round(lerpTable(rating, { 200: 0, 400: 1, 800: 5, 1000: 8, 1200: 11, 1350: 14 })),
@@ -440,6 +440,11 @@ async function playBotMove() {
       const rated = stockfishMoveAtRating(fen, state.game.blackRating);
       engineRequest = rated.request;
       slipChance = rated.profile.slip;
+    } else if (elo >= 2000) {
+      // Named master-level bots: full-strength engine limited to their rating.
+      const strong = stockfishMoveAtRating(fen, elo);
+      engineRequest = strong.request;
+      slipChance = 0;
     } else {
       engineRequest = stockfishBestMove(fen, elo);
     }
@@ -2000,6 +2005,9 @@ const VOICE_PROFILES = {
   ava: { pitch: 1.1, rate: 1.0, gender: "f" },
   karti: { pitch: 0.8, rate: 1.05, gender: "m" },
   magnus: { pitch: 0.7, rate: 0.92, gender: "m" },
+  levy: { pitch: 1.05, rate: 1.15, gender: "m" },
+  hikaru: { pitch: 0.95, rate: 1.3, gender: "m" },
+  carlsen: { pitch: 0.9, rate: 0.95, gender: "m" },
 };
 function voiceEnabled() { return state.boardSettings.voice !== false && "speechSynthesis" in window; }
 function pickVoice(gender) {
