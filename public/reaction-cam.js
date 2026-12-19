@@ -42,8 +42,10 @@ window.ReactionCam = { markup: () => `<svg class="rcs" viewBox="0 0 320 220" xml
   <g class="rc-head">
     <ellipse cx="140" cy="44" rx="4.2" ry="6.5" fill="#e3b995"/><ellipse cx="180" cy="44" rx="4.2" ry="6.5" fill="#e3b995"/>
     <ellipse cx="160" cy="43" rx="20" ry="24" fill="#efc9a8"/>
-    <path d="M139 38 q-6 -22 8 -28 q-1 -8 9 -9 q6 -4 14 -2 q14 -1 18 12 q6 8 2 24 q-1 -9 -6 -13 q-6 -9 -19 -8 q-14 -1 -20 8 q-3 5 -5 16z" fill="#2b2220"/>
-    <path d="M146 14 q8 -12 22 -9 q-10 3 -14 10z M170 7 q10 0 16 9 q-9 -4 -16 -3z" fill="#3a2d29"/>
+    <path d="M139.500 41 q-3.500 -24 20.500 -25 q24 1 20.500 25 q-1 -9 -5 -13 q-4 -5 -15.500 -5 q-11.500 0 -15.500 5 q-4 4 -5 13z" fill="#2b2220"/>
+    <path d="M142 24 q2 -14 18 -14 q18 -1 18 14 q-8 -8 -18 -7 q-12 0 -18 7z" fill="#2b2220"/>
+    <path d="M146 15 q6 -11 17 -9 q-8 2 -12 9z M163 6 q11 -3 17 7 q-8 -4 -17 -3z" fill="#3a2d29"/>
+    <path d="M139.500 40 q-1 -8 2 -14 l3 2 q-3 6 -2 12z M180.500 40 q1 -8 -2 -14 l-3 2 q3 6 2 12z" fill="#2b2220"/>
     <g class="rc-brows"><path d="M146 36 q6 -3 12 0 M163 36 q6 -3 12 0" stroke="#2b2220" stroke-width="2.6" fill="none" stroke-linecap="round"/></g>
     <g class="rc-eyes"><g class="rc-eyeL"><ellipse cx="152" cy="43" rx="4.6" ry="3.2" fill="#fff"/><circle cx="152" cy="43" r="2" fill="#3a2418"/></g>
       <g class="rc-eyeR"><ellipse cx="168" cy="43" rx="4.6" ry="3.2" fill="#fff"/><circle cx="168" cy="43" r="2" fill="#3a2418"/></g></g>
@@ -55,4 +57,13 @@ window.ReactionCam = { markup: () => `<svg class="rcs" viewBox="0 0 320 220" xml
     <path d="M154 66 q6 9 12 0 q-1 8 -6 9 q-5 -1 -6 -9z" fill="#2b2220"/>
   </g>
 </g></g>
+<g class="rc-desk">
+  <rect x="94" y="130" width="8" height="56" fill="#6b4a33"/><rect x="218" y="130" width="8" height="56" fill="#6b4a33"/>
+  <rect x="94" y="168" width="132" height="4" fill="#5a3d29"/>
+  <rect x="88" y="124" width="144" height="10" rx="3" fill="#8a6244"/><rect x="88" y="124" width="144" height="3" rx="1.500" fill="#a37652"/>
+  <g class="rc-monitor"><rect x="100" y="88" width="46" height="30" rx="3" fill="#1b1c20"/><rect x="119" y="118" width="8" height="6" fill="#3a3c44"/><circle cx="123" cy="103" r="3" fill="#2b2d33"/></g>
+  <rect x="150" y="119" width="30" height="5" rx="2" fill="#2a2c32"/>
+  <g class="rc-mug"><rect x="200" y="112" width="11" height="12" rx="2" fill="#f1ead8"/><path d="M211 115 q5 2 0 6" stroke="#f1ead8" stroke-width="2" fill="none"/></g>
+  <g class="rc-minboard"><rect x="184" y="118" width="14" height="6" fill="#b58863"/><rect x="187" y="116" width="3" height="3" fill="#222"/></g>
+</g>
 </svg>` };

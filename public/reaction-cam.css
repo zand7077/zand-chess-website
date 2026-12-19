@@ -309,3 +309,7 @@
 #reaction-cam .rc-king1 { transform-origin: 249px 116px; animation: rc-king1 10.4s ease-in both; }
 @keyframes rc-shelfshake { 0%,32% { transform: translateX(0); } 36% { transform: translateX(-2px); } 40% { transform: translateX(2px); } 46% { transform: translateX(-1.5px); } 54% { transform: translateX(1.5px); } 62%,100% { transform: translateX(0); } }
 #reaction-cam .rc-king2, #reaction-cam .rc-king3 { animation: rc-shelfshake 10.4s linear both; }
+@keyframes rc-deskshake { 0%,32% { transform: translateX(0); } 36% { transform: translateX(-2px); } 40% { transform: translateX(2px); } 46% { transform: translateX(-1.5px); } 54% { transform: translateX(1.5px); } 62%,100% { transform: translateX(0); } }
+#reaction-cam .rc-mug, #reaction-cam .rc-minboard { animation: rc-deskshake 10.4s linear both; }
+@keyframes rc-mugfall { 0%,38% { transform: translate(0,0) rotate(0); } 46% { transform: translate(8px,0) rotate(30deg); } 56%,100% { transform: translate(18px,56px) rotate(110deg); } }
+#reaction-cam .rc-mug { transform-origin: 205px 124px; animation: rc-mugfall 10.4s ease-in both; }
