@@ -565,7 +565,7 @@ const pz = {
   busy: false,
   hintLevel: 0,
 };
-const rush = { active: false, timer: null, seconds: 300, strikes: 0, solved: 0, queue: [] };
+const rush = { active: false, timer: null, seconds: 300, strikes: 0, solved: 0, seen: new Set() };
 
 function ensurePuzzleBoard() {
   if (puzzleBoard) return puzzleBoard;
@@ -602,17 +602,51 @@ function renderPuzzleProfile() {
   }
 }
 
+let puzzlesOffline = false;
+function isOfflineError(error) {
+  return navigator.onLine === false || error instanceof TypeError || /failed to fetch|network|load failed/i.test(String(error?.message));
+}
+// Offline: use the copy saved from the last visit, or the built-in library the service worker keeps.
+async function loadOfflinePuzzles() {
+  let data = null;
+  try { data = JSON.parse(localStorage.getItem("chessPuzzleCache") || "null"); } catch (_error) { /* ignore */ }
+  if (!data?.puzzles?.length) {
+    const bundle = await (await fetch("/puzzles.json")).json();
+    data = { puzzles: bundle.puzzles, profile: null, daily: null };
+  }
+  if (!data.daily) {
+    const day = new Date().toISOString().slice(0, 10);
+    const hash = [...day].reduce((sum, ch) => sum + ch.charCodeAt(0), 0);
+    data.daily = data.puzzles[hash % data.puzzles.length];
+  }
+  return data;
+}
+
 async function loadPuzzles() {
   try {
     const data = await api("/api/puzzles");
+    puzzlesOffline = false;
     puzzleProfile = data.profile;
     puzzleLibrary = data.puzzles;
     puzzleDaily = data.daily;
-    renderPuzzleProfile();
-    showPuzzleModes();
+    try { localStorage.setItem("chessPuzzleCache", JSON.stringify({ puzzles: data.puzzles, daily: data.daily, profile: data.profile })); } catch (_error) { /* storage full */ }
   } catch (error) {
-    tell(error.message);
+    if (!isOfflineError(error)) { tell(error.message); return; }
+    try {
+      const data = await loadOfflinePuzzles();
+      puzzlesOffline = true;
+      puzzleProfile = data.profile || { rating: 800, solved: 0, streak: 0, dailyStreak: 0, dailyDone: false };
+      puzzleLibrary = data.puzzles;
+      puzzleDaily = data.daily;
+    } catch (_offlineError) {
+      tell("You're offline and no puzzles are saved yet. Open Puzzles once while online.");
+      return;
+    }
   }
+  const note = document.querySelector("#puzzle-offline-note");
+  if (note) note.classList.toggle("hidden", !puzzlesOffline);
+  renderPuzzleProfile();
+  showPuzzleModes();
 }
 
 function showPuzzleModes() {
@@ -682,13 +716,14 @@ function expectedMove() {
 
 async function reportPuzzle(move, progress, { practice = false } = {}) {
   if (!pz.puzzle) return null;
+  if (puzzlesOffline) return null; // offline practice: moves are checked on this device, rating is not changed
   try {
     return await api(`/api/puzzles/${encodeURIComponent(pz.puzzle.id)}/solve`, {
       method: "POST",
       body: JSON.stringify({ move, progressMoves: progress, practice }),
     });
   } catch (error) {
-    tell(error.message);
+    if (!isOfflineError(error)) tell(error.message);
     return null;
   }
 }
@@ -895,6 +930,10 @@ function updateRushHud() {
     `${"✕ ".repeat(rush.strikes)}${"○ ".repeat(Math.max(0, 3 - rush.strikes))}`.trim();
 }
 
+function rushBest() {
+  try { return Number(localStorage.getItem("chessRushBest")) || 0; } catch (_error) { return 0; }
+}
+
 function prepareRush() {
   rush.seconds = 300; rush.strikes = 0; rush.solved = 0;
   updateRushHud();
@@ -905,19 +944,34 @@ function prepareRush() {
   document.querySelector("#puzzle-rush-start").classList.remove("hidden");
   document.querySelector("#puzzle-rush-start").textContent = "Start rush";
   document.querySelector("#puzzle-next").classList.add("hidden");
-  setPuzzleFeedback("turn", "Puzzle Rush", "Solve as many as you can in 5 minutes. Three wrong moves and it's over.");
+  const best = rushBest();
+  setPuzzleFeedback("turn", "Puzzle Rush", `Solve as many as you can in 5 minutes. Puzzles get harder as you go. Three wrong moves and it's over.${best ? ` Your best: ${best}.` : ""}`);
+}
+
+// Difficulty climbs with every solve: ~1000 at the start, up to ~2200, with mate-in-1s dropped quickly.
+function rushTarget() {
+  const base = Math.max(1000, Math.min(1400, (puzzleProfile?.rating ?? 800) - 100));
+  return Math.min(2200, base + rush.solved * 55);
+}
+
+function pickRushPuzzle() {
+  const target = rushTarget();
+  let pool = puzzleLibrary.filter((p) => !rush.seen.has(p.id));
+  if (!pool.length) { rush.seen.clear(); pool = [...puzzleLibrary]; }
+  {
+    const harder = pool.filter((p) => !/^Mate in 1$/.test(p.theme));
+    if (harder.length > 20) pool = harder;
+  }
+  const near = pool.sort((a, b) => Math.abs(a.rating - target) - Math.abs(b.rating - target)).slice(0, 10);
+  const puzzle = near[Math.floor(Math.random() * near.length)];
+  rush.seen.add(puzzle.id);
+  return puzzle;
 }
 
 function startRush() {
   rush.active = true;
   rush.seconds = 300; rush.strikes = 0; rush.solved = 0;
-  // Rising difficulty: shuffle within rating bands.
-  const sorted = [...puzzleLibrary].sort((a, b) => a.rating - b.rating);
-  rush.queue = [];
-  for (let index = 0; index < sorted.length; index += 6) {
-    const band = sorted.slice(index, index + 6).sort(() => Math.random() - 0.5);
-    rush.queue.push(...band);
-  }
+  rush.seen = new Set();
   document.querySelector("#puzzle-rush-start").classList.add("hidden");
   updateRushHud();
   clearInterval(rush.timer);
@@ -931,7 +985,7 @@ function startRush() {
 
 function nextRushPuzzle() {
   if (!rush.active) return;
-  const puzzle = rush.queue.shift();
+  const puzzle = pickRushPuzzle();
   if (!puzzle) { endRush(); return; }
   startPuzzle(puzzle, "rush");
   document.querySelector("#puzzle-rush-banner").classList.remove("hidden");
@@ -943,7 +997,11 @@ function endRush() {
   clearInterval(rush.timer);
   puzzleBoard.setInteractive(false);
   pz.busy = true;
-  setPuzzleFeedback("solved", `Rush over — ${rush.solved} solved`, rush.strikes >= 3 ? "Three strikes. Ready for another run?" : "Time's up! Ready for another run?");
+  const previousBest = rushBest();
+  const record = rush.solved > previousBest;
+  if (record) { try { localStorage.setItem("chessRushBest", String(rush.solved)); } catch (_error) { /* ignore */ } }
+  setPuzzleFeedback("solved", `Rush over — ${rush.solved} solved`,
+    `${record ? "New personal best! " : previousBest ? `Best: ${previousBest}. ` : ""}${rush.strikes >= 3 ? "Three strikes." : "Time's up!"} Ready for another run?`);
   const start = document.querySelector("#puzzle-rush-start");
   start.textContent = "Play again";
   start.classList.remove("hidden");

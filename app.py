@@ -88,7 +88,16 @@ def load_offline_puzzles() -> tuple[dict[str, Any], ...]:
         return ()
 
 
-PUZZLES = PUZZLES + load_offline_puzzles()
+def load_generated_puzzles() -> tuple[dict[str, Any], ...]:
+    """Engine-verified mate-in-2..4 and tactics puzzles (see tools/make_puzzles.py)."""
+    path = Path(__file__).resolve().parent / "puzzles_generated.json"
+    try:
+        return tuple(json.loads(path.read_text(encoding="utf-8")))
+    except (OSError, ValueError):
+        return ()
+
+
+PUZZLES = PUZZLES + load_offline_puzzles() + load_generated_puzzles()
 PUZZLE_LIBRARY_CACHE: list[dict[str, Any]] = []
 PUZZLE_DAILY_CACHE: dict[str, dict[str, Any]] = {}
 
@@ -1565,6 +1574,29 @@ def daily_streak_state(row: Any, today_key: str, yesterday_key: str) -> dict[str
     return {"dailyStreak": streak, "dailyDone": date == today_key}
 
 
+def puzzle_public(puzzle: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "id": puzzle["id"],
+        "title": puzzle["title"],
+        "theme": puzzle["theme"],
+        "difficulty": puzzle["difficulty"],
+        "rating": puzzle["rating"],
+        "fen": puzzle["fen"],
+        "hint": puzzle["hint"],
+        "solutionMoves": puzzle.get("solutionMoves", [puzzle["solution"]] if puzzle.get("solution") else []),
+        "setupFen": puzzle.get("setupFen"),
+        "setupMove": puzzle.get("setupMove"),
+    }
+
+
+@bp.get("/puzzles.json")
+def puzzles_bundle():
+    """The whole built-in library, cached by the service worker so puzzles work offline."""
+    response = jsonify(puzzles=[puzzle_public(puzzle) for puzzle in PUZZLES])
+    response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
 @bp.get("/api/puzzles")
 def puzzle_list():
     user = current_user()
@@ -1573,10 +1605,7 @@ def puzzle_list():
     yesterday_key = today.fromordinal(today.toordinal() - 1).isoformat()
     daily = todays_daily_puzzle(today_key)
     library = load_lichess_puzzle_library(500)
-    if library:
-        featured = (library + list(PUZZLES))[:500]
-    else:
-        featured = list(PUZZLES)
+    featured = list(PUZZLES) + library
     profile = None
     if user is not None:
         row = database().execute(
@@ -1594,21 +1623,7 @@ def puzzle_list():
             "streakDate": row["puzzle_streak_date"] if row else None,
             **daily_streak_state(row, today_key, yesterday_key),
         }
-    return jsonify(puzzles=[
-        {
-            "id": puzzle["id"],
-            "title": puzzle["title"],
-            "theme": puzzle["theme"],
-            "difficulty": puzzle["difficulty"],
-            "rating": puzzle["rating"],
-            "fen": puzzle["fen"],
-            "hint": puzzle["hint"],
-            "solutionMoves": puzzle.get("solutionMoves", [puzzle["solution"]] if puzzle.get("solution") else []),
-            "setupFen": puzzle.get("setupFen"),
-            "setupMove": puzzle.get("setupMove"),
-        }
-        for puzzle in featured
-    ], daily={
+    return jsonify(puzzles=[puzzle_public(puzzle) for puzzle in featured], daily={
         "id": daily["id"],
         "title": daily["title"],
         "theme": daily["theme"],

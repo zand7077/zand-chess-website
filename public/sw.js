@@ -1,10 +1,10 @@
 /* Service worker: lets the site (and the Android app, which is the same site) open offline.
    Bump VERSION when this file's strategy changes; pages themselves refresh in the background. */
-const VERSION = "v3";
+const VERSION = "v5";
 const SHELL = `chess-shell-${VERSION}`;
 const RUNTIME = `chess-runtime-${VERSION}`;
 const PRECACHE = [
-  "/offline.html", "/theme.js?v=5", "/theme-misc-light.css?v=1", "/flags.js?v=1", "/offline.js?v=1", "/tz-country.json", "/local", "/local.html", "/local.css?v=2", "/local.js?v=2",
+  "/", "/offline.html", "/puzzles.json", "/theme.js?v=5", "/theme-misc-light.css?v=1", "/flags.js?v=1", "/offline.js?v=1", "/tz-country.json", "/local", "/local.html", "/local.css?v=2", "/local.js?v=2",
   "/mate.css?v=32", "/mate.js?v=80", "/sfx.js?v=1", "/vendor/chess.js?v=0.12.1",
   "/engine/stockfish-19-lite-single.js", "/engine/stockfish-19-lite-single.wasm",
   "/icons/icon.svg", "/icons/icon-192.png", "/manifest.webmanifest",
