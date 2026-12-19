@@ -114,6 +114,10 @@
       win: ["And that's the game. Good one!"],
       loss: ["Well played! Honestly, that's impressive."],
       draw: ["A draw — I'll take it."],
+      userRookSac: ["A rook sacrifice?! Hold on\u2026 is this a blunder or a brilliancy?", "You sacked the rook! Chat, did we just get cooked?"],
+      userQueenSac: ["The QUEEN?! You sacked the queen?! This is either genius or the end.", "Oh my god. He sacrificed the queen. Ladies and gentlemen!"],
+      rookSac: ["Rook sacrifice. Trust me, I calculated this. Mostly.", "Rook goes boom. Chat, please don't cancel me if this fails."],
+      queenSac: ["Queen sacrifice! Don't worry, I know exactly what I'm doing.", "Sacking the queen. Yes. On purpose."],
     },
 
     2800: {
@@ -130,6 +134,10 @@
       win: ["GG. Run it back?"],
       loss: ["GG, well played. You got me."],
       draw: ["Draw? Alright, GG."],
+      userRookSac: ["Rook sac? Okay, that's actually interesting.", "You gave up a rook. Sure, why not."],
+      userQueenSac: ["You sacked the queen. That's either winning or very funny.", "Queen sac. Okay, I have to calculate this."],
+      rookSac: ["Rook sac. Why not, it's just a rook.", "Rook sacrifice. It works, trust me."],
+      queenSac: ["Queen sac. Don't flag now.", "Queen sacrifice \u2014 it's a bit risky, but fun."],
     },
 
     2830: {
@@ -146,6 +154,10 @@
       win: ["Good game. Better luck next time."],
       loss: ["Well played, that was good."],
       draw: ["Draw. Fair result."],
+      userRookSac: ["A rook sacrifice. Hm, that's interesting.", "That's a serious idea. I need to think."],
+      userQueenSac: ["The queen? That's brave.", "A queen sacrifice. Not what I expected."],
+      rookSac: ["A rook sacrifice. It's necessary.", "I'll give up the rook for the attack."],
+      queenSac: ["A queen sacrifice. Sometimes you have to.", "The queen is not that important here."],
     },
 
   };

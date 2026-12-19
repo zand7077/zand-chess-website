@@ -2098,6 +2098,9 @@ function botCommentOnOwnMove(next) {
   const move = next.lastMove;
   if (!persona || !move || next.over) return;
   const { pick } = BotPersonas;
+  const lastEntry = next.history[next.history.length - 1];
+  const sacLines = lastEntry?.grade === "Brilliant" ? (lastEntry.piece === "q" ? persona.queenSac : lastEntry.piece === "r" ? persona.rookSac : null) : null;
+  if (sacLines) { botSay(pick(sacLines), { urgent: true }); return; }
   if (move.check || next.check) { botSay(pick(persona.check)); return; }
   if (move.captured) { botSay(pick(persona.capture)); return; }
   const ply = next.history.length;
@@ -2127,7 +2130,10 @@ function botReactToUpdate(previousHistory, previousOver, next) {
     const grade = move.grade;
     const bad = ["Blunder", "Missed win", "Mistake"].includes(grade);
     const great = ["Brilliant", "Great", "Best"].includes(grade);
-    if (persona.role === "coach") {
+    const sacLines = grade === "Brilliant" ? (move.piece === "q" ? persona.userQueenSac : move.piece === "r" ? persona.userRookSac : null) : null;
+    if (sacLines) {
+      botSay(pick(sacLines), { urgent: true });
+    } else if (persona.role === "coach") {
       if (bad) {
         const better = move.bestMoveSan && move.bestMoveSan !== move.san ? ` ${move.bestMoveSan} was stronger.` : "";
         botSay(`${move.san} was a ${grade.toLowerCase()}.${better} ${grade === "Missed win" ? "There was a winning idea there — look for forcing moves." : "Check what your move left undefended."}`, { urgent: true });
