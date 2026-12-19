@@ -1363,6 +1363,7 @@ input, textarea, select,
 .mate-card-art { display: grid; place-items: center; width: 58px; height: 58px; border-radius: 12px; color: #fff; font-size: 26px; background: linear-gradient(145deg, #4a4742, #2b2926); }
 .mate-card-malevolent .mate-card-art { background: linear-gradient(145deg, #c4161c, #2a0206); }
 .mate-card-hollow .mate-card-art, .mate-card-hollow-fired .mate-card-art { background: linear-gradient(145deg, #7a3cff, #1a1060); }
+.mate-card-revenant .mate-card-art { background: linear-gradient(145deg, #5a6c86, #0b1018); }
 .mate-card-titan .mate-card-art { background: linear-gradient(145deg, #e0902a, #3a1e0a); }
 .mate-card-slayer .mate-card-art { background: linear-gradient(135deg, #2f8fff 0%, #2f8fff 40%, #ff7a1a 60%, #7a1208 100%); }
 .mate-card-edit .mate-card-art { background: linear-gradient(145deg, #e84a8a, #3a1060); }

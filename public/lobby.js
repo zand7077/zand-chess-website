@@ -1641,6 +1641,7 @@ const MATE_CATALOG = [
   { id: "hollow-fired", name: "Hollow Mate (Fired)", tag: "Jujutsu Kaisen", icon: "✺", desc: "Skips the chant and fires the purple straight away." },
   { id: "titan", name: "Titan Mate", tag: "Attack on Titan", icon: "⚡", desc: "Heartbeats, transformation lightning, steam and thunder spears." },
   { id: "slayer", name: "Slayer Mate", tag: "Demon Slayer", usesPiece: true, icon: "♨", desc: "Taiko drums, water and flame ribbons spiralling together, twin slashes and Total Concentration." },
+  { id: "revenant", name: "Revenant Mate", tag: "Original", icon: "✋", desc: "A whispered incantation, a glowing summoning ring, two shades answer, then a colossal stone hand rises and crushes the king." },
   { id: "off", name: "No animation", tag: "Off", icon: "∅", desc: "Skip the finisher and go straight to the result." },
 ];
 let mateDemoBuilt = false;

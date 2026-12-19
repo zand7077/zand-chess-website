@@ -7,7 +7,7 @@
   var saved = null;
   try { saved = JSON.parse(localStorage.getItem("chessBoardSettings") || "{}").theme; } catch (_error) { /* ignore */ }
   function apply(theme) {
-    var t = theme === "dark" || theme === "light" ? theme : "dark";
+    var t = theme === "dark" || theme === "light" ? theme : "light";
     root.setAttribute("data-theme", t);
     root.style.colorScheme = t;
     var meta = document.querySelector('meta[name="theme-color"]');
