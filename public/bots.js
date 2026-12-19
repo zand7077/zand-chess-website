@@ -102,7 +102,7 @@
     },
     2400: {
       key: "levy", name: "Levy Rozman", role: "bot", level: "International Master level", style: "About 2400",
-      bio: "A fan-made bot that plays at roughly Levy Rozman's playing strength. Not affiliated with or endorsed by him.",
+      bio: "A fan-made bot that plays at roughly Levy Rozman's playing strength.",
       greeting: ["Hello everybody, let's play some chess!", "Welcome in. Fair warning: I've seen every opening trap there is."],
       thinking: ["Let's see what we've got here.", "Hmm, interesting candidate move…", "Okay, what is going on in this position?"],
       move: ["Your move — don't hang anything!", "Over to you. Chat is watching.", "Your turn. Think before you click!"],
@@ -118,7 +118,7 @@
 
     2800: {
       key: "hikaru", name: "Hikaru Nakamura", role: "bot", level: "Grandmaster level", style: "About 2800",
-      bio: "A fan-made bot that plays at roughly Hikaru Nakamura's classical rating. Not affiliated with or endorsed by him.",
+      bio: "A fan-made bot that plays at roughly Hikaru Nakamura's classical rating.",
       greeting: ["Let's go. Don't flag.", "Alright, let's play — I'm warmed up."],
       thinking: ["Okay, okay…", "This is just a normal position.", "Let me see."],
       move: ["Your move. Tick tock.", "Your turn, quickly now."],
@@ -134,7 +134,7 @@
 
     2830: {
       key: "carlsen", name: "Magnus Carlsen", role: "bot", level: "Super-grandmaster level", style: "About 2830",
-      bio: "A fan-made bot that plays at roughly Magnus Carlsen's classical rating. Not affiliated with or endorsed by him.",
+      bio: "A fan-made bot that plays at roughly Magnus Carlsen's classical rating.",
       greeting: ["Good luck. Let's play.", "Let's see what you've got."],
       thinking: ["Hm.", "Let me think about this one.", "That's a bit unpleasant."],
       move: ["Your move.", "Your turn."],
